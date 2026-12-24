@@ -74,6 +74,8 @@ export interface Motor extends Common {
   rated: number;
   /** full power in W against intake pressure in Pa, one line for each gear of the blower; best one is used */
   power: readonly (readonly (readonly [number, number])[])[];
+  /** outside pressures in Pa below which the blower moves on to its next line; left out, it always runs the better one */
+  change?: readonly number[];
   /** share of dynamic pressure recovered at the intake */
   ram: number;
   /** lever position to share of full power, for levers 0 to 1 and beyond */
@@ -84,7 +86,7 @@ export interface Motor extends Common {
   /** thrust from the exhaust, N per W of shaft power at sea level */
   jet: number;
   /** degrees C: heat made per W, loss per degree still and per degree per m/s, limit */
-  heat: { cap: number; make: number; lose: number; wind: number; limit: number };
+  heat: { cap: number; make: number; lose: number; wind: number; limit: number; /** an actuator that lets more air through, and how much more at full travel */ vent?: { on: string; gain: number } };
 }
 export interface Rotor extends Common {
   kind: 'rotor';
@@ -136,6 +138,8 @@ export interface Actuator {
   holdQ?: number;
   /** torn off above this dynamic pressure when out */
   maxQ?: number;
+  /** worked by a thermostat on a motor while the input is 0: opens above one temperature, shuts below another. Input +1 holds it open, -1 shut */
+  warm?: { motor: string; opens: number; shuts: number };
   /** lives in this part */
   via?: string;
 }

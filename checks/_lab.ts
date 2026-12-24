@@ -9,13 +9,14 @@ const none = { pitch: 0, roll: 0, yaw: 0 };
 export function rig(plan: Blueprint, alt: number, speed: number, throttle = 1.1) {
   const w = new World(sky), m = new Machine(plan, [0, alt, 0], attitude(0, 0.02), [speed, 0, 0]);
   w.machines.push(m); m.inputs.throttle = throttle; m.shafts[0].omega = 0.95 * m.motors[0].part.rated / m.motors[0].part.gear;
+  if (m.rotors[0]) m.rotors[0].pitch = 0.64; // as the game starts it: from flat blades the engine races and they overshoot into their own stall
   const pilot = new Instructor(m);
   /** hold constants so a figure belongs to one weight and height */
-  const fuel = m.stores.fuel;
+  let fuel = m.stores.fuel; const hold = () => { fuel = m.stores.fuel; };
   const run = (secs: number, aim: (t: number) => V3, each?: (t: number) => void, keys = none) => {
     for (let i = 0; i < secs * RATE; i++) { if (i % 4 === 0) pilot.fly(4 / RATE, aim(i / RATE), keys); w.step(); m.stores.fuel = fuel; m.motors[0].temp = 90; each?.(i / RATE); }
   };
-  return { w, m, pilot, run };
+  return { w, m, pilot, run, hold };
 }
 /** Top level speed in m/s at a height. */
 export function levelSpeed(plan: Blueprint, alt: number, guess: number, throttle = 1.1) {

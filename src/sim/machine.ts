@@ -16,7 +16,7 @@ export type SimEvent =
 export interface Surroundings { ground: Ground; wind(p: V3): V3; random(): number; shots: Shot[]; events: SimEvent[] }
 
 interface ShaftState { id: string; inertia: number; omega: number; torque: number; load: number }
-interface MotorState { part: Motor; power: number; temp: number; running: boolean; wear: number }
+interface MotorState { part: Motor; /** the lever as the intake has caught up with it */ charge: number; /** intake pressure where each blower line gives its most */ peaks: number[]; power: number; temp: number; running: boolean; wear: number }
 interface RotorState { part: Rotor; pitch: number; vi: number; swirl: number; thrust: number; torque: number; through: number; axis: V3; side: V3; top: V3 }
 interface ContactState { part: Contact; force: number; angle: number; wheel: number }
 interface LauncherState { part: Launcher; wait: number; count: number }
@@ -45,6 +45,8 @@ export class Machine {
   inertia = new Float64Array(9); private inv = new Float64Array(9);
   shafts: ShaftState[]; motors: MotorState[] = []; rotors: RotorState[] = []; contacts: ContactState[] = []; launchers: LauncherState[] = []; foils: FoilState[] = [];
   lumps: Lump[] = [];
+  /** share of each lump inside the wash of each rotor */
+  private bathed: number[][] = [];
   /** normal wash at foil i from unit circulation on foil j */
   private web: Float64Array;
   air: Air = { rho: RHO0, p: 101325, T: 288, a: 340 };
@@ -68,11 +70,12 @@ export class Machine {
     }
     for (const p of plan.parts) {
       if (p.kind === 'lump') this.lumps.push(p);
-      if (p.kind === 'motor') { this.motors.push({ part: p, power: 0, temp: 15, running: false, wear: 0 }); this.inputs[p.throttle] ??= 0; this.inputs[p.ignition] ??= 1; }
+      if (p.kind === 'motor') { this.motors.push({ part: p, charge: 0, peaks: p.power.map((l) => l.reduce((a, b) => (b[1] > a[1] ? b : a))[0]), power: 0, temp: 15, running: false, wear: 0 }); this.inputs[p.throttle] ??= 0; this.inputs[p.ignition] ??= 1; }
       if (p.kind === 'contact') this.contacts.push({ part: p, force: 0, angle: 0, wheel: 0 });
       if (p.kind === 'launcher') { this.launchers.push({ part: p, wait: 0, count: 0 }); this.inputs[p.trigger] ??= 0; }
       if (p.kind === 'foil') this.foils.push(this.foilState(p));
     }
+    this.bathed = this.lumps.map((p) => this.rotors.map((r) => this.inWash(p, r.part)));
     for (const f of this.foils) f.parent = this.foils.findIndex((g) => g.part.id === f.part.parent);
     this.web = this.weave();
     this.weigh();
@@ -83,6 +86,13 @@ export class Machine {
   settle() {
     airAt(this.pos[1], this.air); this.vb = toBody(this.R, this.vel); this.readings([0, this.mass * G, 0]);
     for (let i = 0; i < 90; i++) this.flow(1 / 240, [0, 0, 0], [0, 0, 0], Machine.quiet);
+  }
+
+  private inWash(p: Lump, r: Rotor) {
+    if (p.at[0] > r.at[0]) return 0;
+    const [, h, w] = p.size ?? [0, 0, 0], N = 9; let inside = 0;
+    for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) if (Math.hypot(p.at[1] - r.at[1] + h * ((i + 0.5) / N - 0.5), p.at[2] - r.at[2] + w * ((j + 0.5) / N - 0.5)) < r.radius * 0.86) inside++;
+    return inside / (N * N);
   }
 
   private foilState(p: Foil): FoilState {
@@ -215,6 +225,7 @@ export class Machine {
       const a: Actuator = list[i];
       if (a.via && this.gone[this.index[a.via]]) continue;
       let want = this.brainless ? 0 : clamp(this.inputs[a.input] ?? 0, -1, 1);
+      if (a.warm && want === 0) { const t = this.motors.find((m) => m.part.id === a.warm!.motor)!.temp; want = t > a.warm.opens ? 1 : t < a.warm.shuts ? 0 : this.act[i] > 0.5 ? 1 : 0; } else if (a.warm) want = Math.max(0, want);
       if (a.holdQ && this.q̄ > a.holdQ) { const most = a.holdQ / this.q̄; want = clamp(want, -most, most); }
       this.act[i] += clamp(want - this.act[i], -a.rate * dt, a.rate * dt);
       if (a.maxQ && this.act[i] > 0.05 && this.q̄ * this.act[i] > a.maxQ) this.act[i] = Math.max(0, this.act[i] - 2 * dt);
@@ -228,16 +239,19 @@ export class Machine {
     T[0] += y * fz - z * fy; T[1] += z * fx - x * fz; T[2] += x * fy - y * fx;
   }
 
-  private bodies(F: V3, T: V3) {
-    const half = 0.5 * this.air.rho, w = this.omega;
-    for (const p of this.lumps) {
+  private bodies(F: V3, T: V3, still = true) {
+    // a body in a faster stream near the speed of sound pushes the air further aside: weaker than for a flat section, which goes with the square root
+    const half = 0.5 * this.air.rho, w = this.omega, squeeze = Math.pow(1 - Math.min(this.mach, 0.92) ** 2, -1 / 3);
+    for (let i = 0; i < this.lumps.length; i++) {
+      const p = this.lumps[i];
       if (!p.drag && !p.volume && !p.dragOn) continue;
       if (this.gone[this.index[p.id]]) continue;
       const rx = p.at[0] - this.cg[0], ry = p.at[1] - this.cg[1], rz = p.at[2] - this.cg[2];
-      const x = this.vb[0] + w[1] * rz - w[2] * ry, y = this.vb[1] + w[2] * rx - w[0] * rz, z = this.vb[2] + w[0] * ry - w[1] * rx;
+      let x = this.vb[0] + w[1] * rz - w[2] * ry; const y = this.vb[1] + w[2] * rx - w[0] * rz, z = this.vb[2] + w[0] * ry - w[1] * rx;
+      if (still) for (let j = 0; j < this.rotors.length; j++) x += 1.85 * this.rotors[j].vi * this.bathed[i][j];
       const v = Math.sqrt(x * x + y * y + z * z), k = half * v, d = p.drag ?? out3;
       const more = p.dragOn ? p.dragOn.area * Math.max(0, this.act[this.actIndex[p.dragOn.on]]) : 0;
-      this.push(F, T, p.at, -k * x * (d[0] + more), -k * y * d[1], -k * z * d[2]);
+      this.push(F, T, p.at, -k * x * (d[0] + more) * squeeze, -k * y * d[1], -k * z * d[2]);
       if (p.volume) { const m = this.air.rho * p.volume; T[1] += x * z * m; T[2] -= x * y * m; }
     }
   }
@@ -252,16 +266,19 @@ export class Machine {
       if (lit && !m.running && x > 0.06) m.running = true;
       if (lit && !m.running) s.torque += 0.35 * p.gear * 700 * clamp(1 - x / 0.2, 0, 1); // starter
       if (!lit) m.running = false;
-      const intake = this.air.p + p.ram * this.q̄;
-      let best = 0; for (const line of p.power) best = Math.max(best, table(line, intake));
+      // ram only helps once the blower can no longer hold its pressure; below that height the throttle takes it back out
+      const intake = this.air.p + p.ram * this.q̄, on = (k: number) => table(p.power[k], this.air.p >= m.peaks[k] ? this.air.p : Math.min(intake, m.peaks[k]));
+      let best = 0;
+      if (p.change) best = on(p.change.reduce((k, below, i) => (this.air.p < below ? i + 1 : k), 0)); else for (let k = 0; k < p.power.length; k++) best = Math.max(best, on(k));
       const lever = this.brainless ? 0.6 : clamp(this.inputs[p.throttle], 0, 1.2);
       // torque stays fairly flat with speed; an idle governor keeps it from dying
       const speedShare = clamp(x * (1.9 - 0.9 * x), 0, 1.02), over = clamp((1.12 - x) / 0.06, 0, 1);
       const rub = 0.09 * best * x * x; // friction and pumping
       let P = 0;
+      m.charge += (lever - m.charge) * Math.min(1, dt / 0.5); // the intake takes about half a second to fill or empty
       if (m.running) {
         const idle = clamp((0.27 - x) * 1.5, 0, 0.25);
-        P = Math.max(table(p.lever, lever), idle) * best * speedShare * over * (0.35 + 0.65 * health) * (1 - m.wear);
+        P = Math.max(table(p.lever, m.charge), idle) * best * speedShare * over * (0.35 + 0.65 * health) * (1 - m.wear);
       }
       const w = Math.max(turns, 4);
       s.torque += ((P - (P > 0 ? 0 : rub)) / w) * p.gear;
@@ -270,7 +287,7 @@ export class Machine {
       const jet = P * p.jet * (1 + 0.45 * (1 - this.air.p / 101325));
       this.push(F, T, p.at, jet, 0, 0);
       const h = p.heat;
-      m.temp += (P * h.make * (1 + 2 * (1 - health)) - (h.lose + h.wind * this.speed * this.air.rho / RHO0) * (m.temp - (this.air.T - 273.15))) / h.cap * dt;
+      m.temp += (P * h.make * (1 + 2 * (1 - health)) - (h.lose + h.wind * (1 + (h.vent ? h.vent.gain * this.actuator(h.vent.on) : 0)) * this.speed * this.air.rho / RHO0) * (m.temp - (this.air.T - 273.15))) / h.cap * dt;
       if (m.temp > h.limit) m.wear = Math.min(0.9, m.wear + (m.temp - h.limit) * 0.0004 * dt);
     }
   }
@@ -292,7 +309,8 @@ export class Machine {
         for (let i = 0; i < p.blade.length; i++) {
           const b = p.blade[i], rr = b[0] * p.radius;
           const lo = i ? (p.blade[i - 1][0] + b[0]) / 2 : b[0] - (p.blade[1][0] - b[0]) / 2, hi = i < p.blade.length - 1 ? (b[0] + p.blade[i + 1][0]) / 2 : 1;
-          const Vt = s.omega * rr + side, U = vx + r.vi + rr * (cy * -w[2] + cz * w[1]), V2 = Vt * Vt + U * U, V = Math.sqrt(V2);
+          // the wake turns with the blades, and half of that turn is already there as the air meets them
+          const Vt = s.omega * rr + side - 0.5 * r.swirl, U = vx + r.vi + rr * (cy * -w[2] + cz * w[1]), V2 = Vt * Vt + U * U, V = Math.sqrt(V2);
           if (V < 1) continue;
           const alpha = r.pitch + b[2] - Math.atan2(U, Vt), M = V / this.air.a;
           coefficients(p.section, wrap(alpha), M, 0, 0, settled(p.section, wrap(alpha), M, 0, 0));
@@ -434,11 +452,13 @@ export class Machine {
 
   private static quiet: Surroundings = { ground: { height: () => -1e9, firm: () => 1 }, wind: () => [0, 0, 0], random: () => 0, shots: [], events: [] };
   /** Lift in g with the flow meeting it at this angle and speed, found by trying it. */
-  lift(alpha: number, speed: number) {
-    airAt(this.pos[1], this.air); this.vb = [speed * Math.cos(alpha), -speed * Math.sin(alpha), 0]; this.speed = speed;
+  lift(alpha: number, speed: number) { return this.blow(alpha, speed)[0] / (this.mass * G); }
+  /** Held still in a stream of air, as in a wind tunnel: lift and drag in N, without motors or rotors. */
+  blow(alpha: number, speed: number): [number, number] {
+    airAt(this.pos[1], this.air); this.vb = [speed * Math.cos(alpha), -speed * Math.sin(alpha), 0]; this.speed = speed; this.mach = speed / this.air.a;
     let F: V3 = [0, 0, 0];
-    for (let i = 0; i < 90; i++) { F = [0, 0, 0]; this.bodies(F, [0, 0, 0]); this.flow(1 / 240, F, [0, 0, 0], Machine.quiet); }
-    return (F[1] * Math.cos(alpha) - F[0] * Math.sin(alpha)) / (this.mass * G);
+    for (let i = 0; i < 90; i++) { F = [0, 0, 0]; this.bodies(F, [0, 0, 0], false); this.flow(1 / 240, F, [0, 0, 0], Machine.quiet); }
+    return [F[1] * Math.cos(alpha) - F[0] * Math.sin(alpha), -F[0] * Math.cos(alpha) - F[1] * Math.sin(alpha)];
   }
 
   /** Angular acceleration per unit of an input at the present flow, found by trying it. For whoever holds the controls. */

@@ -5,7 +5,9 @@
  * Measured or published: span, area, chord at root (100 in), sections (2213 root, 2209 tip), +2 to -0.5 degrees twist,
  * weights, engine power and heights, reduction gear, airscrew size, guns.
  * From NACA's tests of a Va: fin 4.61 sq ft, rudder 8.38 sq ft hinged 22 ft 4 in behind the leading edge, 28 degrees of travel.
- * Estimated from drawings: tailplane area and arm, where the weight sits, blade shape. Fitted to trials: drag areas, stall angles.
+ * Estimated from drawings: tailplane area and arm, where the weight sits, blade shape. Fitted to trials: drag areas, stall angles, blade drag rise.
+ * From trial readings: power above full throttle height (boost gauge on the climbs of BS.543), radiator flap drag (JL.165 with flaps open and shut), blower change at 13,000 ft.
+ * The trials themselves are in checks/trials/spitfire9.ts.
  */
 import type { Blueprint, Section } from '../sim/parts';
 import { DEG, HP, strip, wing } from './shape';
@@ -13,7 +15,7 @@ import { DEG, HP, strip, wing } from './shape';
 const root: Section = { slope: 5.9, zero: -2 * DEG, stall: 16.2 * DEG, stallNeg: 13 * DEG, soft: 1.5 * DEG, cd0: 0.0072, cdLift: 0.016, cm: -0.045, mach: 0.74, machLift: 0.16 };
 const tip: Section = { ...root, stall: 16.0 * DEG, stallNeg: 12 * DEG, cd0: 0.0068, mach: 0.79 };
 const plain: Section = { slope: 5.7, zero: 0, stall: 14 * DEG, stallNeg: 14 * DEG, soft: 1.2 * DEG, cd0: 0.0075, cdLift: 0.008, cm: 0, mach: 0.78, machLift: 0.15 };
-const blade: Section = { slope: 5.8, zero: -3.2 * DEG, stall: 15 * DEG, stallNeg: 11 * DEG, soft: 1.5 * DEG, cd0: 0.02, cdLift: 0.013, cm: 0, mach: 0.87, machLift: 0.14 };
+const blade: Section = { slope: 5.8, zero: -3.2 * DEG, stall: 18 * DEG, stallNeg: 11 * DEG, soft: 2.5 * DEG, cd0: 0.02, cdLift: 0.013, cm: 0, mach: 0.84, machLift: 0.14 };
 
 const gun = (side: 1 | -1, z: number, i: number) => ({
   kind: 'launcher' as const, id: `.303 ${side > 0 ? 'R' : 'L'}${i}`, at: [0.55, -0.42 + 0.1 * z / 2, side * z] as [number, number, number], mass: 10, trigger: 'guns', store: '.303',
@@ -35,17 +37,17 @@ export function spitfire(fuel = 0.6): Blueprint {
     actuators: [
       { id: 'elevator', input: 'pitch', rate: 3.5, holdQ: 9000, via: 'cables' }, { id: 'ailerons', input: 'roll', rate: 4, holdQ: 5600, via: 'cables' },
       { id: 'rudder', input: 'yaw', rate: 3, holdQ: 5500, via: 'cables' },
-      { id: 'flaps', input: 'flaps', rate: 0.6, maxQ: 3600 }, { id: 'gear', input: 'gear', rate: 0.16 }, { id: 'brake R', input: 'brakeR', rate: 5 }, { id: 'brake L', input: 'brakeL', rate: 5 },
+      { id: 'flaps', input: 'flaps', rate: 0.6, maxQ: 3600 }, { id: 'vents', input: 'vents', rate: 0.5, warm: { motor: 'engine', opens: 115, shuts: 105 } }, { id: 'gear', input: 'gear', rate: 0.16 }, { id: 'brake R', input: 'brakeR', rate: 5 }, { id: 'brake L', input: 'brakeL', rate: 5 },
     ],
     parts: [
       { kind: 'lump', id: 'body', at: [-2.0, -0.12, 0], mass: 625, size: [6.4, 1.0, 0.7], drag: [0.182, 5.2, 4.6], volume: 2.0 },
-      { kind: 'lump', id: 'radiators', at: [-0.7, -0.72, 0], mass: 150, size: [0.8, 0.25, 3], drag: [0.075, 0, 0], hp: 60 },
+      { kind: 'lump', id: 'radiators', at: [-0.7, -0.72, 0], mass: 150, size: [0.8, 0.25, 3], drag: [0.075, 0, 0], dragOn: { on: 'vents', area: 0.168 }, hp: 60 },
       { kind: 'motor', id: 'engine', at: [1.55, -0.05, 0], mass: 760, size: [1.9, 0.75, 0.6], hp: 130, shaft: 'crank', gear: 1 / gear, rated: 314.16,
         power: [
-          [[20000, 330 * HP], [54900, 1100 * HP], [82000, 1705 * HP], [101325, 1595 * HP], [120000, 1500 * HP]],
-          [[15000, 340 * HP], [26500, 700 * HP], [54900, 1580 * HP], [101325, 1330 * HP], [120000, 1250 * HP]]],
-        ram: 1, lever: [[0, 0], [0.3, 0.16], [0.6, 0.42], [1, 0.82], [1.1, 1]], throttle: 'throttle', ignition: 'ignition', fuel: 'fuel', burn: 9.2e-8, jet: 6e-4,
-        heat: { cap: 125000, make: 0.52, lose: 1400, wind: 40, limit: 121 } },
+          [[20000, 380 * HP], [54900, 1165 * HP], [60800, 1287 * HP], [67800, 1438 * HP], [73300, 1537 * HP], [82000, 1705 * HP], [101325, 1595 * HP], [120000, 1500 * HP]],
+          [[15000, 420 * HP], [20500, 620 * HP], [27200, 850 * HP], [32700, 1010 * HP], [39000, 1185 * HP], [46500, 1370 * HP], [54900, 1580 * HP], [101325, 1330 * HP], [120000, 1250 * HP]]],
+        change: [61900], ram: 1, lever: [[0, 0], [0.3, 0.16], [0.6, 0.42], [1, 0.82], [1.1, 1]], throttle: 'throttle', ignition: 'ignition', fuel: 'fuel', burn: 9.2e-8, jet: 6e-4,
+        heat: { cap: 125000, make: 0.52, lose: 1400, wind: 40, limit: 135, vent: { on: 'vents', gain: 0.4 } } },
       { kind: 'rotor', id: 'airscrew', at: [2.75, 0, 0], mass: 165, size: [0.4, 0.7, 0.7], hp: 90, parent: 'engine', shaft: 'crank', spin: 1, radius: 1.638, blades: 4,
         blade: [[0.28, 0.2, 19 * DEG], [0.45, 0.27, 11 * DEG], [0.6, 0.29, 4.2 * DEG], [0.75, 0.265, -2 * DEG], [0.88, 0.21, -6 * DEG], [0.96, 0.13, -8 * DEG]],
         section: blade, pitch: [23 * DEG, 63 * DEG], pitchRate: 0.35, governor: [[0, 1800 * gear * 0.10472], [0.5, 2300 * gear * 0.10472], [1, 2850 * gear * 0.10472], [1.1, 3000 * gear * 0.10472]], lever: 'throttle' },
