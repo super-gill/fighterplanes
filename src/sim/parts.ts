@@ -258,6 +258,8 @@ export interface Contact extends Common {
   steer?: { on: string; angle: number };
   /** swings freely */
   castor?: boolean;
+  /** a castor that is pinned straight ahead while this actuator is past `beyond`; the pin drops in once the wheel trails straight */
+  pinned?: { on: string; beyond: number };
   drive?: { shaft: string; gear: number; radius: number; brakes?: boolean };
   /** only touches when this actuator is out */
   out?: string;

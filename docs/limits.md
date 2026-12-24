@@ -21,6 +21,8 @@ Spitfire LF Mk IX (full span, Merlin 66, +18 lb), Bf 109 G-6 (spring 1943, DB 60
 
 In the sim a full power dive from 9 km reaches Mach 0.83 (Spitfire) and 0.81 (109). Past the safe speeds the ailerons flutter off, at about 810, 830 and 950 km/h indicated (Fw 190 last): see [damage.md](damage.md).
 
+The Fw 190's tail wheel swings freely and is locked straight by holding the stick back. Published: US report EB-104 on a captured one. How far back is an estimate. Landed without that, and with nobody steering, it swings round at about 100 km/h.
+
 ## High speed
 
 | Limit | Figures | State |

@@ -32,7 +32,7 @@ interface RatingState { part: Rating; /** seconds used */ spent: number; over: b
 interface ShaftState { id: string; inertia: number; omega: number; torque: number; load: number }
 interface MotorState { part: Motor; /** the lever as the intake has caught up with it */ charge: number; /** intake pressure where each blower line gives its most */ peaks: number[]; /** the greatest power it can give, W */ most: number; power: number; temp: number; running: boolean; /** share of power lost for good */ wear: number; feeds: FeedState[]; ratings: RatingState[]; /** speed of the turbo's wheel, rad/s, how far its way past the turbine is shut, and the pressure it delivers */ wheel: number; gate: number; deck: number; /** push of the exhaust let past the turbine, N */ blast: number; /** what it injects is flowing */ wet: boolean }
 interface RotorState { part: Rotor; pitch: number; vi: number; swirl: number; thrust: number; torque: number; through: number; axis: V3; side: V3; top: V3 }
-interface ContactState { part: Contact; /** what it is part of has been crushed there: bare edges that dig in */ torn: boolean; force: number; angle: number; wheel: number }
+interface ContactState { part: Contact; /** what it is part of has been crushed there: bare edges that dig in */ torn: boolean; /** a castor held straight */ held: boolean; force: number; angle: number; wheel: number }
 interface LauncherState { part: Launcher; wait: number; count: number }
 interface FoilState {
   part: Foil; span: number; side: V3;
@@ -123,7 +123,7 @@ export class Machine {
     for (const p of plan.parts) {
       if (p.kind === 'lump') this.lumps.push(p);
       if (p.kind === 'motor') { this.motors.push({ part: p, charge: 0, peaks: p.power.map((l) => l.reduce((a, b) => (b[1] > a[1] ? b : a))[0]), most: Math.max(...p.power.flat().map((k) => k[1])) * Math.max(...p.lever.map((k) => k[1])), power: 0, temp: 15, running: false, wear: 0, feeds: (p.feeds ?? []).map((f) => ({ part: f, left: 1, dry: false })), ratings: (p.ratings ?? []).map((r) => ({ part: r, spent: 0, over: false })), wheel: 0, gate: 0, deck: 0, blast: 0, wet: false }); this.inputs[p.throttle] ??= 0; this.inputs[p.ignition] ??= 1; }
-      if (p.kind === 'contact') this.contacts.push({ part: p, torn: false, force: 0, angle: 0, wheel: 0 });
+      if (p.kind === 'contact') this.contacts.push({ part: p, torn: false, held: false, force: 0, angle: 0, wheel: 0 });
       if (p.kind === 'launcher') { this.launchers.push({ part: p, wait: 0, count: 0 }); this.inputs[p.trigger] ??= 0; }
       if (p.kind === 'foil') this.foils.push(this.foilState(p, this.foils.length));
     }
@@ -686,7 +686,9 @@ export class Machine {
         const steer = p.steer ? this.act[this.actIndex[p.steer.on]] * p.steer.angle : 0;
         c.angle = steer;
         let ahead = toWorld(this.R, [Math.cos(steer), 0, Math.sin(steer)]); ahead = unit(sub(ahead, mul(N, dot(ahead, N))));
-        if (p.castor && len(slide) > 0.5) ahead = unit(slide);
+        // the pin finds its hole within about 10 degrees of straight, and stays in until it is let go
+        if (p.pinned) c.held = this.act[this.actIndex[p.pinned.on]] > p.pinned.beyond && (c.held || (len(slide) > 0.5 && dot(unit(slide), ahead) > 0.985));
+        if (p.castor && !c.held && len(slide) > 0.5) ahead = unit(slide);
         const across = cross(ahead, N), va = dot(slide, ahead), vs = dot(slide, across);
         const most = p.grip * Fn;
         let along = -Fn * (p.roll + (1 - firm) * 0.05) * clamp(va / 0.3, -1, 1);
