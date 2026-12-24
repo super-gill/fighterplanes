@@ -74,7 +74,11 @@ For the Fw 190 A-5, pinned to early 1943 with the BMW 801 D-2 at its full 1.42 a
 
 ## Damage
 
-[docs/damage.md](docs/damage.md) says how each aircraft is built, what its systems do, where the armour is and how good each figure is. A round goes through what is really in its way: skin, spar, tanks, pipes, pumps, cables, armour, the pilot. Liquids leak at the speed their pressure gives, what runs on them stops, and wings bend, twist, flutter and break under the air loads. `damage` checks it. To give a new aircraft a damage model, list its parts, `supplies`, `crew`, `needs` (what it cannot fly without) and wing `build` in its file in `src/vehicles/`.
+[docs/damage.md](docs/damage.md) says how each aircraft is built, what its systems do, where the armour is and how good each figure is. A round goes through what is really in its way: skin, spar, tanks, pipes, pumps, cables, armour, the pilot. Liquids leak at the speed their pressure gives, what runs on them stops, and wings bend, twist, flutter and break under the air loads. `damage` checks it. To give a new aircraft a damage model, list its parts, `supplies`, `crew`, `takes` (the hardest crash that leaves a wreck), `needs` (what it cannot fly without) and wing `build` in its file in `src/vehicles/`.
+
+## Crashes
+
+What is left after hitting the ground follows from the blow: the speed into the ground with the weight behind it, and the grip on the ground over the speed along it. Past what the structure can take in (`takes` in the plan) nothing is left; the engine says so once (`wreck`) and the machine is no longer there. Short of that it breaks part by part, stays down and slides to a stop. [docs/damage.md](docs/damage.md) has the figures and sources, `crash` checks it.
 
 ## Known gaps
 

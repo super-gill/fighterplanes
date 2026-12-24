@@ -6,7 +6,7 @@ import type { Machine } from './machine';
 import type { Need } from './parts';
 
 /** the ones that need no plan; any other name is that of a `Need` */
-export type Lost = 'crew' | 'bled' | 'sunk' | 'fire' | (string & {});
+export type Lost = 'wrecked' | 'crew' | 'bled' | 'sunk' | 'fire' | (string & {});
 
 function missing(m: Machine, n: Need) {
   if (n.parts.some((id) => { const i = m.index[id]; return i !== undefined && !!(n.off ? m.gone : m.dead)[i]; })) return true;
@@ -19,7 +19,7 @@ function killed(m: Machine): Lost | '' {
 }
 /** Past saving, and what did it, or nothing. */
 export function finished(m: Machine): Lost | '' {
-  return killed(m) || (m.plan.needs?.find((n) => n.final && missing(m, n))?.id ?? (m.pos[1] < -3 ? 'sunk' : ''));
+  return m.wrecked ? 'wrecked' : killed(m) || (m.plan.needs?.find((n) => n.final && missing(m, n))?.id ?? (m.pos[1] < -3 ? 'sunk' : ''));
 }
 /** Past saving, or still going but not for long. */
 export function failing(m: Machine): Lost | '' {

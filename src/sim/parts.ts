@@ -220,6 +220,8 @@ export interface Contact extends Common {
   steer?: { on: string; angle: number };
   /** swings freely */
   castor?: boolean;
+  /** a castor that is pinned straight ahead while this actuator is past `beyond`; the pin drops in once the wheel trails straight */
+  pinned?: { on: string; beyond: number };
   drive?: { shaft: string; gear: number; radius: number; brakes?: boolean };
   /** only touches when this actuator is out */
   out?: string;
@@ -304,6 +306,8 @@ export interface Blueprint {
   /** left out, every example is exactly as planned */
   spread?: Spread;
   name: string;
+  /** the hardest crash that leaves anything standing, J for each kg of it: what its structure can take in by crushing, over all the blows it has had */
+  takes: number;
   parts: Part[]; shafts: Shaft[]; actuators: Actuator[]; stores: Store[]; supplies?: Supply[];
   crew?: Crew; needs?: Need[];
 }

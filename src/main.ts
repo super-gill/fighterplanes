@@ -108,11 +108,12 @@ function events() {
   for (const e of w.events) {
     view.see(e);
     if (e.type === 'hit') { lastHit.set(e.who, e.by); if (e.who === me) sound.bang(0.5, 900, 0.12); else if (e.by === me && e.blast) sound.bang(0.14, 2400, 0.05); }
+    if (e.type === 'wreck') { const far = e.who === me ? 0 : Math.hypot(...sub(e.pos, me.pos)); if (far < 3000) sound.bang(0.9 / (1 + far / 250), 260 + 500 / (1 + far / 200), 1.4); }
     if (e.type === 'break' && e.who === me && !downed.has(me) && e.part.hp && !e.part.parent) note(`${e.part.id[0].toUpperCase()}${e.part.id.slice(1)} ${e.off ? 'gone' : 'knocked out'}`);
     if (e.type === 'shed' && e.who === me && !downed.has(me)) sound.bang(0.4, 500, 0.2);
   }
   w.events.length = 0;
-  for (const m of w.machines) { const q = pilots.find((k) => k.m === m), end = downed.has(m) || !m.foils.length ? '' : ended(q?.left || finished(m) || (m.brainless ? 'crew' : '')); if (!end) continue;
+  for (const m of w.machines) { const q = pilots.find((k) => k.m === m), end = downed.has(m) || (!m.foils.length && !m.wrecked) ? '' : ended(q?.left || finished(m) || (m.brainless ? 'crew' : '')); if (!end) continue;
     diary.mark('down', { who: m, end: q?.left || finished(m) || 'crew', by: lastHit.get(m) }); downed.add(m); const by = lastHit.get(m), a = names.get(m)!, b = by && names.get(by); if (m === me) cause = `${end[0].toUpperCase()}${end.slice(1)}`; note(b ? `${b.name} shot down ${a.name}: ${end}` : `${a.name} went down: ${end}`); if (q && q !== seat) m.abandon();
   }
   if (!banner && scene.foes && craft.id !== 'truck') {
@@ -143,11 +144,11 @@ function frame(real: number, budget = 4) {
   if (remark) { remark = false; for (const e of diary.rec.flight.entries) if (e.type === 'hit') view.mark({ ...e, who: w.machines[e.who!] } as never); } // a replay cleared the drawn aircraft away: put the holes back
   const firing = me.launchers.some((l) => me.inputs[l.part.trigger] > 0.5 && me.stores[l.part.store] >= 1 && l.part.belt[0].size > 1) ? 2 : me.launchers.some((l) => me.inputs[l.part.trigger] > 0.5 && me.stores[l.part.store] >= 1) ? 1 : 0; sound.update(me, firing, dt, !playing);
   const ground = me.pos[1] - land.height(me.pos[0], me.pos[2]); let status = '';
-  if (wheels) status = 'W go   S brake   A and D steer'; else if (scene.ground && me.touching && !downed.has(me)) status = me.speed < 8 ? `Throttle up with ${preset ? 'W' : 'Left Shift'}, and keep the circle on the horizon ahead` : me.ias > 48 ? 'Ease the circle up' : ''; else if (!me.touching && me.actuator('gear') > 0.5 && ground > 25 && me.ias > 60) status = 'G to raise the wheels'; if (full && !wheels) status = 'Instructor off (T): the mouse is the stick, and nothing will stop a stall';
+  if (wheels) status = 'W go   S brake   A and D steer'; else if (me.touching && me.speed > 8 && me.inputs.throttle < 0.5 && !downed.has(me) && me.contacts.some((c) => c.part.pinned && !c.held)) status = `Hold ${preset ? 'Left Ctrl' : 'S'} to lock the tail wheel straight`; else if (scene.ground && me.touching && !downed.has(me)) status = me.speed < 8 ? `Throttle up with ${preset ? 'W' : 'Left Shift'}, and keep the circle on the horizon ahead` : me.ias > 48 ? 'Ease the circle up' : ''; else if (!me.touching && me.actuator('gear') > 0.5 && ground > 25 && me.ias > 60) status = 'G to raise the wheels'; if (full && !wheels) status = 'Instructor off (T): the mouse is the stick, and nothing will stop a stall';
   const limit = wheels || full ? '' : limitText(hands.limit, hands.gMost);
   const up3 = !me.body || downed.has(me) || me.brainless ? [] : advice.step(dt, words(me, me.body, craft.book, miles)); diary.said(up3);
   diary.frame({ t: w.time + over, dt: real, me, chase, eye, full, near: nearView, zoom: held.has('Mouse2') || held.has('KeyZ'), stick, keys: full ? rawKeys : hands.hand, limit: hands.limit, flap, ms: t2 - t0 }); shown = performance.now();
-  hud.draw({ me, eye, aim: full || wheels ? null : chase.aim, stick: full && !wheels ? stick : null, tags: [...names.values()].filter((t) => t.m !== me && !downed.has(t.m)), notes: notes.map((k) => k.s), flaps: craft.flapNames[flap], miles, banner, status, ground, ahead: over, limit, probe: probing ? probe() : null, harm: damage(me), words: up3, dark: me.body ? 1 - me.body.sight : 0, red: me.body?.red ?? 0 }, view);
+  hud.draw({ me, eye, aim: full || wheels ? null : chase.aim, stick: full && !wheels ? stick : null, tags: [...names.values()].filter((t) => t.m !== me && !downed.has(t.m)), notes: notes.map((k) => k.s), flaps: craft.flapNames[flap], miles, banner, status, ground, ahead: over, limit, probe: probing ? probe() : null, harm: damage(me), words: up3, dark: me.body && me.awake ? 1 - me.body.sight : 0, red: me.awake ? me.body?.red ?? 0 : 0 }, view);
   pace.note(t1 - t0, t2 - t1, performance.now() - t2);
 }
 

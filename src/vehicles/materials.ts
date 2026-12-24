@@ -68,3 +68,10 @@ export const belt131: Round[] = [ap13, he13, ap13, { ...he13, tracer: true }];
  * failed 4.5% apart (standard deviation): split evenly here between the whole aircraft and each piece of it. The other two are estimates.
  */
 export const built: Spread = { whole: 0.032, part: 0.032, hp: 0.2, shake: 0.025 };
+
+/**
+ * The hardest crash that still leaves a wreck lying there, J for each kg of it. NACA flew whole aircraft into the ground (TN 4158, 1958). The hardest its FH-1 fighters had was
+ * 27 degrees at about 110 mph: they ploughed in and the nose broke off, but the cockpit held. That comes to 1,070 with the grip this sim gives a torn nose. Nothing harder was
+ * tried with a fighter, so where one leaves nothing at all is an estimate: here, anything past the hardest that is known to have left an airframe.
+ */
+export const CRASH = 1070;

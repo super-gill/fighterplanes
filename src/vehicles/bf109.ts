@@ -7,7 +7,7 @@
  */
 import type { Blueprint, Build, Section } from '../sim/parts';
 import { DEG, HP, strip, wing } from './shape';
-import { belt131, belt151, blood, box, built, CORE, crew, DURAL, ENGINE, FLESH, FUEL, GLASS, needs, pilot, plate, pours } from './materials';
+import { belt131, belt151, blood, box, built, CORE, CRASH, crew, DURAL, ENGINE, FLESH, FUEL, GLASS, needs, pilot, plate, pours } from './materials';
 
 const root: Section = { slope: 5.85, zero: -1.8 * DEG, stall: 18.5 * DEG, stallNeg: 13 * DEG, soft: 2 * DEG, cd0: 0.0078, cdLift: 0.016, cm: -0.035, mach: 0.7, machLift: 0.16 };
 const slat: Section = { ...root, stall: 20.5 * DEG, soft: 1.6 * DEG, mach: 0.73 };
@@ -28,7 +28,7 @@ const WRING = 55000, REAR = 85000, TAIL = 10000;
 export function bf109(fuel = 0.6): Blueprint {
   const gear = 0.5934;
   return {
-    name: 'Bf 109 G-6', spread: built,
+    name: 'Bf 109 G-6', spread: built, takes: CRASH,
     shafts: [{ id: 'crank', inertia: 17 }],
     stores: [{ id: 'fuel', amount: 304 * fuel, unitMass: 1 }, { id: '20 mm', amount: 200, unitMass: 0.2 }, { id: '13 mm', amount: 600, unitMass: 0.076 }],
     actuators: [
@@ -111,13 +111,13 @@ export function bf109(fuel = 0.6): Blueprint {
         dir: [1, 0.009, 0] as [number, number, number], scatter: 0.0012, belt: belt131 })),
       ...([1, -1] as const).map((s) => ({ kind: 'contact' as const, id: s > 0 ? 'wheel R' : 'wheel L', at: [0.43, -1.67, s * 1.03] as [number, number, number], k: 115000, c: 8500, travel: 0.25, grip: 0.75, roll: 0.025,
         brake: { on: s > 0 ? 'brake R' : 'brake L', grip: 0.4 }, out: 'gear', hp: 55, limit: 76000, breaks: [s > 0 ? 'wheel R' : 'wheel L', s > 0 ? 'wing R1' : 'wing L1'] })),
-      { kind: 'contact', id: 'tail wheel', at: [-5.54, -0.25, 0], k: 50000, c: 3000, travel: 0.2, grip: 0.7, roll: 0.03, castor: true, limit: 45000, breaks: ['rear body'] },
+      { kind: 'contact', id: 'tail wheel', parent: 'rear body', at: [-5.54, -0.25, 0], k: 50000, c: 3000, travel: 0.2, grip: 0.7, roll: 0.03, castor: true, limit: 45000, breaks: ['rear body'] },
       { kind: 'contact', id: 'nose skid', at: [2.5, -0.75, 0], k: 160000, c: 9000, travel: 0.2, grip: 0.5, limit: 70000, breaks: ['airscrew', 'engine', 'pilot'] },
       { kind: 'contact', id: 'belly', at: [-0.4, -0.85, 0], k: 220000, c: 16000, travel: 0.2, grip: 0.45, limit: 150000, breaks: ['radiator R', 'radiator L', 'oil cooler', 'pilot', 'fuel tank under the seat'] },
-      { kind: 'contact', id: 'tail skid', at: [-6.4, 0.2, 0], k: 90000, c: 5000, travel: 0.2, grip: 0.5, limit: 50000, breaks: ['rear body', 'fin 3'] },
+      { kind: 'contact', id: 'tail skid', parent: 'rear body', at: [-6.4, 0.2, 0], k: 90000, c: 5000, travel: 0.2, grip: 0.5, limit: 50000, breaks: ['rear body', 'fin 3'] },
       { kind: 'contact', id: 'canopy', at: [-1, 0.75, 0], k: 150000, c: 9000, travel: 0.2, grip: 0.5, limit: 60000, breaks: ['pilot', 'fin 3'] },
-      { kind: 'contact', id: 'tip skid R', at: [-0.1, 0.0, 4.9], k: 60000, c: 4000, travel: 0.2, grip: 0.5, limit: 25000, breaks: ['wing R8', 'wing R6'] },
-      { kind: 'contact', id: 'tip skid L', at: [-0.1, 0.0, -4.9], k: 60000, c: 4000, travel: 0.2, grip: 0.5, limit: 25000, breaks: ['wing L8', 'wing L6'] },
+      { kind: 'contact', id: 'tip skid R', parent: 'wing R8', at: [-0.1, 0.0, 4.9], k: 60000, c: 4000, travel: 0.2, grip: 0.5, limit: 25000, breaks: ['wing R8', 'wing R6'] },
+      { kind: 'contact', id: 'tip skid L', parent: 'wing L8', at: [-0.1, 0.0, -4.9], k: 60000, c: 4000, travel: 0.2, grip: 0.5, limit: 25000, breaks: ['wing L8', 'wing L6'] },
     ],
   };
 }

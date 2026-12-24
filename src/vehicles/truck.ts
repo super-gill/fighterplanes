@@ -7,7 +7,7 @@ export function truck(): Blueprint {
     brake: { on: 'brakes', grip: 0.7 }, steer: x > 0 ? { on: 'steering', angle: 0.55 } : undefined, drive: { shaft: 'gearbox', gear: 7, radius: 0.37 }, hp: 60,
   });
   return {
-    name: 'Light truck', shafts: [{ id: 'gearbox', inertia: 0.6 }], stores: [{ id: 'fuel', amount: 40, unitMass: 1 }],
+    name: 'Light truck', takes: 400 /* an estimate: square into something solid at 100 km/h */, shafts: [{ id: 'gearbox', inertia: 0.6 }], stores: [{ id: 'fuel', amount: 40, unitMass: 1 }],
     actuators: [{ id: 'steering', input: 'yaw', rate: 2.5 }, { id: 'brakes', input: 'brake', rate: 5 }],
     parts: [
       { kind: 'motor', id: 'engine', at: [1.25, 0.1, 0], mass: 220, size: [0.8, 0.6, 0.5], hp: 50, shaft: 'gearbox', gear: 1, rated: 400, power: [[[50000, 24000], [101325, 48000]]], ram: 0,
