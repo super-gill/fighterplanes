@@ -29,7 +29,7 @@ The Fw 190's tail wheel swings freely and is locked straight by holding the stic
 |---|---|---|
 | Drag near the speed of sound | see `checks/trials/`: dives of a PR XI and of a 109 F | in |
 | Stiff controls | the sim gives each control a wind pressure where the pilot's strength runs out. See the 109's elevator below | in |
-| Wing twist against aileron | Spitfire: roll reverses at 580 mph, quoted from Quill. Bf 109: about 745 km/h indicated, from the roll of an F-2 up to 680 (DVL FB 1951, quoted [27]); other figures quoted are higher, see the README | in |
+| Wing twist against aileron | Spitfire: roll reverses at 580 mph, quoted from Quill. Bf 109: about 745 km/h indicated, from the roll of an F-2 up to 680 (DVL FB 1951, quoted [27]); other figures quoted are higher, see the README. P-47: 545 mph, worked out by NACA for a C-1 (report 868, figure 4) | in |
 
 ### The 109's elevator
 

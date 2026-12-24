@@ -611,7 +611,7 @@ export class Machine {
         if (h.off) { dcd += 0.012; continue; }
         const g = h.hinge, d = h.via >= 0 && this.dead[h.via] ? 0 : act[h.act];
         if (g.flutter && real) { const past = eas / (g.flutter * h.loose * (0.7 + 0.3 * f.sheet)) - 1; if (past > 0) { h.shake += past * dt * h.rate; if (h.shake >= 1) this.shed(f, h, env); } else if (h.shake) h.shake = Math.max(0, h.shake - dt); }
-        const ang = (d > 0 ? d * g.up : -d * g.down) * (g.twistQ ? Math.max(-0.2, 1 - qd / g.twistQ) : 1);
+        const ang = (d > 0 ? d * g.up : -d * g.down) * (g.twistQ ? Math.max(-0.2, 1 - qd / g.twistQ * (g.twistMach ? table(g.twistMach, M) : 1)) : 1);
         const e = ang * g.tau * (1 - 0.35 * Math.min(1, Math.abs(ang)));
         shift += e; gain += e * g.stallGain; dcd += g.drag * d * d; dcm += g.cm * ang;
       }

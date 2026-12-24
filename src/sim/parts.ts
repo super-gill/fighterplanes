@@ -30,6 +30,8 @@ export interface Hinge {
   cm: number;
   /** dynamic pressure at which the structure twists away all the effect */
   twistQ?: number;
+  /** [Mach number, how many times more it twists there than at low speed]: the pull of the hinged part moves back, and grows, near the speed of sound. Not counted if left out */
+  twistMach?: readonly (readonly [number, number])[];
   /** its own piece of the control run: once that is cut it trails in the wind */
   via?: string;
   /** speed at sea level density, m/s, past which it starts to shake itself off */
