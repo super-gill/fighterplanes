@@ -1,9 +1,14 @@
-/** An AI pilot. It gets no favours: it picks a point to aim at, a throttle and a trigger, and the same instructor flies it there. */
+/**
+ * An AI pilot. It gets no favours: it picks a point to aim at, a throttle and a trigger, and the same instructor flies it there.
+ * With the enemy near its nose it aims and shoots. Otherwise it thinks a few seconds ahead (`foresee`) with what it knows of both machines (`know`).
+ */
 import { type V3, add, clamp, dot, len, mul, sub, unit, cross } from '../sim/math';
 import { Machine } from '../sim/machine';
 import type { World } from '../sim/world';
 import { Instructor, nose } from './instructor';
 import { failing, type Lost } from '../sim/fate';
+import { know, type Know } from './know';
+import { foresee, slope, weigh, type Way } from './foresee';
 
 const idle = { pitch: 0, roll: 0, yaw: 0 };
 /** Where to point so that a round and the target arrive together. */
@@ -16,10 +21,16 @@ export class Pilot {
   readonly hands: Instructor; private bold: number; private saving = false;
   target: Pilot | null = null;
   mood: 'hunt' | 'break' | 'climb' | 'pull up' | 'home' = 'hunt';
+  /** what he has settled on, or nothing: then he just points at the enemy and pulls, whatever that costs */
+  course: Way | null = null; private readonly mine: Know;
+  /** what he has wrong about the enemy's energy, m; whether he has stopped thinking; and until when. Both come with less skill */
+  private misread = 0; private rash = false; private mind = 0;
+  /** the load he would pull now if there were no reason to spare the speed */
+  private most = 6;
   private think = 0; private until = 0; private aim: V3; private way: V3 = [0, 0, 0]; private clock = 0; private burst = 0; private wobble: V3 = [0, 0, 0]; private seed: number;
   /** skill 0 to 1 */
   constructor(readonly m: Machine, readonly side: number, public skill = 0.6) {
-    this.hands = new Instructor(m); this.hands.gMost = this.bold = 5.5 + 2 * skill; this.hands.edge = 0.8 + 0.12 * skill; this.aim = nose(m); this.seed = (Math.abs(m.pos[0] * 13 + m.pos[2] * 7) % 100) / 10;
+    this.hands = new Instructor(m); this.mine = know(m.plan); this.hands.gMost = this.bold = 5.5 + 2 * skill; this.hands.edge = 0.8 + 0.12 * skill; this.aim = nose(m); this.seed = (Math.abs(m.pos[0] * 13 + m.pos[2] * 7) % 100) / 10;
   }
   get alive() { return !this.m.brainless && this.m.awake; }
   /** why he jumped, if he did */
@@ -33,7 +44,7 @@ export class Pilot {
     // shut off what leaks, and get out a few seconds after there is nothing left to save
     i.cut = 1; const end = failing(m); this.dread = end ? this.dread + dt : 0; if (this.dread > 3) { this.left = end; m.abandon(); return; }
     if (b?.out) { this.hands.reset(); return; }
-    this.hands.gMost = Math.min(this.bold, this.mood === 'home' ? 3 : 9, b ? b.holds + (this.bold - b.holds) * clamp((b.sight - 0.7) / 0.3, 0, 1) : this.bold) * Math.max(0.3, m.strong);
+    this.hands.gMost = Math.min(this.bold, this.mood === 'home' ? 3 : 9, b ? b.holds + (this.bold - b.holds) * clamp((b.sight - 0.7) / 0.3, 0, 1) : this.bold) * Math.max(0.3, m.strong); this.most = this.hands.gMost;
     // a hard pull while the eyes still have something in store, and back to what can be held before they run dry; nobody hauls round when there is nobody to fight
     // full power is rationed: rest the engine once its time is nearly up, until half of it is back
     const r = m.motors[0]?.ratings.find((k) => k.part.by === 'power'); if (r) this.saving = r.spent > r.part.for * (this.saving ? 0.5 : 0.95);
@@ -45,10 +56,13 @@ export class Pilot {
       want = d < 900 && gun ? lead(m, t.m, gun.part.speed) : pure;
       const k = (1 - this.skill) * 0.035; want = unit(add(want, mul([Math.sin(this.clock * 1.7 + this.seed), Math.sin(this.clock * 1.3 + 2 * this.seed), Math.sin(this.clock * 1.1 + 3 * this.seed)], k)));
       // do not hang on the airscrew chasing somebody uphill, and do not ram
-      if (m.ias < 80 && want[1] > 0.1) want = unit([want[0], 0.1 * (m.ias - 55) / 25, want[2]]);
+      const slow = this.mine.slow; if (m.ias < slow * 1.75 && want[1] > 0.1) want = unit([want[0], 0.1 * (m.ias - slow * 1.2) / (slow * 0.55), want[2]]);
       const closing = dot(sub(m.vel, t.m.vel), pure);
       if (d < 90 + closing * 0.9 && closing > 20) want = unit(add(want, mul(unit(add(cross(pure, [0, 1, 0]), [0, 0.8, 0])), 0.5)));
       else if (d < 180 && closing > 0) i.throttle = clamp(0.9 - closing / 60, 0.3, 1);
+      if (this.course) want = this.steer(this.course, want, t.m);
+      // no faster downhill than it can still be rolled: ease off the power while there is time
+      if (!this.rash && m.ias > this.mine.fast && m.vel[1] < -20) i.throttle = 0.3;
       const off = Math.acos(clamp(dot(nose(m), want), -1, 1));
       if (d < 420 && off < 0.012 + 4 / Math.max(d, 60)) this.burst = 0.35;
       if ((this.burst -= dt) > 0 && d < 500) i.guns = i.cannon = 1;
@@ -56,8 +70,9 @@ export class Pilot {
     if (this.mood === 'break') { const s = Math.sin(this.clock * 1.1 + this.seed); want = unit(add(this.way, [0, 0.25 * s, 0])); }
     // the ground comes first
     const alt = m.pos[1] - Math.max(w.ground.height(m.pos[0], m.pos[2]), w.ground.height(m.pos[0] + m.vel[0] * 4, m.pos[2] + m.vel[2] * 4));
-    const sink = -m.vel[1], V = m.speed, room = 110 + (sink > 0 ? sink * 1.5 + V * V / 42 * (1 - Math.sqrt(Math.max(0, 1 - (sink / V) ** 2))) * 1.3 : 0);
-    if (alt < room) { const f = unit([m.vel[0], 0, m.vel[2]]); want = unit([f[0], clamp((room - alt) / 200, 0.12, 0.8), f[2]]); i.guns = i.cannon = 0; if (sink > 60 && m.ias > 160) i.throttle = 0.3; }
+    // getting the wings level comes before the pull, and at high speed the ailerons do little and that takes long
+    const sink = -m.vel[1], V = m.speed, level = Math.acos(clamp(m.R[4], -1, 1)) / clamp(this.mine.rolls(m.ias), 0.3, 2), room = 110 + (sink > 0 ? sink * (0.8 + level) + V * V / 42 * (1 - Math.sqrt(Math.max(0, 1 - (sink / V) ** 2))) * 1.3 : 0);
+    if (alt < room) { this.hands.gMost = this.most; const f = unit([m.vel[0], 0, m.vel[2]]); want = unit([f[0], clamp((room - alt) / 200, 0.12, 0.8), f[2]]); i.guns = i.cannon = 0; if (sink > 60 && m.ias > 160) i.throttle = 0.3; }
     this.hands.fly(dt, want, idle);
   }
 
@@ -74,14 +89,34 @@ export class Pilot {
       if (d < 750 && facing > 0.94 && dot(f, u) < 0.35) { const x = facing * (1 - d / 900); if (x > danger) { danger = x; threat = p; } }
     }
     this.target = pick;
-    if (threat && this.clock > this.until - 0.5) {
+    if (threat && (threat !== pick || this.rash) && this.clock > this.until - 0.5) {
       // break across his nose, down if slow
       const r = unit(sub(threat.m.pos, m.pos)), side = cross(f, [0, 1, 0]), s = dot(r, side) >= 0 ? 1 : -1;
       this.way = unit(add(add(mul(side, s), mul(f, -0.2)), [0, m.ias < 95 ? -0.35 : 0.1, 0])); this.mood = 'break'; this.until = this.clock + 1.2 + w.random() * 1.5; return;
     }
     if (this.clock < this.until) return;
     if (!pick) { this.mood = 'home'; const h = unit([f[0], 0, f[2]]); this.way = unit([h[0] - 0.4 * h[2], clamp((1500 - m.pos[1]) / 1500, -0.15, 0.15), h[2] + 0.4 * h[0]]); return; }
-    if (m.ias < 62 && pick) { this.mood = 'climb'; const h = unit([f[0], 0, f[2]]); this.way = unit([h[0], -0.12, h[2]]); this.until = this.clock + 1.5; return; }
-    this.mood = 'hunt';
+    if (m.ias < this.mine.slow * 1.35) { this.mood = 'climb'; const h = unit([f[0], 0, f[2]]); this.way = unit([h[0], -0.12, h[2]]); this.until = this.clock + 1.5; return; }
+    this.mood = 'hunt'; this.ponder(w, pick.m);
+  }
+  /** Fly what was settled on: where to put the nose, and how hard to pull. The same turn that `foresee` flew in its head. */
+  private steer(way: Way, to: V3, him: Machine): V3 {
+    const m = this.m, f = unit(m.vel), k = this.mine, hands = this.hands;
+    if (way.run) {
+      hands.gMost = Math.min(hands.gMost, way.hard * this.most);
+      const r = sub(m.pos, him.pos), h = Math.hypot(r[0], r[2]) || 1, l = Math.hypot(f[0], f[2]) || 1, x = f[0] / l + 0.8 * r[0] / h, z = f[2] / l + 0.8 * r[2] / h, n = Math.hypot(x, z) || 1;
+      return unit([x / n, slope(m.ias, k), z / n]);
+    }
+    hands.gMost = Math.min(hands.gMost, way.hard ? way.hard * this.most : k.load(m.ias, 5));
+    const c = dot(f, to), side = sub(to, mul(f, c)), a = len(side); if (c > 0 && a < 0.15) return to;
+    const lift = way.high * (c < 0 ? 1 : Math.min(1, a / 0.4)), p = a > 0.06 ? add(mul(side, 1 / a), mul([-f[0] * f[1], 1 - f[1] * f[1], -f[2] * f[1]], lift)) : [m.R[1], m.R[4], m.R[7]] as V3, n = len(p) || 1, off = Math.min(1.1, Math.acos(clamp(c, -1, 1)));
+    return unit(add(mul(f, Math.cos(off)), mul(p, Math.sin(off) / n)));
+  }
+  /** Close behind him, or nose to nose, there is only aiming. Otherwise think. A weak pilot sees less far, misjudges the other's energy, and now and then forgets to think at all. */
+  private ponder(w: World, him: Machine) {
+    const m = this.m, r = sub(him.pos, m.pos), d = len(r), ahead = dot(nose(m), r) / d;
+    if (this.clock > this.mind) { this.mind = this.clock + 4 + 4 * w.random(); this.misread = (w.random() + w.random() - 1) * 500 * (1 - this.skill); this.rash = w.random() < (0.65 - this.skill) * 0.9; }
+    if (this.rash || d > 5000 || (d < weigh.reach && ahead > Math.cos(weigh.front)) || ahead > 0.97 && -dot(nose(him), r) / d > 0.9) { this.course = null; return; }
+    this.course = foresee(m, this.mine, him, know(him.plan), this.misread, this.most, weigh.ahead * (0.5 + 0.5 * this.skill), w.ground.height(m.pos[0], m.pos[2]) + 100, this.course);
   }
 }
