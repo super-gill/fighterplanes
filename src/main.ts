@@ -157,6 +157,8 @@ const act: Record<string, () => void> = {
   F3: () => { probing = !probing; }, KeyX: () => { me.inputs.cut = me.inputs.cut > 0.5 ? 0 : 1; if (!me.supplies.some((k) => k.through.some((t) => t.valve))) note('No radiator valves on this aircraft'); else note(me.inputs.cut ? 'Valves of leaking radiators shut' : 'Radiator valves open'); }, KeyV: () => { nearView = !nearView; }, KeyU: () => { miles = !miles; save(); }, KeyR: () => { setUp(); enlist(); }, KeyT: () => { full = !full; stick = [0, 0]; hands.reset(); if (!full) chase.reset(nose(me)); },
   KeyK: () => { preset = 1 - preset; save(); list(); note(`Keys: ${PRESETS[preset].name}`); }, KeyM: () => { sound.on = !sound.on; },
 };
+// J works everywhere: after a fight people are as likely to be paused or on the menu as in the air. Pressed again it goes back a step
+addEventListener('keydown', (e) => { if (playing || e.code !== 'KeyJ' || e.repeat || e.target instanceof HTMLSelectElement) return; e.preventDefault(); if (after.on) after.leave(); else after.open(flights); });
 addEventListener('keydown', (e) => { if (!playing) return; if (e.code !== 'Escape' && e.code !== 'F11' && e.code !== 'F12') e.preventDefault(); if (e.repeat) return; diary.key(instant(), e.code, true); held.add(e.code); if (e.code === 'KeyC') chase.free = true; act[e.code]?.(); if (e.code === 'KeyP' || e.code === 'Escape') pause(); });
 addEventListener('keyup', (e) => { if (playing && held.has(e.code)) diary.key(instant(), e.code, false); held.delete(e.code); if (e.code === 'KeyC') chase.free = false; });
 addEventListener('mousedown', (e) => { if (!playing) return; if (document.pointerLockElement === null) lock(); diary.key(instant(), 'Mouse' + e.button, true); held.add('Mouse' + e.button); }); addEventListener('mouseup', (e) => { if (playing && held.has('Mouse' + e.button)) diary.key(instant(), 'Mouse' + e.button, false); held.delete('Mouse' + e.button); }); addEventListener('contextmenu', (e) => e.preventDefault()); addEventListener('blur', () => { if (playing) diary.mark('pause', { why: 'window lost focus' }); held.clear(); chase.free = false; });
@@ -169,7 +171,7 @@ document.addEventListener('pointerlockchange', () => { if (!document.pointerLock
 function pause() { if (!playing) return; playing = false; diary.mark('pause', { why: 'menu' }); held.clear(); chase.free = false; document.exitPointerLock?.(); $('menu').hidden = false; list(); $('go').textContent = 'Carry on'; }
 async function play(fresh: boolean) {
   save(); if (fresh) setUp(); enlist(); $('menu').hidden = true; playing = true; sound.start(); last = performance.now(); pace.reset();
-  try { await document.documentElement.requestFullscreen(); await (navigator as any).keyboard?.lock?.(['KeyW', 'KeyS', 'KeyA', 'KeyD', 'KeyQ', 'KeyE', 'KeyF', 'KeyG', 'KeyR', 'KeyT', 'KeyB', 'ControlLeft', 'ShiftLeft']); } catch { /* fine in a window */ } lock();
+  try { await document.documentElement.requestFullscreen(); await (navigator as any).keyboard?.lock?.(['KeyW', 'KeyS', 'KeyA', 'KeyD', 'KeyQ', 'KeyE', 'KeyF', 'KeyG', 'KeyR', 'KeyT', 'KeyB', 'KeyJ', 'ControlLeft', 'ShiftLeft']); } catch { /* fine in a window */ } lock();
 }
 
 // --- menu ---

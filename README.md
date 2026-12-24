@@ -30,6 +30,8 @@ Every flight is recorded as it happens (`recorder.ts`, `track.ts`; `replay.ts` r
     node tools/flight.mjs flight.json picture 80 90 0.05     aim, camera and keys as the player had them, as CSV
     node tools/flight.mjs flight.json columns                what there is to ask for
 
+`node checks/page.mjs` presses J in the built page in every state (flying, shot down, crashed, passed out, paused, on the menu). It needs Chrome, so it is run by hand: set `CHROME` to its path if it is not found.
+
 How it feels to fly has checks of its own: `limits` compares the instructor with the best the airframe can do, `wobble` lowers the nose, `handover` goes from a held key to the mouse, `camera` watches the view through loops, scissors and looking around, `smooth` replays hand movements. In the game, F3 shows frame rate, controls and what limits the aircraft.
 - `src/render/` three.js. The eye stays at the origin and the world moves past it. `spitfire.ts` and `bf109.ts` draw the aircraft from measured sizes with the tools in `kit.ts`; `checks/shape.ts` compares them with the outlines of the real ones and with the ones the sim flies. The 109's slats are drawn sliding out as the angle of attack rises; the angles are an estimate, and the sim itself treats them as a higher stalling angle.
 - `src/game/`, `src/main.ts` ground, camera, figures on screen, sound, menu.
