@@ -1,11 +1,17 @@
 /**
- * What a machine looks like. Flying surfaces are drawn straight from the blueprint the sim uses, strip by strip,
- * so a strip that breaks off in the sim is the strip that disappears here. Only bodies are drawn by hand.
+ * What a machine looks like. Aircraft with a drawing of their own (a Kit, see spitfire.ts) are shown from that, one shared copy for every
+ * aircraft of the type. The others make do with a plain body and flying surfaces drawn straight from the blueprint, strip by strip.
+ * Either way a strip that breaks off in the sim is the strip that disappears here.
  */
 import * as THREE from 'three';
 import type { Machine } from '../sim/machine';
 import type { Foil } from '../sim/parts';
 import { add, mul, spin, type Quat, type V3 } from '../sim/math';
+import type { Blueprint } from '../sim/parts';
+import { Shape, type Kit, type Hinged } from './kit';
+import { spitfire } from './spitfire';
+
+const KITS: Record<string, (plan: Blueprint) => Kit> = { 'Spitfire LF Mk IX': spitfire };
 
 type Ring = [x: number, y: number, halfWidth: number, up: number, down: number];
 interface Look {
@@ -13,10 +19,6 @@ interface Look {
   thick: number; mark: 'ring' | 'cross'; wheel: { r: number; inward: boolean }; nose?: number;
 }
 const LOOKS: Record<string, Look> = {
-  'Spitfire LF Mk IX': {
-    rings: [[2.62, 0, 0.29, 0.29, 0.29], [2.1, 0, 0.36, 0.38, 0.42], [1.2, 0.02, 0.4, 0.42, 0.55], [0.3, 0.03, 0.42, 0.45, 0.65], [-0.5, 0.04, 0.42, 0.5, 0.66], [-1.3, 0.05, 0.4, 0.5, 0.6], [-2.4, 0.09, 0.32, 0.44, 0.45], [-3.8, 0.17, 0.2, 0.3, 0.3], [-5.2, 0.28, 0.1, 0.18, 0.2], [-6.05, 0.34, 0.03, 0.1, 0.12]],
-    upper: [0x54604c, 0x77807c], lower: 0x9aa4a6, spinner: 0xb9c2b4, canopy: [-0.75, 0.42, 1.0, 0.42], band: [-4.35, 0.5, 0xbcc6b6], thick: 0.125, mark: 'ring', wheel: { r: 0.33, inward: false },
-  },
   'Bf 109 G-6': {
     rings: [[2.5, 0, 0.3, 0.3, 0.3], [2.0, 0, 0.36, 0.38, 0.44], [1.1, 0.02, 0.4, 0.45, 0.6], [0.2, 0.03, 0.41, 0.46, 0.68], [-0.6, 0.04, 0.4, 0.46, 0.62], [-1.5, 0.05, 0.36, 0.5, 0.52], [-2.6, 0.1, 0.28, 0.38, 0.4], [-4.0, 0.17, 0.17, 0.26, 0.28], [-5.0, 0.24, 0.09, 0.17, 0.2], [-5.6, 0.3, 0.03, 0.1, 0.12]],
     upper: [0x6d7680, 0x878f96], lower: 0xa9b6c0, spinner: 0x3b4238, canopy: [-0.7, 0.4, 1.05, 0.34], band: [-3.3, 0.5, 0xd8b23a], thick: 0.13, mark: 'cross', wheel: { r: 0.33, inward: false }, nose: 0xd8b23a,
@@ -26,31 +28,58 @@ const lin = (hex: number) => new THREE.Color(hex);
 const skin = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide });
 const glass = new THREE.MeshPhongMaterial({ color: 0x9fc4d4, transparent: true, opacity: 0.45, flatShading: true, shininess: 90, side: THREE.DoubleSide });
 const black = new THREE.MeshLambertMaterial({ color: 0x1b1c1e, flatShading: true });
+const paint = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
 const metal = new THREE.MeshLambertMaterial({ color: 0x8b9094, flatShading: true });
 const discStuff = new THREE.MeshBasicMaterial({ color: 0x20241f, transparent: true, opacity: 0.13, side: THREE.DoubleSide, depthWrite: false });
 const flat = (c: number) => new THREE.MeshLambertMaterial({ color: c, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
 const inks = { blue: flat(0x25365f), white: flat(0xe6e4da), red: flat(0x9c2c28), yellow: flat(0xd9b03c), black: flat(0x1d1f22) };
 
-class Shape {
-  pos: number[] = []; col: number[] = [];
-  tri(a: V3, b: V3, c: V3, k: THREE.Color) { this.pos.push(...a, ...b, ...c); for (let i = 0; i < 3; i++) this.col.push(k.r, k.g, k.b); }
-  quad(a: V3, b: V3, c: V3, d: V3, k: THREE.Color) { this.tri(a, b, c, k); this.tri(a, c, d, k); }
-  mesh(m: THREE.Material = skin) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3)); g.computeVertexNormals(); const o = new THREE.Mesh(g, m); o.castShadow = true; return o; }
-}
+const meshOf = (s: Shape, m: THREE.Material = skin) => { const o = new THREE.Mesh(s.geometry(), m); o.castShadow = true; return o; };
 const patch = (x: number, z: number) => Math.sin(x * 1.25 + 1.7 * Math.sin(z * 0.8)) + Math.sin(z * 1.1 - x * 0.6 + 2) > 0.15 ? 0 : 1;
 
 /** Attitude a moment after the last tick. Without this a picture that falls between ticks shows a turn in uneven steps. */
 export const turned = (m: Machine, ahead: number): Quat => { const q: Quat = [m.q[0], m.q[1], m.q[2], m.q[3]]; spin(q, m.omega as V3, ahead); return q; };
 
-interface Moving { mesh: THREE.Object3D; axis: THREE.Vector3; act: number; up: number; down: number }
+interface Moving { mesh: THREE.Object3D; axis: THREE.Vector3; act: number; up: number; down: number; /** side it lifts towards at a positive angle */ lift: V3 }
+/** A kit made ready for the graphics card, shared by every aircraft of its type. */
+interface Ready {
+  kit: Kit; pieces: { id?: string; hinge?: Hinged; skin: THREE.BufferGeometry; paint?: THREE.BufferGeometry }[];
+  /** everything that keeps still in one mesh, for an aircraft with nothing missing, and the same with the hinged parts shut for one far away */
+  still: THREE.BufferGeometry; whole: THREE.BufferGeometry; paint: THREE.BufferGeometry; spinner: THREE.BufferGeometry; blades: THREE.BufferGeometry; legs: THREE.BufferGeometry[]; glass: THREE.BufferGeometry; disc: THREE.BufferGeometry;
+}
+const ready = new Map<string, Ready>();
+function prepare(plan: Blueprint): Ready {
+  let r = ready.get(plan.name); if (r) return r;
+  const kit = KITS[plan.name](plan), still = new Shape(), whole = new Shape(), marks = new Shape();
+  for (const p of kit.pieces) { whole.add(p.skin, p.hinge?.at); if (!p.hinge) still.add(p.skin); if (p.paint) marks.add(p.paint); }
+  whole.add(kit.airscrew.spinner, kit.airscrew.at);
+  r = { kit, pieces: kit.pieces.map((p) => ({ id: p.id, hinge: p.hinge, skin: p.skin.geometry(), paint: p.paint?.geometry() })), still: still.geometry(), whole: whole.geometry(), paint: marks.geometry(), spinner: kit.airscrew.spinner.geometry(), blades: kit.airscrew.blades.geometry(), legs: kit.legs.map((l) => l.skin.geometry()), glass: kit.glass.geometry(), disc: new THREE.CircleGeometry(kit.airscrew.radius, 28) };
+  ready.set(plan.name, r); return r;
+}
+/** Beyond this many metres the moving parts are too small to see and an aircraft is drawn as one piece. */
+const FAR = 700;
 export class Model {
   readonly root = new THREE.Group();
   private pieces: { index: number; object: THREE.Object3D }[] = []; readonly moving: Moving[] = []; private disc?: THREE.Object3D; private blades?: THREE.Object3D; private legs: THREE.Object3D[] = []; private wheels: { o: THREE.Object3D; i: number; y: number }[] = [];
   private body = new THREE.Group(); private turn = 0;
+  private sets?: { whole: THREE.Object3D; still: THREE.Object3D; hinged: THREE.Object3D; parts: THREE.Object3D; near: THREE.Object3D }; private folds: { o: THREE.Object3D; axis: THREE.Vector3; angle: number }[] = []; private broken = false;
 
-  constructor(readonly m: Machine) { this.root.add(this.body); const look = LOOKS[m.plan.name]; if (look) this.flyer(look); else this.truck(); }
+  constructor(readonly m: Machine) { this.root.add(this.body); const look = LOOKS[m.plan.name]; if (KITS[m.plan.name]) this.drawn(prepare(m.plan)); else if (look) this.flyer(look); else this.truck(); }
 
   private piece(id: string, o: THREE.Object3D) { this.body.add(o); const i = this.m.index[id]; if (i !== undefined) this.pieces.push({ index: i, object: o }); }
+
+  private drawn(r: Ready) {
+    const put = (to: THREE.Object3D, g: THREE.BufferGeometry, m: THREE.Material, shade = true) => { const o = new THREE.Mesh(g, m); o.castShadow = shade; to.add(o); return o; }, set = () => { const g = new THREE.Group(); this.body.add(g); return g; };
+    const s = this.sets = { whole: set(), still: set(), hinged: set(), parts: set(), near: set() };
+    put(s.whole, r.whole, skin); put(s.whole, r.paint, paint, false); put(s.still, r.still, skin); put(s.still, r.paint, paint, false); put(s.near, r.glass, glass, false);
+    const follow = (id: string | undefined, object: THREE.Object3D) => { const index = id === undefined ? undefined : this.m.index[id]; if (index !== undefined) this.pieces.push({ index, object }); };
+    for (const p of r.pieces) {
+      const o = put(p.hinge ? s.hinged : s.parts, p.skin, skin); if (p.paint) put(o, p.paint, paint, false); follow(p.id, o);
+      if (p.hinge) { const h = p.hinge; o.position.set(...h.at); this.moving.push({ mesh: o, axis: new THREE.Vector3(...h.axis), act: this.m.actIndex[h.act], up: h.up, down: h.down, lift: h.lift }); }
+    }
+    r.kit.legs.forEach((l, i) => { const o = put(this.body, r.legs[i], skin); o.position.set(...l.at); follow(l.id, o); this.folds.push({ o, axis: new THREE.Vector3(...l.axis), angle: l.angle }); });
+    const a = r.kit.airscrew, hub = new THREE.Group(); hub.position.set(...a.at); this.body.add(hub); follow(a.id, hub); put(hub, r.spinner, skin); this.blades = put(hub, r.blades, skin); this.disc = put(hub, r.disc, discStuff, false); this.disc.rotation.y = Math.PI / 2;
+  }
 
   private flyer(l: Look) {
     const up = l.upper.map(lin), low = lin(l.lower), s = new Shape(), S = 10, cannonNose = l.nose ? lin(l.nose) : null;
@@ -60,7 +89,7 @@ export class Model {
       const c = l.band && Math.abs((a[0] + b[0]) / 2 - l.band[0]) < l.band[1] ? lin(l.band[2]) : mid > -0.35 ? up[patch(a[0] * 1.6, k)] : cannonNose && a[0] > 1 ? cannonNose : low;
       s.quad(at(a, k), at(b, k), at(b, k + 1), at(a, k + 1), c);
     }
-    this.body.add(s.mesh());
+    this.body.add(meshOf(s));
     // canopy
     const [cx, cy, cl, ch] = l.canopy, c = new Shape(), w = 0.3, none = lin(0xffffff), F: V3[] = [[cx + cl, cy, 0], [cx + cl * 0.45, cy + ch * 0.95, 0], [cx - cl * 0.4, cy + ch, 0], [cx - cl * 1.15, cy + 0.08, 0]];
     for (const z of [1, -1]) {
@@ -68,7 +97,7 @@ export class Model {
       for (let i = 0; i < 3; i++) c.quad(e[i], e[i + 1], t[i + 1], t[i], none);
       if (z > 0) for (let i = 0; i < 3; i++) c.quad(t[i], t[i + 1], [t[i + 1][0], t[i + 1][1], -t[i + 1][2]], [t[i][0], t[i][1], -t[i][2]], none);
     }
-    this.body.add(c.mesh(glass)); const head = new THREE.Mesh(new THREE.IcosahedronGeometry(0.13, 0), black); head.position.set(cx - 0.05, cy + 0.14, 0); this.piece('pilot', head);
+    this.body.add(meshOf(c, glass)); const head = new THREE.Mesh(new THREE.IcosahedronGeometry(0.13, 0), black); head.position.set(cx - 0.05, cy + 0.14, 0); this.piece('pilot', head);
     this.surfaces(l, up, low);
     // airscrew
     const rotor = this.m.rotors[0], hub = new THREE.Group(); hub.position.set(rotor.part.at[0], 0, 0);
@@ -106,8 +135,8 @@ export class Model {
       const flap = new Shape(), split = f.hinges?.some((h) => h.on === 'flaps' && l.mark === 'ring');
       const piv = mul(add(a.hinge, b.hinge), 0.5), off = (p: V3): V3 => [p[0] - piv[0], p[1] - piv[1], p[2] - piv[2]];
       const top = (h: Shape, o: (p: V3) => V3) => h.quad(o(a.t2), o(b.t2), o(b.te), o(a.te), k1), under = (h: Shape, o: (p: V3) => V3) => h.quad(o(b.b2), o(a.b2), o(a.te), o(b.te), k2);
-      const g = new THREE.Group(), same = (p: V3) => p; if (f.hinges?.length) { if (split) top(s, same); else top(flap, off); under(flap, off); const m = flap.mesh(); m.position.set(...piv); g.add(m); const h = f.hinges[0], ax = new THREE.Vector3(b.hinge[0] - a.hinge[0], b.hinge[1] - a.hinge[1], b.hinge[2] - a.hinge[2]).normalize(); this.moving.push({ mesh: m, axis: ax, act: this.m.actIndex[h.on], up: h.up, down: h.down }); } else { top(s, same); under(s, same); }
-      g.add(s.mesh()); this.piece(f.id, g);
+      const g = new THREE.Group(), same = (p: V3) => p; if (f.hinges?.length) { if (split) top(s, same); else top(flap, off); under(flap, off); const m = meshOf(flap); m.position.set(...piv); g.add(m); const h = f.hinges[0], ax = new THREE.Vector3(b.hinge[0] - a.hinge[0], b.hinge[1] - a.hinge[1], b.hinge[2] - a.hinge[2]).normalize(); this.moving.push({ mesh: m, axis: ax, act: this.m.actIndex[h.on], up: h.up, down: h.down, lift: f.up }); } else { top(s, same); under(s, same); }
+      g.add(meshOf(s)); this.piece(f.id, g);
       // markings go on the piece they are painted on
       if (wing && /[RL]6/.test(f.id)) for (const d of [1, -1]) this.mark(g, l.mark, add(f.at, mul(f.up, d * th * 1.02)), f.up, d, 0.5);
       if (f.group === 'fin' && /2/.test(f.id)) for (const d of [1, -1]) { const q = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.36), l.mark === 'ring' ? inks.red : inks.black); q.position.set(f.at[0] + 0.1, f.at[1] - 0.02, d * (th + 0.012)); g.add(q); if (l.mark === 'ring') { const w = new THREE.Mesh(new THREE.PlaneGeometry(0.2, 0.36), inks.blue); w.position.set(f.at[0] - 0.05, f.at[1] - 0.02, d * (th + 0.02)); g.add(w); } }
@@ -133,11 +162,16 @@ export class Model {
     const q = turned(m, ahead); this.root.quaternion.set(q[0], q[1], q[2], q[3]); this.body.position.set(-m.cg[0], -m.cg[1], -m.cg[2]);
     const d = Math.hypot(this.root.position.x, this.root.position.y, this.root.position.z); this.root.visible = d < 14000 && m.awake; if (!this.root.visible) return;
     for (const q of this.pieces) q.object.visible = !m.gone[q.index];
+    if (this.sets) { // one mesh far away, few while whole, one for every part once something has come off
+      const s = this.sets, far = d > FAR; this.broken ||= this.pieces.some((q) => m.gone[q.index]);
+      s.whole.visible = far && !this.broken; s.still.visible = !far && !this.broken; s.parts.visible = this.broken; s.hinged.visible = !far || this.broken; s.near.visible = !far;
+    }
+    const g = m.actuator('gear'); for (const f of this.folds) f.o.quaternion.setFromAxisAngle(f.axis, (1 - g) * f.angle);
     if (d > 1500) return;
     for (const h of this.moving) { const a = m.act[h.act], g = a > 0 ? a * h.up : -a * h.down; h.mesh.quaternion.setFromAxisAngle(h.axis, g); }
     const w = m.shafts[0]?.omega ?? 0; this.turn += w * dt * (w > 30 ? 0.13 : 1);
     if (this.blades) { this.blades.rotation.x = this.turn; this.blades.visible = w < 60; this.disc!.visible = w > 25; }
-    const g = m.actuator('gear'); for (const o of this.legs) { o.visible = o.visible && g > 0.02; o.rotation.x = -(1 - g) * 1.5 * o.userData.side; }
+    for (const o of this.legs) { o.visible = o.visible && g > 0.02; o.rotation.x = -(1 - g) * 1.5 * o.userData.side; }
     for (const q of this.wheels) { q.o.rotation.y = -m.contacts[q.i].angle; }
   }
 }
