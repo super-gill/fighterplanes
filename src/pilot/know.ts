@@ -21,6 +21,8 @@ export interface Know {
   rolls(ias: number): number;
   /** the speed where that has sunk to half a radian a second: past here it goes where it is already going */
   fast: number;
+  /** the speed it holds level at full power */
+  level: number;
   /** energy won or lost in m of height a second, at a speed and a load */
   spare(ias: number, load: number): number;
   /** the load at that speed which costs `rate` m/s of energy */
@@ -50,6 +52,7 @@ export function know(plan: Blueprint): Know {
     const s = spare(v, 1); if (s > most) { most = s; climb = v; }
     const n = Math.min(load(v, 0), (v / slow) ** 2), rate = G * Math.sqrt(Math.max(0, n * n - 1)) / (v * 1.103); if (rate > turn) { turn = rate; turnAt = v; }
   }
-  const rolls = (ias: number) => table(roll, ias); let fast = turnAt; while (fast < 230 && rolls(fast) > 0.5) fast += 2;
-  const k = { slow, rolls, fast, climb: clamp(climb, slow * 1.35, 200), turn, turnAt, spare, load }; known.set(plan.name, k); return k;
+  const rolls = (ias: number) => table(roll, ias); let top = climb; while (top < 230 && spare(top, 1) > 0) top++;
+  let fast = roll.reduce((a, b) => b[1] > a[1] ? b : a)[0]; while (fast < 230 && rolls(fast) > 0.5) fast += 2; // from where it rolls best: a heavy one is slow to roll when it flies slowly too
+  const k = { level: top, slow, rolls, fast, climb: clamp(climb, slow * 1.35, 200), turn, turnAt, spare, load }; known.set(plan.name, k); return k;
 }
