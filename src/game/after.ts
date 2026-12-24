@@ -47,6 +47,8 @@ export class After {
   private get you() { return Math.max(0, this.all.findIndex((r) => r.you)); }
   private say(s: string) { const e = $('say'); if (e) e.textContent = s; }
   private button(text: string, go: () => void, main = false) { return el('button', { className: main ? 'plain main' : 'plain', onclick: go }, text); }
+  /** One step back: from the replay to the debrief, from there to the menu. */
+  leave() { if (this.replaying) this.back(); else this.close(); }
   close() { this.stop(); this.on = false; $('debrief').hidden = true; $('menu').hidden = false; this.opts.closed(); }
 
   // --- the debrief ---
@@ -83,7 +85,7 @@ export class After {
   jump(t: number) { this.t = clamp(t, 0, this.f.length); this.fresh = true; }
   private turnTo(i: number) { this.focus = i; if (this.other === i || this.other < 0) this.other = this.rival(i); this.fresh = true; if (this.focus !== this.you) this.seen = false; this.bar(); }
   private key(e: KeyboardEvent) {
-    if (e.code === 'Escape') { e.preventDefault(); if (this.replaying) this.back(); else this.close(); return; } if (!this.replaying || e.target instanceof HTMLSelectElement) return;
+    if (e.code === 'Escape') { e.preventDefault(); this.leave(); return; } if (!this.replaying || e.target instanceof HTMLSelectElement) return;
     const go: Record<string, () => void> = { Space: () => { this.toggle(); }, ArrowLeft: () => this.jump(this.t - 5), ArrowRight: () => this.jump(this.t + 5), Comma: () => { this.going = false; this.jump(this.t - 1 / 30); this.bar(); }, Period: () => { this.going = false; this.jump(this.t + 1 / 30); this.bar(); }, Tab: () => this.turnTo((this.focus + (e.shiftKey ? this.all.length - 1 : 1)) % this.all.length), KeyV: () => this.look() };
     if (go[e.code]) { e.preventDefault(); go[e.code](); }
   }
