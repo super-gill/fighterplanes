@@ -43,4 +43,6 @@ for (const [name, make, book] of [['Spitfire', spitfire, spitfireBook], ['Bf 109
   const all = warnings(d.rec.flight), ids = d.rec.flight.entries.filter((e) => e.type === 'warning').map((e) => e.id), load = all.find((k) => /More G/.test(k.head));
   say(!['load', 'sight', 'tired', 'strain'].some((k) => shown.has(k)) && ids.includes('load') && ids.includes('sight') && !!load && /creaks/.test(load.why), `42 s of hard pulling: on screen ${[...shown].join(', ') || 'nothing'}; in the debrief ${all.map((k) => `${k.head} (${k.times.length})`).join(', ')}`);
 }
+// 5. an aircraft that has blown up makes no sound of its own
+{ const { m, w } = rig(spitfire(0.6), 2500, 165, 1.1); m.body = new Body(); m.body.fresh = 0; let loud = 0; for (let i = 0; i < RATE * 2; i++) { w.step(); loud = Math.max(loud, cues(m, spitfireBook).breath); } (m as any).wreck(w, m.pos); const c = cues(m, spitfireBook); say(loud > 0.3 && !c.breath && !c.creak, `worn out the pilot is heard (${loud.toFixed(1)}), and falls silent when the aircraft is destroyed`); }
 process.exit(bad ? 1 : 0);

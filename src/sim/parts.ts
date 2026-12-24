@@ -287,6 +287,8 @@ export interface Blueprint {
   /** left out, every example is exactly as planned */
   spread?: Spread;
   name: string;
+  /** the hardest crash that leaves anything standing, J for each kg of it: what its structure can take in by crushing, over all the blows it has had */
+  takes: number;
   parts: Part[]; shafts: Shaft[]; actuators: Actuator[]; stores: Store[]; supplies?: Supply[];
   crew?: Crew; needs?: Need[];
 }

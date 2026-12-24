@@ -77,8 +77,9 @@ export class Replay {
   }
   /** An entry of the recording as the event it was, for whoever draws or sounds it; undefined for what only the user of the sim put there. */
   revive(e: Entry): SimEvent | undefined {
-    const u = e.who === undefined ? undefined : this.puppets[e.who]; if (!u || !['hit', 'break', 'shed', 'scrape'].includes(e.type)) return; const m = u.m, i = m.index[e.part ?? ''], part = m.plan.parts[i];
+    const u = e.who === undefined ? undefined : this.puppets[e.who]; if (!u || !['hit', 'break', 'shed', 'scrape', 'wreck'].includes(e.type)) return; const m = u.m, i = m.index[e.part ?? ''], part = m.plan.parts[i];
     if (e.type === 'scrape') return { ...e, type: 'scrape', who: m, pos: e.pos as V3, force: e.force as number };
+    if (e.type === 'wreck') return { ...e, type: 'wreck', who: m, pos: e.pos as V3, vel: e.vel as V3, burns: e.burns as number };
     if (!part) return;
     if (e.type === 'hit') return { ...e, type: 'hit', who: m, by: this.puppets[e.by!].m, part, pos: m.place(e.at as V3) } as unknown as SimEvent;
     if (e.type === 'break') { m.dead[i] = 1; if (e.off) m.gone[i] = 1; } else for (const f of m.foils) if (f.part === part) for (const h of f.hinges) if (h.hinge.on === e.on) h.off = true;

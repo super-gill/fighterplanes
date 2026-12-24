@@ -7,7 +7,7 @@ export const QUIET: Cues = { creak: 0, breath: 0, inward: false };
 /** share of the breaking load a sound airframe is built to carry: the usual safety factor of 1.5 */
 const BUILT = 1 / 1.5;
 export function cues(m: Machine, book: Book | undefined): Cues {
-  if (m.brainless) return QUIET; const g = m.load[1], flow = m.body?.breath ?? 0; let creak = 0;
+  if (m.brainless || !m.awake) return QUIET; const g = m.load[1], flow = m.body?.breath ?? 0; let creak = 0;
   if (book && !m.touching) {
     // the load on the whole aircraft against its design load, or the worst strained part against what is left of it: a holed wing complains sooner
     const safe = safeLoad(book, g, m.mass), most = breakLoad(book, g, m.mass); creak = Math.min(1, Math.max(0, (Math.abs(g) - safe) / (most - safe), (m.strain - BUILT) / (1 - BUILT)));

@@ -116,7 +116,7 @@ export class After {
     for (const e of r.world.events) this.view.see(e);
     this.view.draw(r.world, eye, look, up, fov, m.pos, dt, 0, budget); if (this.fresh) { for (const e of r.hits()) this.view.mark(e); this.fresh = false; }
     const gone = (i: number) => (this.all[i].end?.t ?? Infinity) <= this.t;
-    if (pic) this.hud.draw({ me: m, eye, aim: pic.flags & 4 ? null : pic.aim, stick: pic.flags & 4 ? pic.stick : null, tags: this.tags.filter((k, i) => k.m !== m && !gone(i)), notes: [], flaps: `${Math.round(m.actuator('flaps') * 100)}%`, miles: this.opts.miles(), status: '', ground: 0, ahead: 0, limit: limitText(LIMITS[pic.limit] ?? '', 8), probe: null, harm: damage(m), line: this.line(), dark: m.body ? 1 - m.body.sight : 0, red: m.body?.red ?? 0 }, this.view);
+    if (pic) this.hud.draw({ me: m, eye, aim: pic.flags & 4 ? null : pic.aim, stick: pic.flags & 4 ? pic.stick : null, tags: this.tags.filter((k, i) => k.m !== m && !gone(i)), notes: [], flaps: `${Math.round(m.actuator('flaps') * 100)}%`, miles: this.opts.miles(), status: '', ground: 0, ahead: 0, limit: limitText(LIMITS[pic.limit] ?? '', 8), probe: null, harm: damage(m), line: this.line(), dark: m.body && m.awake ? 1 - m.body.sight : 0, red: m.awake ? m.body?.red ?? 0 : 0 }, this.view);
     else this.names(eye, gone);
     if ((this.slow -= real) <= 0) { this.slow = 0.1; this.panel(); }
   }
