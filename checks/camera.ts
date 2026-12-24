@@ -14,7 +14,7 @@ function fly(speed: number, secs: number, act: (t: number) => Do): Seen[] {
   const { m, w, pilot, run } = rig(spitfire(), 3500, speed, 1.1), c = new Chase(); run(1.5, () => unit([1, 0.02, 0])); c.reset([m.R[0], m.R[3], m.R[6]]); const out: Seen[] = []; let [l0, u0] = c.eye();
   for (let f = 0; f < secs * FPS; f++) {
     const t = f / FPS, d = act(t); c.free = !!d.look; if (d.mouse) c.mouse(d.mouse[0], d.mouse[1], 1);
-    pilot.fly(1 / FPS, c.aim, { pitch: d.pull ?? 0, roll: d.roll ?? 0, yaw: 0 }); if (d.pull) c.drag(pilot.carry(c.aim)); for (let k = 0; k < RATE / FPS; k++) w.step(); c.step(1 / FPS, false);
+    pilot.fly(1 / FPS, c.aim, { pitch: d.pull ?? 0, roll: d.roll ?? 0, yaw: 0 }); if (d.pull) c.drag(pilot.carry(c.aim, 1 / 60, c.still)); for (let k = 0; k < RATE / FPS; k++) w.step(); c.step(1 / FPS, false);
     const [l, u] = c.eye(), x = cross(l0, l), s = Math.hypot(...x), a = Math.atan2(s, dot(l0, l)); let carried = u0;
     if (s > 1e-9) { const k = mul(x, 1 / s), q = cross(k, u0), e = dot(k, u0) * (1 - Math.cos(a)); carried = [0, 1, 2].map((i) => u0[i] * Math.cos(a) + q[i] * Math.sin(a) + k[i] * e) as V3; }
     out.push({ t, look: l, up: u, tilt: tiltOf(l, u), high: Math.asin(clamp(l[1], -1, 1)) * deg, roll: Math.atan2(dot(cross(carried, u), l), dot(carried, u)) * deg * FPS, turn: a * deg * FPS, aim: c.aim }); l0 = l; u0 = u;
@@ -62,5 +62,42 @@ for (const free of [true, false]) for (const end of [1, -1]) for (const size of 
   }
   const low = Math.min(...turns), high = Math.max(...turns), roll = Math.max(...rolls);
   say(high - low < high * 0.05 && roll < 5, `${free ? 'C held' : 'mouse  '}, straight ${end > 0 ? 'up' : 'down'}, five times round in circles of ${size}: turns at ${low.toFixed(0)} to ${high.toFixed(0)} deg/s, rolls at ${roll.toFixed(1)} at most`);
+}
+// the mouse alone can take the view right round to look behind, with the stick key held or not, slowly or in a flick: none of the swing is lost and nothing pulls the aim back
+for (const [keys, pull, bank] of [['no keys', 0, 0], ['S held', 1, 0], ['S held in a turn', 1, 1]] as const) for (const [name, x, y] of [['right', 1, 0], ['left', -1, 0], ['over', 0, -1], ['under', 0, 1]] as const) {
+  let snatch = 0, lost = 0, jerk = 0, flips = 0;
+  for (const speed of [20, 45, 90]) {
+    const { m, w, pilot, run } = rig(spitfire(), 3500, 130, 1.1), c = new Chase(); run(1, () => unit([1, 0.02, 0])); c.reset([m.R[0], m.R[3], m.R[6]]);
+    const secs = Math.PI / (speed * 0.0016) / FPS, between = (a: V3, b: V3) => Math.atan2(Math.hypot(...cross(a, b)), dot(a, b)) * deg; let gone = 0, tugs = 0, last = 0, way = 0;
+    for (let f = 0; f < (3 + secs) * FPS; f++) {
+      const t = f / FPS, on = t > 1 && t < 1 + secs, was = c.look; if (on) c.mouse(x * speed, y * speed, 1);
+      const put = c.aim; pilot.fly(1 / FPS, c.aim, { pitch: pull && t > 0.6 ? 1 : 0, roll: bank && t < 0.8 ? 1 : 0, yaw: 0 }); if (pull && t > 0.6) c.drag(pilot.carry(c.aim, 1 / FPS, c.still));
+      const tug = between(put, c.aim); if (t > 1) snatch = Math.max(snatch, tug); if (on) tugs += tug;
+      for (let k = 0; k < RATE / FPS; k++) w.step(); c.step(1 / FPS, false); const v = between(was, c.look); if (t > 1 && t < 1 + secs + 0.6) gone += v; if (t > 1.1) jerk = Math.max(jerk, Math.abs(v - last) / Math.max(1, speed / 25)); last = v;
+      if (t > 1.5 && Math.abs(m.omega[0]) > 0.6 && Math.sign(m.omega[0]) !== way) { if (way) flips++; way = Math.sign(m.omega[0]); }
+    }
+    lost = Math.max(lost, 180 - tugs - gone);
+  }
+  say(snatch < 2 && lost < (pull ? 16 : 12) && jerk < 1.6 && flips < 5, `the mouse to look behind, ${name}, ${keys}: the key moves the aim ${snatch.toFixed(1)} degrees in a frame at most, ${Math.max(0, lost).toFixed(0)} of the 180 lost, view speed steps by ${(jerk * FPS).toFixed(0)} deg/s at most, ${flips} changes of roll in four goes`);
+}
+// a dogfight: a target weaving close by in every plane, the mouse never still, S and A and D held on and off, C tapped in and out. However busy the hands, the view comes level again
+{
+  let worst = 0, turned = 0, all = 0; const say2: string[] = [];
+  for (let seed = 1; seed <= 12; seed++) {
+    let s = seed * 7919, S = false, C = false, roll = 0, now = 0, most = 0, foe: V3 = [300, 5100, 50], go: V3 = [130, 0, 0], axis: V3 = [0, 0, 1]; const any = () => (s = (s * 48271) % 2147483647) / 2147483647, odds = (secs: number) => any() < 1 / (secs * FPS);
+    const { m, w, pilot, run } = rig(spitfire(), 5000, 130, 1.1), c = new Chase(); run(1, () => unit([1, 0.02, 0])); c.reset([m.R[0], m.R[3], m.R[6]]); foe = [m.pos[0] + 300, m.pos[1] + 100, 50];
+    for (let f = 0; f < 60 * FPS; f++) {
+      if (odds(3)) axis = unit([any() - 0.5, (any() - 0.5) * 2, any() - 0.5]); if (odds(S ? 4 : 1.2)) S = !S; if (odds(C ? 0.8 : 4)) C = !C; if (odds(0.7)) roll = any() < 0.6 ? 0 : any() < 0.5 ? -1 : 1;
+      const back = sub([m.pos[0], m.pos[1], m.pos[2]], foe), apart = Math.hypot(...back), bend = apart > 700 ? mul(back, 4 / apart) : mul(cross(axis, go), 0.45 / FPS);
+      go = mul(unit([go[0] + bend[0], go[1] + bend[1], go[2] + bend[2]]), 130); foe = [foe[0] + go[0] / FPS, foe[1] + go[1] / FPS, foe[2] + go[2] / FPS];
+      c.free = C; const [L, U] = c.eye(), from = C ? L : c.aim, to = unit(sub(foe, [m.pos[0], m.pos[1], m.pos[2]])), right = cross(L, U), k = 0.0016 * (C ? 1.6 : 1); let x = dot(to, right) - dot(from, right), y = dot(to, U) - dot(from, U);
+      if (dot(from, to) < 0) { const n = Math.hypot(x, y) || 1; x /= n; y /= n; } // behind: swing round towards it
+      c.mouse(clamp(x * 0.12 / k, -45, 45) + (any() - 0.5) * 4, clamp(-y * 0.12 / k, -45, 45) + (any() - 0.5) * 4, 1);
+      pilot.fly(1 / FPS, c.aim, { pitch: S ? 1 : 0, roll, yaw: 0 }); if (S) c.drag(pilot.carry(c.aim, 1 / FPS, c.still)); for (let j = 0; j < RATE / FPS; j++) w.step(); c.step(1 / FPS, false);
+      const [l, u] = c.eye(); all++; if (Math.abs(tiltOf(l, u)) > 90 && Math.abs(l[1]) < 0.85) { now++; turned++; most = Math.max(most, now); } else now = 0;
+    }
+    worst = Math.max(worst, most / FPS); say2.push((most / FPS).toFixed(1));
+  }
+  say(worst < 2.5 && turned / all < 0.03, `twelve dogfights of a minute: upside down for ${worst.toFixed(1)} s in one go at most, ${(turned / all * 100).toFixed(1)}% of the time; each fight ${say2.join(' ')}`);
 }
 process.exit(bad ? 1 : 0);

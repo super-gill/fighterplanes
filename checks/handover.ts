@@ -17,7 +17,7 @@ for (const make of [spitfire, bf109]) for (const look of [false, true]) {
     if (i % 4 === 0) {
       c.free = look && t > 1.2 && t < 5.1; if (t < 0.9) c.mouse(9, 0, 1); // roll in with the mouse
       if (t > 5.3) { const s = 14 / deg / 60 / 0.0016; c.mouse(s, 0, 1); } // then carry the turn on by mouse
-      pilot.fly(4 / RATE, c.aim, { pitch: pull ? 1 : 0, roll: 0, yaw: 0 }); if (pull) c.drag(pilot.carry(c.aim)); c.step(1 / 60, false);
+      pilot.fly(4 / RATE, c.aim, { pitch: pull ? 1 : 0, roll: 0, yaw: 0 }); if (pull) c.drag(pilot.carry(c.aim, 1 / 60, c.still)); c.step(1 / 60, false);
     }
     w.step();
     if (pull && m.alpha > pilot.touch.most * 0.85 && full > 8) full = t - 1;

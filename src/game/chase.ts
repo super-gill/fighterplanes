@@ -22,34 +22,47 @@ export class Chase {
   /** looking around: the mouse turns the view and leaves the aim alone */
   free = false;
   /** on the way back from a look around */
-  private back = false; private since = 1; private rest = 9; private still = 9;
+  private back = false; private since = 1;
+  /** seconds since the mouse last moved */
+  still = 9;
   /** looking around that the mouse has asked for and the view has yet to do: a few hundredths of a second of it, to take the steps out */
   private glance: [number, number] = [0, 0];
   /** how fast the view is turning, and rolling towards level */
   private spin: V3 = [0, 0, 0]; private roll = 0;
-  /** 1 while the player is moving the view about near the vertical: the horizon then has no say, or it would tug at the view once every time round */
-  private loose = 0; private aloft = false;
-  reset(d: V3) { this.aim = unit(d); this.look = unit(d); this.up = unit(sub([0, 1, 0], mul(this.look, this.look[1]))); this.spin = [0, 0, 0]; this.roll = 0; this.back = false; this.loose = 0; this.aloft = false; }
+  /**
+   * When the view levels: always, however busy the player's hands are, with two exceptions that end by themselves.
+   * `loose` (0 to 1): the mouse is sweeping the view about near the vertical, where the horizon would only tug at it once every time round.
+   * `through`: one unbroken sweep of the mouse is carrying the view over the top or under the bottom. It may stay upside down until the
+   * sweep slows, ends or turns, four seconds at most, because rolling upright half way would turn the player's up into down.
+   */
+  private loose = 0; private aloft = false; private away = 9; private through: [number, number] | null = null;
+  /** how the mouse is moving, radians a second, and how briskly on the whole */
+  private moved: [number, number] = [0, 0]; private hand: [number, number] = [0, 0]; private brisk = 0;
+  reset(d: V3) { this.aim = unit(d); this.look = unit(d); this.up = unit(sub([0, 1, 0], mul(this.look, this.look[1]))); this.spin = [0, 0, 0]; this.roll = 0; this.back = false; this.loose = 0; this.aloft = false; this.through = null; this.moved = [0, 0]; this.hand = [0, 0]; this.brisk = 0; }
   /** the nose is being pulled round by hand and takes the aim with it */
-  drag(aim: V3) { this.aim = aim; this.rest = 0; }
+  drag(aim: V3) { this.aim = aim; }
   mouse(dx: number, dy: number, gain: number) {
     const k = 0.0016 * gain * this.fov / 70;
-    if (dx || dy) this.rest = this.still = 0;
+    if (dx || dy) this.still = 0; this.moved[0] += dx * k; this.moved[1] += dy * k;
     if (this.free) { this.glance[0] += dx * k * 1.6; this.glance[1] += dy * k * 1.6; return; }
     // while the view is still coming back the aim is moved as if the view were there already, and nothing pulls it towards where the player was looking
     const up = this.back ? unit(sub(this.up, mul(this.aim, dot(this.up, this.aim)))) : this.up, right = cross(this.back ? this.aim : this.look, up); this.aim = unit(about(about(this.aim, up, -dx * k), right, -dy * k));
     if (this.back) return;
-    const off = Math.acos(clamp(dot(this.aim, this.look), -1, 1)), most = this.fov * 0.0063; // stays on the screen
+    const off = Math.acos(clamp(dot(this.aim, this.look), -1, 1)), most = 2; // the view is towed along behind it, see step(); this only keeps it from getting right round behind the view
     if (off > most) { const side = unit(sub(this.aim, mul(this.look, dot(this.aim, this.look)))); this.aim = unit(add(mul(this.look, Math.cos(most)), mul(side, Math.sin(most)))); }
   }
   private turn(axis: V3, a: number) { this.look = unit(about(this.look, axis, a)); this.up = about(this.up, axis, a); }
   step(dt: number, zoom: boolean) {
-    this.rest += dt; this.still += dt; if (this.free) { this.back = true; this.since = 0; }
+    this.still += dt; if (this.free) { this.back = true; this.since = 0; }
     const parts = Math.max(1, Math.ceil(dt * 120)), h = dt / parts;
     if (!this.free) this.glance = [0, 0];
+    for (let j = 0; j < 2; j++) this.hand[j] += (this.moved[j] / Math.max(dt, 1e-4) - this.hand[j]) * (1 - Math.exp(-dt * 12)); this.moved = [0, 0];
     for (let i = 0; i < parts; i++) {
-      // starts above about 60 degrees, ends when the view is back below about 45 or the mouse has stopped
-      const tall = Math.abs(this.look[1]); this.aloft = this.still < 0.25 && (tall > 0.87 || (this.aloft && tall > 0.7)); this.loose += ((this.aloft ? 1 : 0) - this.loose) * (1 - Math.exp(-h * (this.aloft ? 12 : 6)));
+      const tall = Math.abs(this.look[1]), pace = Math.hypot(...this.hand); this.brisk += (pace - this.brisk) * (1 - Math.exp(-h * 5));
+      this.away = tall > 0.87 ? 0 : this.away + h; this.aloft = tall > 0.87 || (this.aloft && tall > 0.7 && this.away < 0.8);
+      const want = this.aloft ? smooth((this.brisk - 0.12) / 0.25) : 0; this.loose += (want - this.loose) * (1 - Math.exp(-h * (want > this.loose ? 12 : 6)));
+      if (tall > 0.87) this.through = pace > 0.15 ? [this.hand[0] / pace, this.hand[1] / pace] : null;
+      else if (this.through && (this.away > 4 || pace < 0.35 || this.hand[0] * this.through[0] + this.hand[1] * this.through[1] < pace * 0.8)) this.through = null;
       if (this.free) {
         // Straight up and down are no wall: the view goes on through. Near the horizon sideways goes along the horizon, towards the vertical it goes across the view.
         const y = this.up[1], flat = (1 - this.loose) * level(this.look) * Math.min(1, Math.abs(y) * 2), axis = unit(add(mul(this.up, 1 - flat), [0, (y < 0 ? -1 : 1) * flat, 0])), part = 1 - Math.exp(-h * 30), [a, b] = this.glance;
@@ -63,19 +76,21 @@ export class Chase {
         for (let j = 0; j < 3; j++) this.spin[j] += (x[j] * g - 2 * FOLLOW * this.spin[j]) * h;
         const w = Math.hypot(...this.spin); if (w > 1e-7) this.turn(mul(this.spin, 1 / w), w * h);
         this.up = unit(sub(this.up, mul(this.look, dot(this.up, this.look))));
-        if (a < 0.06) { this.back = false; this.roll = dot(this.spin, this.look); this.spin = sub(this.spin, mul(this.look, this.roll)); }
+        if (a < 0.06 || this.since > 1.2) { this.back = false; this.roll = dot(this.spin, this.look); this.spin = sub(this.spin, mul(this.look, this.roll)); }
         continue;
       } else if (!this.free) {
         // the view is a weight on a damped spring: it gathers speed, slows down, and never starts or stops with a jerk
-        const x = cross(this.look, this.aim), l = Math.hypot(...x), a = Math.atan2(l, dot(this.look, this.aim)), g = l > 1e-9 ? Math.min(a, 1.1) / l * FOLLOW * FOLLOW : 0;
+        const x = cross(this.look, this.aim), l = Math.hypot(...x), a = Math.atan2(l, dot(this.look, this.aim)); const g = l > 1e-9 ? Math.min(a, 1.1) / l * FOLLOW * FOLLOW : 0;
         for (let j = 0; j < 3; j++) this.spin[j] += (x[j] * g - 2 * FOLLOW * this.spin[j]) * h;
         const w = Math.hypot(...this.spin); if (w > 1e-7) this.turn(mul(this.spin, 1 / w), w * h);
+        // a big swing takes the aim to the edge of the screen: from there it tows the view along as fast as the mouse goes, so none of the swing is lost
+        const y = cross(this.look, this.aim), n = Math.hypot(...y), past = Math.atan2(n, dot(this.look, this.aim)) - this.fov * 0.0063; if (past > 0 && n > 1e-6) this.turn(mul(y, 1 / n), past * (1 - Math.exp(-h * 30)));
       }
       this.up = unit(sub(this.up, mul(this.look, dot(this.up, this.look))));
       // The horizon stays level. Towards straight up or down, where "level" has no meaning, that fades out and the view just goes with the turn;
-      // whatever lean it comes away with is rolled off gently. Going over the top it stays upside down while the player keeps pulling.
+      // whatever lean it comes away with is rolled off gently.
       const steep = Math.max(Math.abs(was[1]), Math.abs(this.look[1])), hold = (1 - this.loose) * (1 - smooth((steep - 0.89) / 0.09)), now = lean(this.look, this.up), drift = Math.atan2(Math.sin(now - before), Math.cos(now - before));
-      const over = Math.abs(now) > 2.3 && this.rest < 0.25 && (!this.free || steep > 0.7), way = Math.abs(now) > 2.6 && Math.abs(this.roll) > 0.05 ? Math.sign(this.roll) * 1.1 : clamp(-now, -1.1, 1.1); this.roll += (over ? -2 * LEVEL * this.roll : LEVEL * LEVEL * way * hold - 2 * LEVEL * this.roll) * h;
+      const over = Math.abs(now) > 2 && !!this.through, way = Math.abs(now) > 2.6 && Math.abs(this.roll) > 0.05 ? Math.sign(this.roll) * 1.4 : clamp(-now, -1.4, 1.4); this.roll += (over ? -2 * LEVEL * this.roll : LEVEL * LEVEL * way * hold - 2 * LEVEL * this.roll) * h;
       this.up = about(this.up, this.look, this.roll * h - drift * hold);
     }
     this.fov += ((zoom ? 26 : 70) - this.fov) * (1 - Math.exp(-dt * 12));

@@ -79,7 +79,7 @@ function control(dt: number) {
   const keys = { pitch: (down(p.pitchUp) ? 1 : 0) - (down(p.pitchDown) ? 1 : 0), roll: (held.has('KeyD') || held.has('ArrowRight') ? 1 : 0) - (held.has('KeyA') || held.has('ArrowLeft') ? 1 : 0), yaw: (held.has('KeyE') ? 1 : 0) - (held.has('KeyQ') ? 1 : 0) };
   const body = seat.body; body.step(dt, me.load[1], (me.supply('blood')?.left ?? 5) / 5);
   if (body.out) { i.pitch = i.roll = i.yaw = i.guns = i.cannon = 0; rawKeys.pitch = rawKeys.roll = rawKeys.yaw = 0; hands.hand.pitch = hands.hand.roll = hands.hand.yaw = 0; hands.reset(); chase.drag(nose(me)); for (const q of pilots) if (q !== seat) q.fly(dt, w, pilots); return; }
-  if (!me.brainless) { if (full) { for (const k of ['pitch', 'roll', 'yaw'] as const) rawKeys[k] = press(rawKeys[k], keys[k], dt); i.pitch = clamp(rawKeys.pitch + stick[1], -1, 1); i.roll = clamp(rawKeys.roll + stick[0], -1, 1); i.yaw = rawKeys.yaw; } else { hands.fly(dt, chase.aim, keys); if (keys.pitch) chase.drag(hands.carry(chase.aim)); } }
+  if (!me.brainless) { if (full) { for (const k of ['pitch', 'roll', 'yaw'] as const) rawKeys[k] = press(rawKeys[k], keys[k], dt); i.pitch = clamp(rawKeys.pitch + stick[1], -1, 1); i.roll = clamp(rawKeys.roll + stick[0], -1, 1); i.yaw = rawKeys.yaw; } else { hands.fly(dt, chase.aim, keys); if (keys.pitch) chase.drag(hands.carry(chase.aim, dt, chase.still)); } }
   i.guns = held.has('Mouse0') || held.has('Digit1') ? 1 : 0; i.cannon = held.has('Mouse0') || held.has('Digit2') ? 1 : 0; if (held.has('KeyB')) i.brakeL = i.brakeR = 1; else if (full) i.brakeL = i.brakeR = 0; i.flaps = craft.flaps[flap];
   for (const q of pilots) if (q !== seat) q.fly(dt, w, pilots);
 }

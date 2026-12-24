@@ -31,6 +31,7 @@ export const press = (now: number, key: number, dt: number) => {
   if (key && now * key >= 0) return clamp(now + key * (1.2 + 4 * Math.abs(now)) * dt, -1, 1);
   const back = 5 * dt; return Math.abs(now) <= back ? 0 : now - Math.sign(now) * back;
 };
+const ease = (x: number) => { const t = clamp(x, 0, 1); return t * t * (3 - 2 * t); };
 export class Instructor {
   readonly touch: Touch;
   /** g the pilot is willing to pull and push */
@@ -56,11 +57,16 @@ export class Instructor {
   /**
    * While the stick is pulled by hand the nose leaves the aim behind. Bring the aim along, ahead of the nose by just the
    * distance that asks for the turn already being flown, and little by little straight ahead of it, so that when the key is let go nothing jumps.
+   * The mouse stays the player's all the while: it can take the aim anywhere, right round behind, and is never pulled back against its movement.
+   * `still` is how long the mouse has been at rest.
    */
-  carry(aim: V3): V3 {
-    if (!this.hand.pitch) return aim; const m = this.m, e = toBody(m.R, aim), way = Math.sign(this.hand.pitch), lead = clamp(m.omega[2] * way / 3.4, 0, 0.35), now = Math.atan2(e[1] * way, Math.max(e[0], 0.05));
-    if (now >= lead && e[0] > 0) return aim;
-    const z = clamp(e[2], -0.5, 0.5) * 0.97, f = Math.sqrt(1 - z * z); return unit(toWorld(m.R, [f * Math.cos(lead), f * Math.sin(lead) * way, z]));
+  carry(aim: V3, dt: number, still = 9): V3 {
+    if (!this.hand.pitch) return aim; const m = this.m, e = toBody(m.R, aim), way = Math.sign(this.hand.pitch), rate = m.omega[2] * way, lead = clamp(rate / 3.4, 0, 0.35), gap = lead - Math.atan2(e[1] * way, e[0]);
+    if (gap <= 0 || e[0] <= 0) return aim;
+    // the nose takes along what lies ahead of it, and lets go smoothly of what is out to the side or behind
+    const ahead = ease(e[0] / 0.4), rest = ease(still / 0.3), near = 1 - ease(gap / 0.6), a = Math.min(gap, (Math.max(0, rate) + gap * (2 + 28 * rest) * near) * dt) * ahead * way, c = Math.cos(a), s = Math.sin(a);
+    const z = e[2] * (1 - 1.8 * dt * rest * ahead * (1 - ease(Math.abs(e[2]) / 0.6))), f = Math.sqrt((1 - z * z) / Math.max(1e-9, 1 - e[2] * e[2]));
+    return unit(toWorld(m.R, [(e[0] * c - e[1] * s) * f, (e[0] * s + e[1] * c) * f, z]));
   }
 
   /** aim is a world direction. Keys take over one axis each, as far as they are pressed. */
