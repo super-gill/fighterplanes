@@ -148,7 +148,7 @@ function wing(plan: Blueprint, side: 1 | -1): Piece[] {
   // four barrels in blast tubes, stepped so that the belts can pass each other
   GUNS.forEach((z, i) => { const g = new Shape(), [le] = wingEdges(z), y = onWing(z, 0, 0)[1], ring = (x: number, r: number): V3[] => Array.from({ length: 6 }, (_, j): V3 => [x, y + r * Math.sin(j / 3 * Math.PI), side * z + r * Math.cos(j / 3 * Math.PI)]), end = 1.14 - 0.13 * i; g.tube([ring(le - 0.12, 0.045), ring(end - 0.06, 0.036)], metal, undefined, dark); g.tube([ring(end - 0.08, 0.018), ring(end, 0.018)], black, undefined, black); out.push({ id: `.50 ${tag}${i + 1}`, skin: g }); });
   // the inner half of the wheel is covered by a door hinged beside the body
-  const door = new Shape(), rim = Array.from({ length: 14 }, (_, i): V3 => { const z = BAY[1] + 0.47 * Math.cos(i / 7 * Math.PI), x = BAY[0] + 0.47 * Math.sin(i / 7 * Math.PI), p = onWing(z, (wingEdges(z)[0] - x) / chord(z), -1); return w([p[0], p[1] - 0.03, p[2]]); }), root = rim[7];
+  const door = new Shape(), rim = Array.from({ length: 14 }, (_, i): V3 => { const z = BAY[1] + 0.5 * Math.cos(i / 7 * Math.PI), x = BAY[0] + 0.5 * Math.sin(i / 7 * Math.PI), p = onWing(z, (wingEdges(z)[0] - x) / chord(z), -1); return w([p[0], p[1] - 0.03, p[2]]); }), root = rim[7];
   door.fan(rim.map((p) => sub(p, root)), grey); out.push({ id: `wing ${tag}1`, skin: door, hinge: { act: 'gear', at: root, axis: [side, 0, 0], up: 88 * RAD, down: 0, lift: [0, 1, 0] } });
   // fillet: small, it grows towards the back
   const fill = new Shape(), edge: [V3, V3][] = [], T = 0.95;

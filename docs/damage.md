@@ -1,6 +1,6 @@
 # Damage
 
-How a hit works, what each aircraft is built of, and how good each figure is. Aircraft: Spitfire LF Mk IX (Merlin 66, 1943, standard wing), Bf 109 G-6 (spring 1943, no gun pods) and Fw 190 A-5 (early 1943). The data itself is in `src/vehicles/spitfire.ts`, `bf109.ts`, `fw190.ts` and `materials.ts`, with a note at each figure; the engine that uses it is `src/sim/harm.ts` and `machine.ts`, which know nothing of aircraft. `node checks/go.mjs damage` tests all of this.
+How a hit works, what each aircraft is built of, and how good each figure is. Aircraft: Spitfire LF Mk IX (Merlin 66, 1943, standard wing), Bf 109 G-6 (spring 1943, no gun pods) and Fw 190 A-5 (early 1943). The P-47D-10 (October 1943) has [its own section](#p-47d-10). The data itself is in `src/vehicles/spitfire.ts`, `bf109.ts`, `fw190.ts`, `p47.ts` and `materials.ts`, with a note at each figure; the engine that uses it is `src/sim/harm.ts` and `machine.ts`, which know nothing of aircraft. `node checks/go.mjs damage` tests all of this.
 
 Grades: **published** (manuals, handbooks, measured plates), **quoted** (second hand), **War Thunder** (its figure for this same variant, used where nothing better was found), **estimated**.
 
@@ -120,6 +120,25 @@ From the check, with hits spread over the middle of the aircraft, half of the tr
 | Spitfire, 20 mm MG 151 | about 5 | about 3 |
 
 That is to be finished on the spot. A slow leak takes far fewer.
+
+## P-47D-10
+
+| | | Grade |
+|---|---|---|
+| Wing | two spars and a thick stressed skin; 60% spar, 40% skin. Breaks at about 10.5 g pulled at full weight | layout published; shares and load estimated |
+| Ailerons start to flutter | 885 km/h indicated, off by about 920 | War Thunder's figure for the D-22; the handbook stops at 805 |
+| Fuel | 205 US gallons under the cockpit and 100 behind it, both self sealing | published |
+| Engine | 18 cylinders, each a part of its own; the engine runs on without some of them | published; how well it runs on estimated |
+| Turbo | in the rear body, 22 ft behind the airscrew. Air goes back below the cockpit, through the intercooler and forward along both sides; exhaust goes back in a pipe on each side | published |
+| Oil | tank behind the engine, two coolers under it | published |
+| Water | 15 US gallons, behind the engine | published |
+| Armour | 9.5 mm in front of and behind the cockpit, 38 mm of glass in the windscreen | published |
+| Guns | eight .50, 267 rounds each, in the wings | published |
+| Hydraulics | wheels and flaps | published |
+
+The turbo and its pipes give it something no other aircraft here has to lose. One hole in a duct costs almost nothing. A torn duct or exhaust pipe takes 10 to 13% of the power at 27,000 ft. With the turbo wrecked the engine still gives full power near the ground, but only about 750 hp out of 2,000 at 27,000 ft.
+
+From the check, half of the trials needed no more than this: 13 mm about 31 from behind and 19 from the side, 20 mm MG 151 about 9 and 4.
 
 ## Not modelled
 
