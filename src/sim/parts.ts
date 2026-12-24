@@ -181,6 +181,8 @@ export interface Rotor extends Common {
   section: Section;
   /** blade angle limits at 0.7 R, radians, and how fast it moves */
   pitch: [number, number]; pitchRate: number;
+  /** blade angle when it is met already running, radians */
+  cruise?: number;
   /** shaft speed held, rad/s, against lever position */
   governor: readonly (readonly [number, number])[];
   lever: string;
@@ -257,8 +259,23 @@ export interface Actuator {
   /** dynamic pressure at which these are torn off when it is out */
   tears?: { q: number; parts: string[] };
 }
+/** Whoever works the controls, as far as their body matters. Parts marked `brain` are where they can be killed. */
+export interface Crew {
+  /** the supply that is their blood */
+  blood: string;
+  /** inputs that go slack when they pass out; the rest stay where they were left */
+  holds: string[];
+}
+/** Something it cannot do without. Lost when any of `parts` is wrecked, or has come `off`, or when fewer than `least` foils still have their hinged part on this actuator. */
+export interface Need {
+  id: string; parts: string[]; off?: boolean;
+  hinges?: { on: string; least: number };
+  /** nobody can save it after that; otherwise it can still be left in good order */
+  final?: boolean;
+}
 export interface Store { id: string; amount: number; unitMass: number; /** what to call it, when several belong together */ label?: string }
 export interface Blueprint {
   name: string;
   parts: Part[]; shafts: Shaft[]; actuators: Actuator[]; stores: Store[]; supplies?: Supply[];
+  crew?: Crew; needs?: Need[];
 }

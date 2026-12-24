@@ -3,8 +3,7 @@ import { type V3, add, clamp, dot, len, mul, sub, unit, cross } from '../sim/mat
 import { Machine } from '../sim/machine';
 import type { World } from '../sim/world';
 import { Instructor, nose } from './instructor';
-import { Body } from './body';
-import { hopeless } from './fate';
+import { failing, type Lost } from '../sim/fate';
 
 const idle = { pitch: 0, roll: 0, yaw: 0 };
 /** Where to point so that a round and the target arrive together. */
@@ -14,7 +13,7 @@ export function lead(me: Machine, him: Machine, speed: number): V3 {
   return unit([rel[0] + v[0] * t, rel[1] + v[1] * t + 4.9 * t * t, rel[2] + v[2] * t]);
 }
 export class Pilot {
-  readonly hands: Instructor; readonly body = new Body(); private bold: number; private saving = false;
+  readonly hands: Instructor; private bold: number; private saving = false;
   target: Pilot | null = null;
   mood: 'hunt' | 'break' | 'climb' | 'pull up' | 'home' = 'hunt';
   private think = 0; private until = 0; private aim: V3; private way: V3 = [0, 0, 0]; private clock = 0; private burst = 0; private wobble: V3 = [0, 0, 0]; private seed: number;
@@ -24,17 +23,17 @@ export class Pilot {
   }
   get alive() { return !this.m.brainless && this.m.awake; }
   /** why he jumped, if he did */
-  left = ''; private dread = 0;
+  left: Lost | '' = ''; private dread = 0;
 
   fly(dt: number, w: World, everyone: Pilot[]) {
     const m = this.m; if (!this.alive) return;
     this.clock += dt; this.think -= dt;
     if (this.think <= 0) { this.think = 0.35 - 0.2 * this.skill + 0.1 * w.random(); this.decide(w, everyone); }
-    const i = m.inputs; let want = this.aim, b = this.body; b.step(dt, m.load[1], (m.supply('blood')?.left ?? 5) / 5);
+    const i = m.inputs; let want = this.aim, b = m.body;
     // shut off what leaks, and get out a few seconds after there is nothing left to save
-    i.cut = 1; const end = hopeless(m); this.dread = end ? this.dread + dt : 0; if (this.dread > 3) { this.left = end; m.brainless = true; return; }
-    if (b.out) { i.pitch = i.roll = i.yaw = i.guns = i.cannon = 0; this.hands.reset(); return; }
-    this.hands.gMost = Math.min(this.bold, this.mood === 'home' ? 3 : 9, b.holds + (this.bold - b.holds) * clamp((b.sight - 0.7) / 0.3, 0, 1)) * Math.max(0.3, m.strong);
+    i.cut = 1; const end = failing(m); this.dread = end ? this.dread + dt : 0; if (this.dread > 3) { this.left = end; m.abandon(); return; }
+    if (b?.out) { this.hands.reset(); return; }
+    this.hands.gMost = Math.min(this.bold, this.mood === 'home' ? 3 : 9, b ? b.holds + (this.bold - b.holds) * clamp((b.sight - 0.7) / 0.3, 0, 1) : this.bold) * Math.max(0.3, m.strong);
     // a hard pull while the eyes still have something in store, and back to what can be held before they run dry; nobody hauls round when there is nobody to fight
     // full power is rationed: rest the engine once its time is nearly up, until half of it is back
     const r = m.motors[0]?.ratings.find((k) => k.part.by === 'power'); if (r) this.saving = r.spent > r.part.for * (this.saving ? 0.5 : 0.95);

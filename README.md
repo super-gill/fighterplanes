@@ -17,13 +17,17 @@ The bottom left corner of the game says which build it is: `LIVE` for the publis
 
 ## Layout
 
-- `src/sim/` the engine. Rigid bodies made of parts: lumps, foils, motors, rotors, contacts, launchers. Fixed 240 steps a second, repeatable, no graphics, imports nothing from outside its folder. `checks/honest.ts` fails if it ever names a kind of vehicle.
+- `src/sim/` the engine. Rigid bodies made of parts: lumps, foils, motors, rotors, contacts, launchers. Fixed 240 steps a second, repeatable, no graphics, imports nothing from outside its folder. Also what load and wounds do to whoever is at the controls (`body.ts`) and whether a machine is finished (`fate.ts`).
 - `src/vehicles/` vehicles as data: Spitfire LF Mk IX, Bf 109 G-6, and a truck to keep the engine honest.
-- `src/pilot/` `body.ts` is what G does to a person. `instructor.ts` turns an aim direction into stick and rudder. `pilot.ts` is the AI, which only picks an aim point, a throttle and a trigger.
+- `src/pilot/` `instructor.ts` turns an aim direction into stick and rudder. `pilot.ts` is the AI, which only picks an aim point, a throttle and a trigger.
 
 How it feels to fly has checks of its own: `limits` compares the instructor with the best the airframe can do, `wobble` lowers the nose, `handover` goes from a held key to the mouse, `camera` watches the view through loops, scissors and looking around, `smooth` replays hand movements. In the game, F3 shows frame rate, controls and what limits the aircraft.
 - `src/render/` three.js. The eye stays at the origin and the world moves past it. `spitfire.ts` and `bf109.ts` draw the aircraft from measured sizes with the tools in `kit.ts`; `checks/shape.ts` compares them with the outlines of the real ones and with the ones the sim flies. The 109's slats are drawn sliding out as the angle of attack rises; the angles are an estimate, and the sim itself treats them as a higher stalling angle.
 - `src/game/`, `src/main.ts` ground, camera, figures on screen, sound, menu.
+
+## What goes in the engine
+
+How things behave goes in `src/sim/` and works for any vehicle. Facts about one aircraft are data in `src/vehicles/`. Drawing, camera, keys, words for the player and what an AI pilot decides stay outside, and reach a machine only through its inputs. If a rule needs the name of a part, the name goes in that vehicle's plan (`crew`, `needs`, `supplies`), not in the code. `checks/honest.ts` fails if the engine names a vehicle or one of its parts, or if anything outside changes a machine directly.
 
 ## How the flight model works
 
@@ -53,7 +57,7 @@ For the Bf 109 G-6, pinned to W.Nr. 16 476 as Messerschmitt tested it in spring 
 
 ## Damage
 
-[docs/damage.md](docs/damage.md) says how each aircraft is built, what its systems do, where the armour is and how good each figure is. A round goes through what is really in its way: skin, spar, tanks, pipes, pumps, cables, armour, the pilot. Liquids leak at the speed their pressure gives, what runs on them stops, and wings bend, twist, flutter and break under the air loads. `damage` checks it. To give a new aircraft a damage model, list its parts, `supplies` and wing `build` in its file in `src/vehicles/`.
+[docs/damage.md](docs/damage.md) says how each aircraft is built, what its systems do, where the armour is and how good each figure is. A round goes through what is really in its way: skin, spar, tanks, pipes, pumps, cables, armour, the pilot. Liquids leak at the speed their pressure gives, what runs on them stops, and wings bend, twist, flutter and break under the air loads. `damage` checks it. To give a new aircraft a damage model, list its parts, `supplies`, `crew`, `needs` (what it cannot fly without) and wing `build` in its file in `src/vehicles/`.
 
 ## Known gaps
 

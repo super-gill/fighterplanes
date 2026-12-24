@@ -11,7 +11,7 @@
  * Tensing: wartime trials gave 1 to 2 g for crouching (Stewart) and 3 for the full strain-and-grunt drill (Rushmer), both in DTIC ADA955241. 2 g is our choice between.
  * How fast tensing tires is an estimate.
  */
-import { clamp } from '../sim/math';
+import { clamp } from './math';
 
 /** pressure at heart level, what each g takes off it on the way up to the eye, and what reflex and tensing can add, mmHg */
 const HEART = 122, COLUMN = 22, REFLEX = 22, TENSE = 44;

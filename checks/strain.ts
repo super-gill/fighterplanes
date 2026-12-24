@@ -5,7 +5,7 @@ import { attitude, unit } from '../src/sim/math';
 import { Pilot } from '../src/pilot/pilot';
 import { land } from '../src/game/land';
 import type { Blueprint, Feed } from '../src/sim/parts';
-import { Body } from '../src/pilot/body';
+import { Body } from '../src/sim/body';
 import { words } from '../src/game/advice';
 import { spitfireBook, bf109Book, diveLimit } from '../src/vehicles/book';
 import { spitfire } from '../src/vehicles/spitfire';
@@ -64,7 +64,7 @@ for (const [name, make, book] of [['Spitfire', spitfire, spitfireBook], ['Bf 109
     const w = new World(land, seed), ps: Pilot[] = [];
     for (let i = 0; i < 8; i++) { const red = i % 2, m = new Machine(red ? bf109() : spitfire(), [red ? 2100 : -2100, 3000, (i >> 1) * 90], attitude(red ? Math.PI : 0), [red ? -125 : 125, 0, 0]); m.shafts[0].omega = 140; w.machines.push(m); ps.push(new Pilot(m, red, seed === 5 ? 1 : 0.45)); }
     const was = ps.map(() => false);
-    for (let i = 0; i < RATE * 150; i++) { if (i % 4 === 0) { for (const p of ps) p.fly(4 / RATE, w, ps); ps.forEach((p, k) => { if (!p.alive) return; air += 4 / RATE; if (p.m.load[1] > 5) hard += 4 / RATE; if (p.body.out && !was[k]) { if ((p.m.supply('blood')?.left ?? 5) / 5 > 0.8) outs++; else faint++; } was[k] = p.body.out; }); } w.step(); w.events.length = 0; }
+    for (let i = 0; i < RATE * 150; i++) { if (i % 4 === 0) { for (const p of ps) p.fly(4 / RATE, w, ps); ps.forEach((p, k) => { if (!p.alive) return; air += 4 / RATE; if (p.m.load[1] > 5) hard += 4 / RATE; if (p.m.body!.out && !was[k]) { if ((p.m.supply('blood')?.left ?? 5) / 5 > 0.8) outs++; else faint++; } was[k] = p.m.body!.out; }); } w.step(); w.events.length = 0; }
   }
   say(outs === 0 && hard > 30, `AI pilots, ${(air / 60).toFixed(0)} minutes in the air and ${hard.toFixed(0)} s above 5 g: ${outs} passed out from G, ${faint} from loss of blood`);
 }
