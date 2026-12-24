@@ -8,9 +8,12 @@ WW2 air combat prototype. A flight simulation that does not know what it is flyi
 
     npm install
     npm run build        one self-contained HTML file in dist/
+    npm run build -- --name "damage model"    the same, with a test build's name in its stamp
     npm run check        fly everything without graphics and compare with published figures
     npm run typecheck
     node checks/go.mjs trials    fly the wartime trials only
+
+The bottom left corner of the game says which build it is: `LIVE` for the published one or `TEST` and its name, when it was built (London time) and from which commit. `build.mjs` works it out; never type one by hand.
 
 ## Layout
 

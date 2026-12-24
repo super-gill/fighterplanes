@@ -15,6 +15,7 @@ h2{font-size:15px;margin:14px 0 6px}.pick{display:flex;flex-direction:column;gap
 #go{margin-top:18px;border:0;background:#b8472f;color:#fff;font-weight:600;font-size:18px;padding:12px 26px;width:100%}#go:hover{background:#a33c26}#go:disabled{background:#8d978f}
 dl{display:grid;grid-template-columns:auto 1fr;gap:3px 14px;margin:0;font-size:14px}dt{font-weight:600;white-space:nowrap}dd{margin:0}
 .set{display:flex;align-items:center;gap:10px;margin-top:6px;font-size:14px}.set input{flex:1}
+#stamp{position:fixed;left:8px;bottom:2px;font-size:12px;line-height:16px;color:#f2f4ee;opacity:.75;text-shadow:0 0 3px #0c1218,0 0 3px #0c1218;pointer-events:none;white-space:nowrap}
 </style>
 </head>
 <body>
@@ -30,5 +31,6 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:3px 14px;margin:0;font-size:1
 <div class="set"><label for="skill">Enemy skill</label><input id="skill" type="range" min="0" max="1" step="0.05" value="0.45"></div>
 <button id="go">Fly</button>
 </div></div></div></div>
+<div id="stamp">__STAMP__</div>
 <script>__SCRIPT__</script>
 </body></html>
