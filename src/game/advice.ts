@@ -1,7 +1,7 @@
 /** Says in plain words what is holding the player back or about to go wrong, why, and what to do about it. */
 import type { Machine } from '../sim/machine';
 import type { Body } from '../pilot/body';
-import { diveLimit, type Book } from '../vehicles/book';
+import { diveLimit, flapLimit, type Book } from '../vehicles/book';
 
 export interface Word { id: string; head: string; why: string; bad: boolean; /** news, not a warning: shown for a while when it happens and then left to the list of damage */ once?: boolean }
 const mins = (s: number) => (s >= 60 ? `${Math.round(s / 60)} minutes` : `${Math.round(s)} seconds`);
@@ -35,11 +35,11 @@ export function words(m: Machine, body: Body, book: Book | undefined, miles = fa
     }
   }
   if (book && !m.touching) {
-    const most = diveLimit(book, m.pos[1]), safe = book.safe.g * book.safe.kg / m.mass;
+    const most = diveLimit(book, m.pos[1]), safe = g < 0 ? book.failsDown.g / 1.5 * book.failsDown.kg / m.mass : book.safe.g * book.safe.kg / m.mass, slow = flapLimit(book, m.inputs.flaps);
     if (ias > most) say('dive', true, 'Past the safe diving speed', `The limit at this height is ${fast(most)}. The controls are very stiff here and the airframe is at risk. Throttle back and ease out gently.`);
     else if (ias > most * 0.96) say('dive', false, 'Near the safe diving speed', `The limit at this height is ${fast(most)}. Throttle back and ease out gently.`);
-    if (Math.abs(g) > safe) say('load', true, 'More G than the aircraft was built for', `It was designed to carry about ${safe.toFixed(1)} g at this weight. Ease off.`);
-    if (m.inputs.flaps > 0.05 && ias > book.flaps.kmh) say('flaps', false, 'Too fast for flaps', `They are for less than ${fast(book.flaps.kmh)}. Above that the air pushes them back up. F to raise them.`);
+    if (Math.abs(g) > safe) say('load', true, 'More G than the aircraft was built for', `It was designed to carry about ${g < 0 ? '-' : ''}${safe.toFixed(1)} g at this weight. Ease off.`);
+    if (m.inputs.flaps > 0.05 && ias > slow) say('flaps', false, 'Too fast for flaps', `This setting is for less than ${fast(slow)}. Above that the air pushes them back up. F to raise them.`);
     if (m.actuator('gear') > 0.05 && ias > book.wheels.kmh) say('wheels', false, 'Too fast for wheels down', `They are for less than ${fast(book.wheels.kmh)}. G to raise them.`);
   }
   for (const e of m.motors) if (e.wear > 0.04) say('worn', false, `Engine worn: ${Math.round(e.wear * 100)}% of its power is gone`, 'Running it without oil, too hot, too fast or too long did this. It will not come back this flight.');

@@ -22,7 +22,7 @@ Nothing has a shared pool of hit points. An aircraft is finished when something 
 | Spar | one, a quarter back; each boom is five square tubes inside each other | one I beam, about 45% back | published; quoted |
 | What carries the bending | 80% spar, 20% skin | 68% spar, 32% skin (a German report says the skin takes a good share) | estimated |
 | What carries the twist | the thick skinned nose ahead of the spar | skin ahead of the spar | published; share estimated |
-| Wing breaks at, in the sim | 10 to 10.5 g pulled, 5.3 pushed | 10 to 10.5 g pulled, 5.2 pushed | Spitfire: two early wing tests (quoted), and War Thunder's 10 and 5. 109: about 11 from its design load (estimated); War Thunder says 13 and 6, but not at what weight |
+| Wing breaks at, at full weight | about 10 g pulled, 5.3 pushed | about 13 g pulled, 6.4 pushed | Spitfire: two early wing tests (quoted), and War Thunder's 10 and 5. 109: War Thunder's 13 and 6; its design load suggests nearer 11 (estimated) |
 | Starts to bend for good | at 80% of that | the same | estimated |
 | Ailerons start to flutter | 774 km/h indicated, off by about 810 | 790 km/h, off by about 830 | War Thunder. The manuals stop at 724 and 750 |
 | Twist and tail strength | half as much again as the hardest flying inside the limits asks for | the same | estimated |
