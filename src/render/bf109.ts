@@ -112,6 +112,8 @@ const onWing = (z: number, k: number, face: number): V3 => {
   const c = chord(z), [le] = wingEdges(z), thick = 0.142 - 0.0285 * z / HALF;
   return [le - k * c, ROOT_Y + z * Math.tan(DIHEDRAL) + (0.25 - k) * c * Math.sin(1.7 * RAD) + c * (camber(k, 0.02, 0.3) + face * naca(k, thick)), z];
 };
+/** how far each of the two flaps behind a radiator opens, an estimate */
+const VENT = 18 * RAD;
 const DUCT_IN = 0.5, DUCT_OUT = 1.2, FLAP_OUT = 2.81, AILERON_OUT = 4.39, SLAT_IN = 2.41, SLAT_OUT = 4.39, STRIPS = 8, FACES = [0, 0.025, 0.125, 0.28, 0.48, 0.65], /** ribs and spars stop short of the skin, or they would flicker through it */ INSIDE = 0.85;
 /** where the hinge of whatever is on the trailing edge lies, as a part of the chord */
 const hingeAt = (z: number) => (z < DUCT_OUT ? 0.71 : z < FLAP_OUT ? 0.765 : 0.79);
@@ -126,7 +128,7 @@ function wing(plan: Blueprint, side: 1 | -1): Piece[] {
   for (let n = 0; n < STRIPS; n++) {
     const a = n * d, b = a + d, s = new Shape(), paint = new Shape(), slat = new Shape(), upper: Tri[] = [], lower: Tri[] = [];
     const cuts = n === 7 ? [0, 0.3, 0.46, 0.6, 0.74, 0.84, 0.92, 1] : [0, 1], zs = [...cuts.map((c) => a + c * d), ...[DUCT_IN, DUCT_OUT, SLAT_IN, FLAP_OUT, AILERON_OUT].filter((z) => z > a + 0.005 && z < b - 0.005)].sort((p, q) => p - q);
-    const moving: { act: string; skin: Shape; at: V3; end: V3; k: number }[] = [];
+    const moving: { act: string; skin: Shape; at: V3; end: V3; k: number; /** behind the radiator: the upper (1) or lower (-1) of two flaps that part to let the air out */ lip: number }[] = [];
     for (let i = 0; i + 1 < zs.length; i++) {
       const p = zs[i], q = zs[i + 1], mean = (p + q) / 2, act = mean < DUCT_IN ? '' : mean < FLAP_OUT ? 'flaps' : mean < AILERON_OUT ? 'ailerons' : '', h = hingeAt(mean), slatted = mean > SLAT_IN && mean < SLAT_OUT, ks = [...FACES, h];
       for (const face of [1, -1] as const) for (let j = 0; j + 1 < ks.length; j++) {
@@ -137,9 +139,12 @@ function wing(plan: Blueprint, side: 1 | -1): Piece[] {
       }
       const up: [V3, V3, V3, V3] = [w(onWing(p, h, 1)), w(onWing(q, h, 1)), w(onWing(q, 1, 0)), w(onWing(p, 1, 0))], low: [V3, V3, V3, V3] = [w(onWing(p, h, -1)), w(onWing(q, h, -1)), up[2], up[3]];
       if (!act) { s.patchy(up, flat, dark, mid); s.quad(...low, pale); continue; }
-      let m = moving.find((v) => v.act === act && v.k === h); if (!m) moving.push(m = { act, skin: new Shape(), at: w(onWing(p, h, 0)), end: [0, 0, 0], k: h }); m.end = w(onWing(q, h, 0));
-      const o = m.at, move = (v: V3): V3 => [v[0] - o[0], v[1] - o[1], v[2] - o[2]], shut = (e: V3[]) => m!.skin.fan(e.map(move), inside);
-      m.skin.patchy(up.map(move) as typeof up, (v) => splinter(v[0] + o[0], v[2] + o[2]), dark, mid); m.skin.quad(...(low.map(move) as typeof low), pale); shut([up[0], up[3], low[0]]); shut([up[1], up[2], low[1]]);
+      for (const lip of mean < DUCT_OUT ? [1, -1] : [0]) {
+        let m = moving.find((v) => v.act === act && v.k === h && v.lip === lip); if (!m) moving.push(m = { act, skin: new Shape(), at: w(onWing(p, h, lip)), end: [0, 0, 0], k: h, lip }); m.end = w(onWing(q, h, lip));
+        const o = m.at, move = (v: V3): V3 => [v[0] - o[0], v[1] - o[1], v[2] - o[2]], shut = (e: V3[]) => m!.skin.fan(e.map(move), inside);
+        if (lip >= 0) m.skin.patchy(up.map(move) as typeof up, (v) => splinter(v[0] + o[0], v[2] + o[2]), dark, mid); if (lip <= 0) m.skin.quad(...(low.map(move) as typeof low), pale);
+        if (!lip) { shut([up[0], up[3], low[0]]); shut([up[1], up[2], low[1]]); }
+      }
       s.quad(w(onWing(p, h, INSIDE)), w(onWing(q, h, INSIDE)), w(onWing(q, h, -INSIDE)), w(onWing(p, h, -INSIDE)), inside);
     }
     // ends, seen when the next strip has gone or a surface moves
@@ -149,7 +154,7 @@ function wing(plan: Blueprint, side: 1 | -1): Piece[] {
     drape(paint, upperPaint, upper, [0, 2], [0, 0.01, 0]); drape(paint, lowerPaint, lower, [0, 2], [0, -0.01, 0]);
     const id = `wing ${tag}${n + 1}`; out.push({ id, skin: s, paint: paint.size ? paint : undefined });
     if (slat.size) out.push({ id, skin: slat, slide: { foil: `wing ${tag}6`, from: 9 * RAD, to: 13 * RAD, by: [0.085, -0.045, 0] } });
-    for (const m of moving) { const h = travel(m.act); out.push({ id, skin: m.skin, hinge: { act: m.act, at: m.at, axis: unit(m.end.map((v, i) => (v - m.at[i]) * side) as V3), up: h.up, down: h.down, lift: [0, 1, 0] } }); }
+    for (const m of moving) { const h = travel(m.act); out.push({ id, skin: m.skin, hinge: { act: m.act, at: m.at, axis: unit(m.end.map((v, i) => (v - m.at[i]) * side) as V3), up: h.up, down: h.down, lift: [0, 1, 0], also: m.lip ? { act: 'vents', angle: m.lip * -VENT } : undefined } }); }
   }
   // fillet: carries the wing's skin up into the body and, behind the wing, back along it
   const fill = new Shape(), edge: [V3, V3][] = [], T = DUCT_IN;

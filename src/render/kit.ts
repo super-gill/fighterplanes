@@ -36,7 +36,7 @@ export class Shape {
 }
 
 /** A part of the drawing that turns on a hinge with one of the machine's actuators. */
-export interface Hinged { act: string; at: V3; axis: V3; up: number; down: number; /** side the surface lifts towards when its angle is positive */ lift: V3 }
+export interface Hinged { act: string; at: V3; axis: V3; up: number; down: number; /** side the surface lifts towards when its angle is positive */ lift: V3; /** turned further by a second actuator, which goes from 0 to 1 */ also?: { act: string; angle: number } }
 /** One piece of the drawing. `id` is the part of the machine it goes with: when that breaks off, so does this. Hinged pieces are drawn round their hinge. */
 export interface Piece { id?: string; skin: Shape; paint?: Shape; hinge?: Hinged; slide?: Slide }
 /** A part the air itself pulls out, such as an automatic slat: it moves `by` as the angle of attack at a flying surface goes from one value to the other. */

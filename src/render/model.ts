@@ -22,7 +22,7 @@ const discStuff = new THREE.MeshBasicMaterial({ color: 0x20241f, transparent: tr
 /** Attitude a moment after the last tick. Without this a picture that falls between ticks shows a turn in uneven steps. */
 export const turned = (m: Machine, ahead: number): Quat => { const q: Quat = [m.q[0], m.q[1], m.q[2], m.q[3]]; spin(q, m.omega as V3, ahead); return q; };
 
-interface Moving { mesh: THREE.Object3D; axis: THREE.Vector3; act: number; up: number; down: number; /** side it lifts towards at a positive angle */ lift: V3 }
+interface Moving { mesh: THREE.Object3D; axis: THREE.Vector3; act: number; up: number; down: number; /** side it lifts towards at a positive angle */ lift: V3; also?: { act: number; angle: number } }
 /** A kit made ready for the graphics card, shared by every aircraft of its type. */
 interface Ready {
   kit: Kit; pieces: { id?: string; hinge?: Hinged; slide?: Slide; skin: THREE.BufferGeometry; paint?: THREE.BufferGeometry }[];
@@ -57,7 +57,7 @@ export class Model {
     const follow = (id: string | undefined, object: THREE.Object3D) => { const index = id === undefined ? undefined : this.m.index[id]; if (index !== undefined) this.pieces.push({ index, object }); };
     for (const p of r.pieces) {
       const o = put(p.hinge || p.slide ? s.hinged : s.parts, p.skin, skin); if (p.paint) put(o, p.paint, paint, false); follow(p.id, o);
-      if (p.hinge) { const h = p.hinge; o.position.set(...h.at); this.moving.push({ mesh: o, axis: new THREE.Vector3(...h.axis), act: this.m.actIndex[h.act], up: h.up, down: h.down, lift: h.lift }); }
+      if (p.hinge) { const h = p.hinge; o.position.set(...h.at); this.moving.push({ mesh: o, axis: new THREE.Vector3(...h.axis), act: this.m.actIndex[h.act], up: h.up, down: h.down, lift: h.lift, also: h.also && h.also.act in this.m.actIndex ? { act: this.m.actIndex[h.also.act], angle: h.also.angle } : undefined }); }
       if (p.slide) { const s = p.slide; this.slides.push({ o, foil: this.m.foils.findIndex((f) => f.part.id === s.foil), s }); }
     }
     r.kit.legs.forEach((l, i) => { const o = put(this.body, r.legs[i], skin); o.position.set(...l.at); follow(l.id, o); this.folds.push({ o, axis: new THREE.Vector3(...l.axis), angle: l.angle }); });
@@ -81,7 +81,7 @@ export class Model {
     }
     const g = m.actuator('gear'); for (const f of this.folds) f.o.quaternion.setFromAxisAngle(f.axis, (1 - g) * f.angle);
     if (d > 1500) return;
-    for (const h of this.moving) { const a = m.act[h.act], g = a > 0 ? a * h.up : -a * h.down; h.mesh.quaternion.setFromAxisAngle(h.axis, g); }
+    for (const h of this.moving) { const a = m.act[h.act], g = (a > 0 ? a * h.up : -a * h.down) + (h.also ? m.act[h.also.act] * h.also.angle : 0); h.mesh.quaternion.setFromAxisAngle(h.axis, g); }
     for (const { o, foil, s } of this.slides) { const k = Math.min(1, Math.max(0, (m.foils[foil].alpha - s.from) / (s.to - s.from))); o.position.set(s.by[0] * k, s.by[1] * k, s.by[2] * k); }
     const w = m.shafts[0]?.omega ?? 0; this.turn += w * dt * (w > 30 ? 0.13 : 1);
     if (this.blades) { this.blades.rotation.x = this.turn; this.blades.visible = w < 60; this.disc!.visible = w > 25; }

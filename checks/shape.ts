@@ -58,7 +58,9 @@ console.log('against the aircraft the sim flies');
 /** area of the drawn pieces seen along an axis; every skin is two sided */
 const area = (group: string, axis: number) => { let s = 0; const [u, v] = [0, 1, 2].filter((i) => i !== axis); for (const p of kit.pieces) if (p.id?.startsWith(group)) { const q = p.skin.pos; for (let i = 0; i < q.length; i += 9) { const a = Math.abs((q[i + 3 + u] - q[i + u]) * (q[i + 6 + v] - q[i + v]) - (q[i + 6 + u] - q[i + u]) * (q[i + 3 + v] - q[i + v])) / 2; s += a; } } return s / 2; };
 const foils = sim.parts.filter((p): p is Foil => p.kind === 'foil'), flown = (g: string) => foils.filter((f) => f.group === g).reduce((s, f) => s + f.area, 0);
-size('tailplane, m2', area('tailplane', 1), flown('tailplane'), 0.06); size('fin and rudder, m2', area('fin', 2), flown('fin'), 0.06);
+// the flown tailplane runs straight through the body, so the strip the body hides is added to the drawn one
+const planes = only('tailplane'); let hidden = Infinity; for (let i = 2; i < planes.length; i += 3) hidden = Math.min(hidden, Math.abs(planes[i])); const [rear, fore] = cut(planes, 2, hidden + 0.001, 0);
+size('tailplane with the part inside the body, m2', area('tailplane', 1) + 2 * hidden * (fore - rear), flown('tailplane'), 0.06); size('fin and rudder, m2', area('fin', 2), flown('fin'), 0.06);
 for (const f of foils) if (f.group === 'wing' && f.at[2] > 0.8) { const [lo, hi] = cut(wings, 2, f.at[2], 0), quarter = hi - (hi - lo) / 4; say(Math.abs((hi - lo) / f.chord - 1) < 0.06 && Math.abs(quarter - f.at[0]) < 0.12, `${f.id}: chord ${(hi - lo).toFixed(2)} drawn, ${f.chord.toFixed(2)} flown; quarter chord ${((quarter - f.at[0]) * 100).toFixed(0)} cm apart`); }
 // wheels up: how far they stand out of the wing
 for (const l of kit.legs) {
