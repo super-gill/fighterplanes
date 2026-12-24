@@ -70,7 +70,11 @@ For the Fw 190 A-5, pinned to early 1943 with the BMW 801 D-2 at its full 1.42 a
 
 ## Limits
 
-[docs/limits.md](docs/limits.md) lists what limits each aircraft, with real figures, how good each source is and what is built. Fuel, oil and coolant stop in negative G, full power has a clock, and the pilot blacks out, all from per-aircraft data; `src/game/advice.ts` tells the player what is going on and why. Speeds and loads not to be exceeded are in `src/vehicles/book.ts`. `strain` checks it.
+[docs/limits.md](docs/limits.md) lists what limits each aircraft, with real figures, how good each source is and what is built. Fuel, oil and coolant stop in negative G, full power has a clock, and the pilot blacks out, all from per-aircraft data; `src/game/advice.ts` tells the player what is going on and why.
+
+In a fight nobody reads, so the state of the airframe and the pilot is heard: it creaks from the design load on, more and louder towards breaking (`cues.ts`, `creak.ts`), and the pilot's breath follows the strength spent (`breath` in the engine's `body.ts`). The view darkens or reddens as before. One short line at a time is shown for what can be neither heard nor seen, and for creaking and tiredness too if the sound is off. Every warning, shown or not, is recorded and explained in the debrief. `cues` checks it.
+
+Speeds and loads not to be exceeded are in `src/vehicles/book.ts`. `strain` checks it.
 
 ## Damage
 

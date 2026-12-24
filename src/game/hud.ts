@@ -4,10 +4,10 @@ import type { V3 } from '../sim/math';
 import type { View } from '../render/view';
 import { matFrom } from '../sim/math';
 import { turned } from '../render/model';
-import { fullPower, type Word } from './advice';
+import { fullPower } from './advice';
 
 export interface Tag { m: Machine; friend: boolean; name: string }
-export interface Frame { me: Machine; eye: V3; aim: V3 | null; stick: [number, number] | null; tags: Tag[]; notes: string[]; flaps: string; miles: boolean; banner?: [string, string]; status: string; ground: number; ahead: number; limit: string; probe: string[] | null; harm: { what: string; state: string; bad: boolean }[]; words: Word[]; /** how far sight has gone: 0 to 1 */ dark: number; red: number }
+export interface Frame { me: Machine; eye: V3; aim: V3 | null; stick: [number, number] | null; tags: Tag[]; notes: string[]; flaps: string; miles: boolean; banner?: [string, string]; status: string; ground: number; ahead: number; limit: string; probe: string[] | null; harm: { what: string; state: string; bad: boolean }[]; /** the one message in flight */ line: { text: string; bad: boolean } | null; /** how far sight has gone: 0 to 1 */ dark: number; red: number }
 const amber = '#ffcf6b', white = '#f2f4ee', red = '#ff6a55';
 export class Hud {
   private g: CanvasRenderingContext2D; private w = 0; private h = 0; private slow = document.createElement('canvas'); private sg = this.slow.getContext('2d')!; private at = -1; private R = new Float64Array(9);
@@ -24,7 +24,7 @@ export class Hud {
     const now = performance.now(); if (this.at < 0 || now - this.at > 100) { const dt = this.at < 0 ? 0 : (now - this.at) / 1000; if (this.of !== m) { this.of = m; this.gain = m.gain; } this.gain += (m.gain - this.gain) * (1 - Math.exp(-dt / 0.5)); this.at = now; this.panel(f, flyer); }
     this.veil(f.red, '150,8,8', 0.75); this.veil(f.dark, '0,0,0', 1);
     g.drawImage(this.slow, 0, 0, 330, H);
-    f.words.forEach((k, i) => { const y = H * 0.79 + i * 48; this.text(k.head, W / 2, y, k.bad ? red : amber, 19, 'center'); this.text(k.why, W / 2, y + 20, white, 14, 'center'); });
+    if (f.line) this.text(f.line.text, W / 2, H * 0.82, f.line.bad ? amber : white, 15, 'center');
     if (f.probe) f.probe.forEach((t, i) => this.text(t, W - 24, H - 230 - (f.probe!.length - i) * 18, amber, 13, 'right'));
     if (f.status) this.text(f.status, W / 2, H - 28, amber, 15, 'center');
     f.notes.forEach((n, i) => this.text(n, W - 24, 34 + i * 22, white, 14, 'right'));

@@ -43,6 +43,10 @@ export const fw190Book: Book = {
   fails: { grade: 'borrowed', source: WT190 + ', weight not stated, taken as 4,000 kg', g: 13, kg: 4000 },
   failsDown: { grade: 'borrowed', source: WT190 + ', weight not stated, taken as 4,000 kg', g: 7, kg: 4000 },
 };
+/** load it was built to carry at this weight, pushing (g below 0) or pulling, as a positive number. No design load for pushing was found: the failing one over the usual factor of 1.5 */
+export const safeLoad = (b: Book, g: number, kg: number) => (g < 0 ? b.failsDown.g / 1.5 * b.failsDown.kg / kg : b.safe.g * b.safe.kg / kg);
+/** the same for the load where it breaks */
+export const breakLoad = (b: Book, g: number, kg: number) => (g < 0 ? b.failsDown.g * b.failsDown.kg / kg : b.fails.g * b.fails.kg / kg);
 /** indicated km/h not to be passed with the flaps this far out */
 export const flapLimit = (b: Book, out: number) => (b.flaps.rows.find(([to]) => out <= to + 0.01) ?? b.flaps.rows[b.flaps.rows.length - 1])[1];
 /** indicated km/h not to be passed at a height */
