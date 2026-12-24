@@ -18,6 +18,8 @@ export interface WingPlan {
   chord(t: number): number; twist(t: number): number; dihedral: number; sweep?(t: number): number;
   section(t: number): Section; hinges(t: number, side: 1 | -1): Hinge[];
   mass: number; hp: number; parent?: string; strength?: number;
+  /** level out to here before the dihedral starts, m from the middle */
+  flat?: number;
 }
 /** A pair of wings, cut into strips from root to tip. Each strip hangs on the one inboard of it. */
 export function wing(w: WingPlan): Foil[] {
@@ -27,8 +29,8 @@ export function wing(w: WingPlan): Foil[] {
   for (const side of [1, -1] as const) for (let k = 0; k < w.strips; k++) {
     const t = (k + 0.5) / w.strips, y = t * w.half, chord = w.chord(t) * fit, tag = side > 0 ? 'R' : 'L';
     out.push(strip({
-      id: `${w.name} ${tag}${k + 1}`, group: w.name, at: [w.root[0] + (w.sweep?.(t) ?? 0), w.root[1] + y * Math.sin(w.dihedral), w.root[2] + side * y * Math.cos(w.dihedral)],
-      span: d, chord, incidence: w.twist(t), up: [0, Math.cos(w.dihedral), -side * Math.sin(w.dihedral)], section: w.section(t), hinges: w.hinges(t, side),
+      id: `${w.name} ${tag}${k + 1}`, group: w.name, at: [w.root[0] + (w.sweep?.(t) ?? 0), w.root[1] + Math.max(0, y - (w.flat ?? 0)) * Math.sin(w.dihedral), w.root[2] + side * (Math.min(y, w.flat ?? 0) + Math.max(0, y - (w.flat ?? 0)) * Math.cos(w.dihedral))],
+      span: d, chord, incidence: w.twist(t), up: y < (w.flat ?? 0) ? [0, 1, 0] : [0, Math.cos(w.dihedral), -side * Math.sin(w.dihedral)], section: w.section(t), hinges: w.hinges(t, side),
       mass: w.mass * chord * d / w.area, hp: w.hp * (0.55 + 0.45 * chord / w.chord(0)), parent: k ? `${w.name} ${tag}${k}` : w.parent,
       strength: w.strength ? w.strength * Math.pow(1 - (k / w.strips), 1.9) + 2500 : undefined,
     }));
