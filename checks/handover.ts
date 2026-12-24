@@ -29,4 +29,20 @@ for (const make of [spitfire, bf109]) for (const look of [false, true]) {
   }
   say(full < 0.8 && wander < 25 && rollMost < 100 && end < 1.5, `${name}: S held gives full lift in ${full.toFixed(2)} s, ${(gs / n).toFixed(1)} g, bank wanders ${wander.toFixed(0)}, aim rides ${wide.toFixed(0)} ahead; let go: rolls at ${rollMost.toFixed(0)} deg/s at most, g changes at ${gJerk.toFixed(0)} a second (from ${before.toFixed(1)}), then ${end.toFixed(1)} off a moving aim`);
 }
+// while the stick key is held the roll is the player's: the bank stays where A and D put it, wherever the mouse is looking, and on letting go the mouse takes over without a jerk
+for (const make of [spitfire, bf109]) for (const roll of [1, -1]) {
+  const banks: number[][] = []; let unasked = 0, jump = 0, slow = 0, tapped = 0;
+  for (const look of [0, 1.2, -1.2, 2.6]) {
+    const { m, w, pilot, run } = rig(make(), 3000, 140, 1.1), seen: number[] = []; run(1, () => unit([1, 0.02, 0])); let last = 0, there = 99, aim = unit([1, 0.02, 0]), was = 0;
+    for (let i = 0; i < 11 * 60; i++) {
+      const t = i / 60, pull = t > 0.6 && t < 3.6, key = t < 0.7 || (t > 2 && t < 2.4) ? roll : 0; if (t < 3.6) { const h = Math.atan2(m.R[6], m.R[0]) + look; aim = unit([Math.cos(h), 0.05, Math.sin(h)]); } // eyes on something that keeps its place beside the nose
+      pilot.fly(1 / 60, aim, { pitch: pull ? 1 : 0, roll: key, yaw: 0 }); for (let k = 0; k < RATE / 60; k++) w.step(); const bank = Math.atan2(-m.R[5], m.R[4]) * deg;
+      if (t > 1.2 && t < 3.6) seen.push(bank); if (Math.abs(t - 2) < 0.005) was = bank; if (Math.abs(t - 2.7) < 0.005) tapped = (bank - was) * roll; if (t > 1.2 && t < 2) unasked = Math.max(unasked, Math.abs(m.inputs.roll));
+      if (t > 3.6) { jump = Math.max(jump, Math.abs(m.inputs.roll - last)); if (there > 98 && dot(aim, [m.R[0], m.R[3], m.R[6]]) > 0.999) there = t - 3.6; } last = m.inputs.roll;
+    }
+    banks.push(seen); if (Math.abs(look) < 2) slow = Math.max(slow, there); // from right behind there is not the time
+  }
+  const apart = Math.max(...banks[0].map((_, i) => Math.max(...banks.map((b) => b[i])) - Math.min(...banks.map((b) => b[i])))), drift = Math.max(...banks.map((b) => Math.max(...b.slice(0, 48)) - Math.min(...b.slice(0, 48))));
+  say(apart < 6 && drift < 8 && unasked < 0.3 && jump < 0.35 && tapped > 4 && slow < 7, `${make().name}, S held and a tap of ${roll > 0 ? 'D' : 'A'}, looking ahead, to both sides and behind: banks within ${apart.toFixed(1)} of each other, bank holds to ${drift.toFixed(1)}, ailerons ${unasked.toFixed(2)} unasked, the tap adds ${tapped.toFixed(0)}; let go: ailerons step by ${jump.toFixed(2)} at most, on an aim 70 degrees off in ${slow.toFixed(1)} s`);
+}
 process.exit(bad ? 1 : 0);
