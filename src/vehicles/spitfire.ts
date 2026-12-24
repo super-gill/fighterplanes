@@ -50,10 +50,15 @@ export function spitfire(fuel = 0.6): Blueprint {
           [[20000, 380 * HP], [54900, 1165 * HP], [60800, 1287 * HP], [67800, 1438 * HP], [73300, 1537 * HP], [82000, 1705 * HP], [101325, 1595 * HP], [120000, 1500 * HP]],
           [[15000, 420 * HP], [20500, 620 * HP], [27200, 850 * HP], [32700, 1010 * HP], [39000, 1185 * HP], [46500, 1370 * HP], [54900, 1580 * HP], [101325, 1330 * HP], [120000, 1250 * HP]]],
         change: [61900], ram: 1, lever: [[0, 0], [0.3, 0.16], [0.6, 0.42], [1, 0.82], [1.1, 1]], throttle: 'throttle', ignition: 'ignition', fuel: 'fuel', burn: 9.2e-8, jet: 6e-4,
+        // a pressure carburettor, so no float chamber to empty. Oil: 10 s is the P-51's limit with the same family of engine; the other times are estimates
+        feeds: [{ id: 'tank outlet', what: 'fuel', below: 0.1, lasts: 15, back: 1 }, { id: 'oil pump inlet', what: 'oil', below: 0.1, lasts: 10, back: 2, wear: 0.006 }, { id: 'header tank outlet', what: 'coolant', below: 0.1, lasts: 20, back: 2 }],
+        // Counted by power, because boost fades above full throttle height: BS.543 climbed to 36,000 ft at 3,000 rpm and full throttle without tiring.
+        // 5 minutes at 3,000 rpm and +18 lb, 20 s at up to 3,150 rpm in a dive (counted from 3,060, as the governor wanders). The rest needed and the wear are estimates
+        ratings: [{ by: 'power', above: 1450 * HP, for: 300, rest: 600, wear: 0.0005 }, { by: 'speed', above: 3060 * 0.10472, for: 20, rest: 60, wear: 0.002 }, { by: 'speed', above: 3150 * 0.10472, for: 0.5, rest: 5, wear: 0.01 }],
         heat: { cap: 125000, make: 0.52, lose: 1400, wind: 40, limit: 135, vent: { on: 'vents', gain: 0.4 } } },
       { kind: 'rotor', id: 'airscrew', at: [2.28, 0, 0], mass: 165, size: [0.4, 0.7, 0.7], hp: 90, parent: 'engine', shaft: 'crank', spin: 1, radius: 1.638, blades: 4,
         blade: [[0.28, 0.2, 19 * DEG], [0.45, 0.27, 11 * DEG], [0.6, 0.29, 4.2 * DEG], [0.75, 0.265, -2 * DEG], [0.88, 0.21, -6 * DEG], [0.96, 0.13, -8 * DEG]],
-        section: blade, pitch: [23 * DEG, 63 * DEG], pitchRate: 0.35, governor: [[0, 1800 * gear * 0.10472], [0.5, 2300 * gear * 0.10472], [1, 2850 * gear * 0.10472], [1.1, 3000 * gear * 0.10472]], lever: 'throttle' },
+        section: blade, pitch: [23 * DEG, 63 * DEG], pitchRate: 0.35, governor: [[0, 1800 * gear * 0.10472], [0.5, 2300 * gear * 0.10472], [1, 2850 * gear * 0.10472], [1.1, 3000 * gear * 0.10472]], lever: 'throttle', oil: { motor: 'engine', slide: 0.015 } },
       { kind: 'lump', id: 'tank', at: [0.55, 0.05, 0], mass: 55, size: [0.75, 0.75, 0.6], store: 'fuel', hp: 90 },
       { kind: 'lump', id: 'pilot', at: [-0.95, 0.2, 0], mass: 95, size: [0.45, 0.95, 0.5], hp: 34, brain: true },
       { kind: 'lump', id: 'armour and radio', at: [-1.95, 0, 0], mass: 188, size: [0.8, 0.7, 0.5] },

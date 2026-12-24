@@ -11,7 +11,7 @@ export function truck(): Blueprint {
     actuators: [{ id: 'steering', input: 'yaw', rate: 2.5 }, { id: 'brakes', input: 'brake', rate: 5 }],
     parts: [
       { kind: 'motor', id: 'engine', at: [1.25, 0.1, 0], mass: 220, size: [0.8, 0.6, 0.5], hp: 50, shaft: 'gearbox', gear: 1, rated: 400, power: [[[50000, 24000], [101325, 48000]]], ram: 0,
-        lever: [[0, 0], [1, 1]], throttle: 'throttle', ignition: 'ignition', fuel: 'fuel', burn: 9e-8, jet: 0, heat: { cap: 60000, make: 0.4, lose: 260, wind: 12, limit: 125 } },
+        lever: [[0, 0], [1, 1]], throttle: 'throttle', ignition: 'ignition', fuel: 'fuel', feeds: [{ id: 'float chamber', what: 'fuel', below: 0.1, lasts: 0.4, back: 2 }], burn: 9e-8, jet: 0, heat: { cap: 60000, make: 0.4, lose: 260, wind: 12, limit: 125 } },
       { kind: 'lump', id: 'frame', at: [-0.1, -0.05, 0], mass: 760, size: [3.6, 0.5, 1.5], drag: [1.6, 6, 5], hp: 120 },
       { kind: 'lump', id: 'driver', at: [-0.1, 0.7, -0.35], mass: 80, size: [0.4, 0.9, 0.4], hp: 25, brain: true },
       { kind: 'lump', id: 'tank', at: [-1.2, 0, 0], mass: 20, size: [0.4, 0.4, 0.8], store: 'fuel', hp: 25 },

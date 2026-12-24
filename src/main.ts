@@ -14,12 +14,14 @@ import { land, FIELDS } from './game/land';
 import { Chase } from './game/chase';
 import { Hud, type Tag } from './game/hud';
 import { Sound } from './game/sound';
+import { Advice, words } from './game/advice';
+import { spitfireBook, bf109Book } from './vehicles/book';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const CRAFT = [
-  { id: 'spitfire', name: 'Spitfire LF Mk IX', note: 'Turns tightly, climbs hard', make: spitfire, side: 0, flaps: [0, 1], flapNames: ['up', 'landing'] },
-  { id: 'bf109', name: 'Bf 109 G-6', note: 'Guns in the nose, flaps you can set part way', make: bf109, side: 1, flaps: [0, 0.25, 0.5, 1], flapNames: ['up', 'combat', 'take-off', 'landing'] },
-  { id: 'truck', name: 'Light truck', note: 'Same sim engine, different parts', make: truck, side: 0, flaps: [0], flapNames: ['none'] },
+  { id: 'spitfire', name: 'Spitfire LF Mk IX', note: 'Turns tightly, climbs hard', make: spitfire, book: spitfireBook, side: 0, flaps: [0, 1], flapNames: ['up', 'landing'] },
+  { id: 'bf109', name: 'Bf 109 G-6', note: 'Guns in the nose, flaps you can set part way', make: bf109, book: bf109Book, side: 1, flaps: [0, 0.25, 0.5, 1], flapNames: ['up', 'combat', 'take-off', 'landing'] },
+  { id: 'truck', name: 'Light truck', note: 'Same sim engine, different parts', make: truck, book: undefined, side: 0, flaps: [0], flapNames: ['none'] },
 ] as const;
 const SCENES = [
   { id: 'duel', name: 'Duel', note: 'One against one, head on at 2,500 m', friends: 0, foes: 1, alt: 2500, ground: false },
@@ -36,14 +38,14 @@ const PRESETS = [
 const view = new View($<HTMLCanvasElement>('gl')), hud = new Hud($<HTMLCanvasElement>('hud')), chase = new Chase(), sound = new Sound();
 let craft: (typeof CRAFT)[number] = CRAFT[0], scene: (typeof SCENES)[number] = SCENES[0], preset = 0, playing = false, miles = false, full = false;
 let w: World, me: Machine, hands: Instructor, pilots: Pilot[] = [], seat: Pilot, names = new Map<Machine, Tag>(), flap = 0, stick: [number, number] = [0, 0], notes: { t: number; s: string }[] = [], tick = 0, over = 0, banner: [string, string] | undefined, lastHit = new Map<Machine, Machine>(), downed = new Set<Machine>(), nearView = false, fade = 0, bump = 0, trail: V3 | null = null, stall = 0, probing = false;
-const pace = new Pace(), rawKeys = { pitch: 0, roll: 0, yaw: 0 };
+const advice = new Advice(), pace = new Pace(), rawKeys = { pitch: 0, roll: 0, yaw: 0 };
 const held = new Set<string>();
 try { const s = JSON.parse(localStorage.getItem('fighterplanes') ?? '{}'); preset = s.preset ? 1 : 0; miles = !!s.miles; if (s.gain) $<HTMLInputElement>('gain').value = s.gain; if (s.skill) $<HTMLInputElement>('skill').value = s.skill; } catch { /* first visit, or storage is off */ }
 const save = () => { try { localStorage.setItem('fighterplanes', JSON.stringify({ preset, miles, gain: $<HTMLInputElement>('gain').value, skill: $<HTMLInputElement>('skill').value })); } catch { /* not kept */ } };
 const note = (s: string) => { notes.unshift({ t: 7, s }); notes.length = Math.min(notes.length, 7); };
 
 function setUp() {
-  w = new World(land, (Math.random() * 1e9) | 0); pilots = []; names = new Map(); lastHit = new Map(); downed = new Set(); notes = []; over = 0; banner = undefined; tick = 0; flap = 0; stick = [0, 0]; trail = null; stall = 0; view.clear();
+  w = new World(land, (Math.random() * 1e9) | 0); pilots = []; names = new Map(); lastHit = new Map(); downed = new Set(); notes = []; advice.reset(); over = 0; banner = undefined; tick = 0; flap = 0; stick = [0, 0]; trail = null; stall = 0; view.clear();
   const wheels = craft.id === 'truck', side = craft.side, skill = +$<HTMLInputElement>('skill').value;
   const put = (make: () => Blueprint, pos: V3, heading: number, speed: number, s: number, name: string) => {
     const m = new Machine(make(), pos, attitude(heading), [Math.cos(heading) * speed, 0, Math.sin(heading) * speed]);
@@ -74,6 +76,8 @@ function control(dt: number) {
   if (lever <= 1 && t > 1) { bump += dt; if (bump < 0.12) t = 1; } else if (!down(p.up)) bump = 0;
   i.throttle = clamp(t, 0, 1.1);
   const keys = { pitch: (down(p.pitchUp) ? 1 : 0) - (down(p.pitchDown) ? 1 : 0), roll: (held.has('KeyD') || held.has('ArrowRight') ? 1 : 0) - (held.has('KeyA') || held.has('ArrowLeft') ? 1 : 0), yaw: (held.has('KeyE') ? 1 : 0) - (held.has('KeyQ') ? 1 : 0) };
+  const body = seat.body; body.step(dt, me.load[1]);
+  if (body.out) { i.pitch = i.roll = i.yaw = i.guns = i.cannon = 0; rawKeys.pitch = rawKeys.roll = rawKeys.yaw = 0; hands.hand.pitch = hands.hand.roll = hands.hand.yaw = 0; hands.reset(); chase.drag(nose(me)); for (const q of pilots) if (q !== seat) q.fly(dt, w, pilots); return; }
   if (!me.brainless) { if (full) { for (const k of ['pitch', 'roll', 'yaw'] as const) rawKeys[k] = press(rawKeys[k], keys[k], dt); i.pitch = clamp(rawKeys.pitch + stick[1], -1, 1); i.roll = clamp(rawKeys.roll + stick[0], -1, 1); i.yaw = rawKeys.yaw; } else { hands.fly(dt, chase.aim, keys); if (keys.pitch) chase.drag(hands.carry(chase.aim)); } }
   i.guns = held.has('Mouse0') || held.has('Digit1') ? 1 : 0; i.cannon = held.has('Mouse0') || held.has('Digit2') ? 1 : 0; if (held.has('KeyB')) i.brakeL = i.brakeR = 1; else if (full) i.brakeL = i.brakeR = 0; i.flaps = craft.flaps[flap];
   for (const q of pilots) if (q !== seat) q.fly(dt, w, pilots);
@@ -115,7 +119,7 @@ function frame(real: number, budget = 4) {
   const ground = me.pos[1] - land.height(me.pos[0], me.pos[2]); let status = '';
   if (wheels) status = 'W go   S brake   A and D steer'; else if (scene.ground && me.touching && !downed.has(me)) status = me.speed < 8 ? `Throttle up with ${preset ? 'W' : 'Left Shift'}, and keep the circle on the horizon ahead` : me.ias > 48 ? 'Ease the circle up' : ''; else if (!me.touching && me.actuator('gear') > 0.5 && ground > 25 && me.ias > 60) status = 'G to raise the wheels'; if (full && !wheels) status = 'Instructor off (T): the mouse is the stick, and nothing will stop a stall';
   const limit = wheels || full ? '' : { '': '', lift: 'wing, near the stall', g: `pilot, ${hands.gMost} g`, heavy: 'stick too heavy at this speed' }[hands.limit];
-  hud.draw({ me, eye, aim: full || wheels ? null : chase.aim, stick: full && !wheels ? stick : null, tags: [...names.values()].filter((t) => t.m !== me && !downed.has(t.m)), notes: notes.map((k) => k.s), flaps: craft.flapNames[flap], miles, banner, status, ground, ahead: over, limit, probe: probing ? probe() : null }, view);
+  hud.draw({ me, eye, aim: full || wheels ? null : chase.aim, stick: full && !wheels ? stick : null, tags: [...names.values()].filter((t) => t.m !== me && !downed.has(t.m)), notes: notes.map((k) => k.s), flaps: craft.flapNames[flap], miles, banner, status, ground, ahead: over, limit, probe: probing ? probe() : null, words: wheels || downed.has(me) || me.brainless ? [] : advice.step(dt, words(me, seat.body, craft.book, miles)), dark: wheels ? 0 : 1 - seat.body.sight, red: wheels ? 0 : seat.body.red }, view);
   pace.note(t1 - t0, t2 - t1, performance.now() - t2);
 }
 
