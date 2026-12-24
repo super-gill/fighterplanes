@@ -30,6 +30,10 @@ export function bf109(fuel = 0.6): Blueprint {
       { kind: 'motor', id: 'engine', at: [1.5, 0, 0], mass: 840, size: [1.9, 0.75, 0.65], hp: 130, shaft: 'crank', gear: 1 / gear, rated: 293.2,
         power: [[[15000, 360 * HP], [26500, 690 * HP], [50500, 1388 * HP], [79500, 1465 * HP], [101325, 1455 * HP], [120000, 1400 * HP]]],
         ram: 1, lever: [[0, 0], [0.3, 0.16], [0.6, 0.45], [1, 0.899], [1.1, 1]], throttle: 'throttle', ignition: 'ignition', fuel: 'fuel', burn: 8.6e-8, jet: 5.2e-4,
+        // injected straight into the cylinders, so no float chamber to empty. Fuel: about 10 s, second hand; oil and coolant times are estimates. Blade angle is moved electrically, so it does not hang on the oil
+        feeds: [{ id: 'tank outlet', what: 'fuel', below: 0.1, lasts: 10, back: 1 }, { id: 'oil pump inlet', what: 'oil', below: 0.1, lasts: 10, back: 2, wear: 0.006 }, { id: 'header tank outlet', what: 'coolant', below: 0.1, lasts: 20, back: 2 }],
+        // 1.42 ata for 3 minutes at most, by the order of 28 May 1943. No dive limit in rpm was found: 3,000 is an estimate, as are the rest needed and the wear
+        ratings: [{ by: 'power', above: 1350 * HP, for: 180, rest: 600, wear: 0.0005 }, { by: 'speed', above: 3000 * 0.10472, for: 0.5, rest: 5, wear: 0.01 }],
         heat: { cap: 125000, make: 0.52, lose: 1300, wind: 37, limit: 125, vent: { on: 'vents', gain: 0.6 } } },
       { kind: 'rotor', id: 'airscrew', at: [2.14, 0, 0], mass: 185, size: [0.4, 0.7, 0.7], hp: 90, parent: 'engine', shaft: 'crank', spin: 1, radius: 1.5, blades: 3,
         blade: [[0.28, 0.24, 19 * DEG], [0.45, 0.32, 11 * DEG], [0.6, 0.345, 4.2 * DEG], [0.75, 0.325, -2 * DEG], [0.88, 0.265, -6 * DEG], [0.96, 0.17, -8 * DEG]],

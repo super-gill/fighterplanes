@@ -64,6 +64,28 @@ export interface Foil extends Common {
   /** bending moment at the inner edge that breaks it, N m */
   strength?: number;
 }
+/**
+ * Something a motor needs a steady supply of, drawn from the bottom of a vessel. When the load no longer holds the liquid
+ * against the outlet, what is already on its way lasts a while, then the supply stops until the outlet is covered again.
+ */
+export interface Feed {
+  id: string; what: 'fuel' | 'oil' | 'coolant';
+  /** load along the body's own up axis, in g, below which the outlet is uncovered */
+  below: number;
+  /** seconds until it runs dry, and seconds of proper load until it flows again */
+  lasts: number; back: number;
+  /** share of power lost for good each second it is dry at rated speed */
+  wear?: number;
+}
+/** A level of effort a motor may only be held at for so long. Beyond that it loses power for good, a little at a time. */
+export interface Rating {
+  /** measured by the power it would give unworn, W, or by speed in rad/s */
+  by: 'power' | 'speed'; above: number;
+  /** seconds allowed, and seconds of rest that give all of it back */
+  for: number; rest: number;
+  /** share of power lost each second past that */
+  wear: number;
+}
 export interface Shaft { id: string; inertia: number; start?: number }
 export interface Motor extends Common {
   kind: 'motor';
@@ -81,6 +103,7 @@ export interface Motor extends Common {
   /** lever position to share of full power, for levers 0 to 1 and beyond */
   lever: readonly (readonly [number, number])[];
   throttle: string; ignition: string; fuel: string;
+  feeds?: Feed[]; ratings?: Rating[];
   /** kg per joule */
   burn: number;
   /** thrust from the exhaust, N per W of shaft power at sea level */
@@ -102,6 +125,8 @@ export interface Rotor extends Common {
   /** shaft speed held, rad/s, against lever position */
   governor: readonly (readonly [number, number])[];
   lever: string;
+  /** blade angle is held by this motor's oil: without it the blades slide to their flattest at this rate, rad/s */
+  oil?: { motor: string; slide: number };
 }
 export interface Contact extends Common {
   kind: 'contact';

@@ -4,9 +4,10 @@ import type { V3 } from '../sim/math';
 import type { View } from '../render/view';
 import { matFrom } from '../sim/math';
 import { turned } from '../render/model';
+import type { Word } from './advice';
 
 export interface Tag { m: Machine; friend: boolean; name: string }
-export interface Frame { me: Machine; eye: V3; aim: V3 | null; stick: [number, number] | null; tags: Tag[]; notes: string[]; flaps: string; miles: boolean; banner?: [string, string]; status: string; ground: number; ahead: number; limit: string; probe: string[] | null }
+export interface Frame { me: Machine; eye: V3; aim: V3 | null; stick: [number, number] | null; tags: Tag[]; notes: string[]; flaps: string; miles: boolean; banner?: [string, string]; status: string; ground: number; ahead: number; limit: string; probe: string[] | null; words: Word[]; /** how far sight has gone: 0 to 1 */ dark: number; red: number }
 const amber = '#ffcf6b', white = '#f2f4ee', red = '#ff6a55';
 export class Hud {
   private g: CanvasRenderingContext2D; private w = 0; private h = 0; private slow = document.createElement('canvas'); private sg = this.slow.getContext('2d')!; private at = -1; private R = new Float64Array(9);
@@ -19,7 +20,9 @@ export class Hud {
     const g = this.g, m = f.me, W = this.w, H = this.h; this.clear(); const flyer = m.foils.length > 0;
     // figures that change sixty times a second cannot be read, and text is slow to draw: do them ten times a second
     const now = performance.now(); if (this.at < 0 || now - this.at > 100) { this.at = now; this.panel(f, flyer); }
+    this.veil(f.red, '150,8,8', 0.75); this.veil(f.dark, '0,0,0', 1);
     g.drawImage(this.slow, 0, 0, 330, H);
+    f.words.forEach((k, i) => { const y = H * 0.79 + i * 48; this.text(k.head, W / 2, y, k.bad ? red : amber, 19, 'center'); this.text(k.why, W / 2, y + 20, white, 14, 'center'); });
     if (f.probe) f.probe.forEach((t, i) => this.text(t, W - 24, H - 230 - (f.probe!.length - i) * 18, amber, 13, 'right'));
     if (f.status) this.text(f.status, W / 2, H - 28, amber, 15, 'center');
     f.notes.forEach((n, i) => this.text(n, W - 24, 34 + i * 22, white, 14, 'right'));
@@ -42,6 +45,12 @@ export class Hud {
     if (flyer) this.damage(m, W - 104, H - 100);
     if (f.banner) { this.text(f.banner[0], W / 2, H * 0.24, white, 32, 'center'); this.text(f.banner[1], W / 2, H * 0.24 + 32, amber, 17, 'center'); }
   }
+  /** The edges close in as it rises, until nothing is left. */
+  private veil(much: number, ink: string, most: number) {
+    if (much < 0.01) return; const g = this.g, cx = this.w / 2, cy = this.h / 2, r = Math.hypot(cx, cy), open = r * 0.95 * (1 - much);
+    const v = g.createRadialGradient(cx, cy, open * 0.75, cx, cy, open + r * 0.35 * (1 - much * 0.6)), edge = Math.min(1, much * 2.5) * most;
+    v.addColorStop(0, `rgba(${ink},${Math.max(0, much - 0.7) / 0.3 * most})`); v.addColorStop(1, `rgba(${ink},${edge})`); g.fillStyle = v; g.fillRect(0, 0, this.w, this.h);
+  }
   private panel(f: Frame, flyer: boolean) {
     const m = f.me, g = this.sg; g.clearRect(0, 0, 330, this.h);
     const kmh = m.ias * 3.6, spd = f.miles ? `${(kmh / 1.609).toFixed(0)} mph` : `${kmh.toFixed(0)} km/h`, alt = f.miles ? `${(m.pos[1] * 3.281).toFixed(0)} ft` : `${m.pos[1].toFixed(0)} m`, climb = f.miles ? `${(m.vel[1] * 196.85).toFixed(0)} ft/min` : `${m.vel[1].toFixed(1)} m/s`;
@@ -52,7 +61,7 @@ export class Hud {
       row('ALTITUDE', alt); row('CLIMB', climb); row('G', m.load[1].toFixed(1), Math.abs(m.load[1]) > 7 ? red : white); if (m.speed > 12) row('AOA', `${(m.alpha * 57.3).toFixed(0)}°`, m.alpha > 0.2 ? red : white);
       row('FLAPS', f.flaps); const gear = m.actuator('gear'); if (gear > 0.01) row('GEAR', gear > 0.98 ? 'down' : 'moving', amber);
     }
-    if (motor) { row('ENGINE', `${motor.temp.toFixed(0)}°C  ${(m.shafts[0].omega * motor.part.gear * 9.549).toFixed(0)} rpm`, hot ? red : white); row('POWER', `${(motor.power / 745.7).toFixed(0)} hp`); }
+    if (motor) { const r = motor.ratings.find((k) => k.part.by === 'power'), left = r ? Math.max(0, r.part.for - r.spent) : 0; if (r && r.spent > 1) row('WEP LEFT', `${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}`, left < 30 ? red : white); row('ENGINE', `${motor.temp.toFixed(0)}°C  ${(m.shafts[0].omega * motor.part.gear * 9.549).toFixed(0)} rpm`, hot ? red : white); row('POWER', `${(motor.power / 745.7).toFixed(0)} hp`); }
     row('FUEL', `${m.stores.fuel?.toFixed(0)} kg`, m.stores.fuel < 25 ? red : white); y += 6;
     for (const s of m.plan.stores) if (s.id !== 'fuel') { row(s.id.toUpperCase(), String(Math.floor(m.stores[s.id])), m.stores[s.id] < 1 ? red : white); }
     if (f.limit) { y += 6; row('LIMIT', f.limit, amber); }
