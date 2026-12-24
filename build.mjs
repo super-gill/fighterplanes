@@ -16,7 +16,9 @@ const same = { bundle: true, minify: !process.argv.includes('--dev'), charset: '
 const tile = (await build({ ...same, entryPoints: ['src/render/tile.worker.ts'] })).outputFiles[0].text;
 const r = await build({ ...same, entryPoints: ['src/main.ts'], define: { __TILE_WORKER__: JSON.stringify(tile) } });
 const js = r.outputFiles[0].text.replace(/<\/script/gi, '<\\/script');
+// the tab icon goes inside the page, so the one file stays complete when it is handed over on its own
+const icon = 'data:image/svg+xml;base64,' + Buffer.from(readFileSync('src/favicon.svg', 'utf8').replace(/<!--[^]*?-->\s*/g, '')).toString('base64');
 mkdirSync('dist', { recursive: true });
 const mark = stamp(), safe = mark.replace(/&/g, '&amp;').replace(/</g, '&lt;');
-writeFileSync('dist/fighterplanes.html', readFileSync('src/index.html', 'utf8').replace('__STAMP__', () => safe).replace('__SCRIPT__', () => js));
+writeFileSync('dist/fighterplanes.html', readFileSync('src/index.html', 'utf8').replace('__ICON__', () => icon).replace('__STAMP__', () => safe).replace('__SCRIPT__', () => js));
 console.log('dist/fighterplanes.html', (js.length / 1024).toFixed(0) + ' KB', mark);
