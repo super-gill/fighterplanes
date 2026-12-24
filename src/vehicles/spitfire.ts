@@ -5,6 +5,7 @@
  * Measured or published: span, area, chord at root (100 in), sections (2213 root, 2209 tip), +2 to -0.5 degrees twist,
  * weights, engine power and heights, reduction gear, airscrew size, guns.
  * From NACA's tests of a Va: fin 4.61 sq ft, rudder 8.38 sq ft hinged 22 ft 4 in behind the leading edge, 28 degrees of travel.
+ * Measured off a wartime recognition drawing: tail wheel.
  * Estimated from drawings: tailplane area and arm, where the weight sits, blade shape. Fitted to trials: drag areas, stall angles, blade drag rise.
  * From trial readings: power above full throttle height (boost gauge on the climbs of BS.543), radiator flap drag (JL.165 with flaps open and shut), blower change at 13,000 ft.
  * The trials themselves are in checks/trials/spitfire9.ts.
@@ -76,7 +77,7 @@ export function spitfire(fuel = 0.6): Blueprint {
       ...([1, -1] as const).flatMap((s) => [gun(s, 3.2, 1), gun(s, 3.75, 2), cannon(s)]),
       ...([1, -1] as const).map((s) => ({ kind: 'contact' as const, id: s > 0 ? 'wheel R' : 'wheel L', at: [0.42, -1.86, s * 0.87] as [number, number, number], k: 120000, c: 9000, travel: 0.25, grip: 0.75, roll: 0.025,
         brake: { on: s > 0 ? 'brake R' : 'brake L', grip: 0.4 }, out: 'gear', hp: 60, limit: 82000, breaks: [s > 0 ? 'wheel R' : 'wheel L', s > 0 ? 'wing R1' : 'wing L1'] })),
-      { kind: 'contact', id: 'tail wheel', at: [-5.2, -0.62, 0], k: 50000, c: 3000, travel: 0.2, grip: 0.7, roll: 0.03, castor: true, limit: 45000, breaks: ['cables'] },
+      { kind: 'contact', id: 'tail wheel', at: [-6.05, -0.765, 0], k: 50000, c: 3000, travel: 0.2, grip: 0.7, roll: 0.03, castor: true, limit: 45000, breaks: ['cables'] },
       { kind: 'contact', id: 'nose skid', at: [2.6, -0.75, 0], k: 160000, c: 9000, travel: 0.2, grip: 0.5, limit: 70000, breaks: ['airscrew', 'engine', 'pilot'] },
       { kind: 'contact', id: 'belly', at: [-0.4, -0.85, 0], k: 220000, c: 16000, travel: 0.2, grip: 0.45, limit: 150000, breaks: ['radiators', 'pilot', 'tank'] },
       { kind: 'contact', id: 'tail skid', at: [-6.2, -0.15, 0], k: 90000, c: 5000, travel: 0.2, grip: 0.5, limit: 50000, breaks: ['cables', 'fin 3'] },

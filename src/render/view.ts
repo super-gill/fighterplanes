@@ -13,7 +13,7 @@ export class View {
   constructor(canvas: HTMLCanvasElement) {
     this.gl = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); const card = this.gl.getContext(), x = card.getExtension('WEBGL_debug_renderer_info'); this.gpu = String(x ? card.getParameter(x.UNMASKED_RENDERER_WEBGL) : 'graphics card unknown').slice(0, 80); this.gl.shadowMap.enabled = true; this.gl.shadowMap.type = THREE.PCFShadowMap;
     const haze = new THREE.Color(0xbfd3de); this.scene.fog = new THREE.Fog(haze, 5000, 62000); this.scene.background = haze;
-    this.scene.add(new THREE.HemisphereLight(0xd8ebf7, 0x6f7a55, 1.7), this.sun, this.sun.target, this.terrain.group, this.effects.group);
+    this.scene.add(new THREE.HemisphereLight(0xd8ebf7, 0x98a3a6, 1.7), this.sun, this.sun.target, this.terrain.group, this.effects.group);
     const s = this.sun; s.castShadow = true; s.shadow.mapSize.set(2048, 2048); s.shadow.bias = -0.0006; s.shadow.normalBias = 0.04; Object.assign(s.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30, near: 10, far: 1400 });
     const g = new THREE.SphereGeometry(70000, 24, 16), c: number[] = [], p = g.attributes.position, top = new THREE.Color(0x4f8fc4); for (let i = 0; i < p.count; i++) { const k = Math.pow(Math.max(0, Math.min(1, p.getY(i) / 70000 * 1.6)), 0.6), q = haze.clone().lerp(top, k); c.push(q.r, q.g, q.b); }
     g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); this.dome = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false, depthWrite: false })); this.dome.renderOrder = -1; this.scene.add(this.dome);
