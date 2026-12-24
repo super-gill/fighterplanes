@@ -42,7 +42,7 @@ const patch = (x: number, z: number) => Math.sin(x * 1.25 + 1.7 * Math.sin(z * 0
 interface Moving { mesh: THREE.Object3D; axis: THREE.Vector3; act: number; up: number; down: number }
 export class Model {
   readonly root = new THREE.Group();
-  private pieces: { index: number; object: THREE.Object3D }[] = []; private moving: Moving[] = []; private disc?: THREE.Object3D; private blades?: THREE.Object3D; private legs: THREE.Object3D[] = []; private wheels: { o: THREE.Object3D; i: number; y: number }[] = [];
+  private pieces: { index: number; object: THREE.Object3D }[] = []; readonly moving: Moving[] = []; private disc?: THREE.Object3D; private blades?: THREE.Object3D; private legs: THREE.Object3D[] = []; private wheels: { o: THREE.Object3D; i: number; y: number }[] = [];
   private body = new THREE.Group(); private turn = 0;
 
   constructor(readonly m: Machine) { this.root.add(this.body); const look = LOOKS[m.plan.name]; if (look) this.flyer(look); else this.truck(); }
@@ -131,7 +131,7 @@ export class Model {
     const d = Math.hypot(this.root.position.x, this.root.position.y, this.root.position.z); this.root.visible = d < 14000 && m.awake; if (!this.root.visible) return;
     for (const q of this.pieces) q.object.visible = !m.gone[q.index];
     if (d > 1500) return;
-    for (const h of this.moving) { const a = m.act[h.act], g = a > 0 ? a * h.up : -a * h.down; h.mesh.quaternion.setFromAxisAngle(h.axis, -g); }
+    for (const h of this.moving) { const a = m.act[h.act], g = a > 0 ? a * h.up : -a * h.down; h.mesh.quaternion.setFromAxisAngle(h.axis, g); }
     const w = m.shafts[0]?.omega ?? 0; this.turn += w * dt * (w > 30 ? 0.13 : 1);
     if (this.blades) { this.blades.rotation.x = this.turn; this.blades.visible = w < 60; this.disc!.visible = w > 25; }
     const g = m.actuator('gear'); for (const o of this.legs) { o.visible = o.visible && g > 0.02; o.rotation.x = -(1 - g) * 1.5 * o.userData.side; }
