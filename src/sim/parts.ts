@@ -258,7 +258,18 @@ export interface Actuator {
   tears?: { q: number; parts: string[] };
 }
 export interface Store { id: string; amount: number; unitMass: number; /** what to call it, when several belong together */ label?: string }
+/** How far one example strays from the next, as standard deviations about the figures in the plan. */
+export interface Spread {
+  /** breaking load, of all of it together and of each part on its own */
+  whole: number; part: number;
+  /** what a hit part puts up with */
+  hp: number;
+  /** speed at which hinged parts start to shake */
+  shake: number;
+}
 export interface Blueprint {
+  /** left out, every example is exactly as planned */
+  spread?: Spread;
   name: string;
   parts: Part[]; shafts: Shaft[]; actuators: Actuator[]; stores: Store[]; supplies?: Supply[];
 }

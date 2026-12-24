@@ -27,7 +27,30 @@ Nothing has a shared pool of hit points. An aircraft is finished when something 
 | Ailerons start to flutter | 774 km/h indicated, off by about 810 | 790 km/h, off by about 830 | War Thunder. The manuals stop at 724 and 750 |
 | Twist and tail strength | half as much again as the hardest flying inside the limits asks for | the same | estimated |
 
-A hole in the spar boom, in the web and in the skin each cost their own share of strength, so where a round goes matters. A bent wing flies crooked and is weaker the next time.
+A hole in the spar boom, in the web and in the skin each cost their own share of strength, so where a round goes matters. A bent wing flies crooked, is drawn bent, and is weaker the next time.
+
+## No two alike
+
+An aircraft is made a little different each time it appears, and no two hits do quite the same. The dice only ever set a cause, never a result, and the averages are the figures in the rest of this page. The same seed gives the same outcome every time, and nothing here changes how an undamaged aircraft flies.
+
+| What varies | How much (one standard deviation) | Grade |
+|---|---|---|
+| Strength of each wing panel and of the body | 4.5% in all: half of the spread between aircraft, half between the parts of one | computed from 14 aluminium box beams broken in US Navy tests, NADC-72056-VT table 3 |
+| Toughness of pumps, pipes, tanks and the rest | 20% | estimated |
+| Speed at which an aileron or elevator starts to flutter | 2.5% | estimated |
+| Plate and skin a round meets | 5% | estimated |
+| How much harm a hit does | 35% | estimated |
+| Explosive in a shell | 10%, and 3% are duds | estimated |
+| How far a shell goes before it bursts | 22 cm on average, often less, now and then much more | estimated |
+| Splinters | number, direction and size all differ | estimated |
+
+A round is also turned aside a little by each thing it goes through.
+
+In the check 40 Spitfires are pulled until they break: 9.0 to 11.1 g, 10.2 on average, and it can be either wing. The Bf 109 goes from 11.3 to 12.9, sometimes at the body behind the pilot instead of the wing.
+
+## Where it breaks
+
+A wing or body parts at the worst hole in it. With no hole it parts near the end that carries the load, at a point that differs each time. The sim keeps that place, and the drawing cuts the real skin there along a ragged line: both sides show curled bare edges, the lining, the next frame, snapped stringers and the stumps of the spar. The piece that falls away is the piece that was lost. The air load is still counted by whole panels, so the stump left on the aircraft is drawn but lifts nothing.
 
 ## Systems
 
@@ -77,23 +100,24 @@ Head, chest, each arm and the legs can be hit. A wound costs the strength of tha
 
 ## Hits it takes
 
-From the check, with hits spread over the middle of the aircraft, half of the trials needed no more than this. No wartime count for these two aircraft was found, so nothing here was tuned to one.
+From the check, with hits spread over the middle of the aircraft, half of the trials needed no more than this. It varies a lot: a Bf 109 hit from behind by .303 took anything from 39 to 128. No wartime count for these two aircraft was found, so nothing here was tuned to one.
 
 | | From behind | From the side |
 |---|---|---|
-| Bf 109, .303 | about 100 | about 60 |
-| Bf 109, 20 mm Hispano | about 10 | about 4 |
-| Spitfire, 13 mm | about 20 | about 15 |
-| Spitfire, 20 mm MG 151 | about 8 | about 3 |
+| Bf 109, .303 | about 90 | about 50 |
+| Bf 109, 20 mm Hispano | about 8 | about 4 |
+| Spitfire, 13 mm | about 17 | about 14 |
+| Spitfire, 20 mm MG 151 | about 5 | about 3 |
 
 That is to be finished on the spot. A slow leak takes far fewer.
 
 ## Not modelled
 
-Gun jams from hits, tyres, radio, oxygen, trim, icing, the drop tank, separate engine cylinders, and pilots baling out as a person with a parachute. A bent wing flies bent but is not drawn bent. Bullet holes are drawn about six times life size so they can be seen; shell holes are true to size.
+Gun jams from hits, tyres, radio, oxygen, trim, icing, the drop tank, separate engine cylinders, and pilots baling out as a person with a parachute. The stump of a broken wing carries no air load. Bullet holes are drawn about six times life size so they can be seen; shell holes are true to size.
 
 ## Sources
 
+- Naval Air Development Center report NADC-72056-VT, table 3 (dtic AD0744673): breaking loads of 14 alike aluminium box beams.
 - Pilot's Notes, Spitfire IX, XI and XVI (systems, limits).
 - US Army intelligence bulletin on a captured Bf 109 G, Tactical and Technical Trends 1943, lonesentry.com (armour, tanks, windscreen).
 - Bf 109 K-4 and Spitfire IX manuals for DCS World, which draw on the original handbooks (electrics, hydraulics, tank sizes).

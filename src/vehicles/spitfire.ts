@@ -14,7 +14,7 @@
  */
 import type { Blueprint, Build, Section } from '../sim/parts';
 import { DEG, HP, strip, wing } from './shape';
-import { belt303, beltHispano, blood, box, CORE, crew, DURAL, ENGINE, FLESH, FUEL, GLASS, plate, pours, STEEL } from './materials';
+import { belt303, beltHispano, blood, box, built, CORE, crew, DURAL, ENGINE, FLESH, FUEL, GLASS, plate, pours, STEEL } from './materials';
 
 const root: Section = { slope: 5.9, zero: -2 * DEG, stall: 16.2 * DEG, stallNeg: 13 * DEG, soft: 1.5 * DEG, cd0: 0.0072, cdLift: 0.016, cm: -0.045, mach: 0.74, machLift: 0.16 };
 const tip: Section = { ...root, stall: 16.0 * DEG, stallNeg: 12 * DEG, cd0: 0.0068, mach: 0.79 };
@@ -48,7 +48,7 @@ const WRING = 100000, REAR = 115000, TAIL = 14000;
 export function spitfire(fuel = 0.6): Blueprint {
   const gear = 0.477;
   return {
-    name: 'Spitfire LF Mk IX',
+    name: 'Spitfire LF Mk IX', spread: built,
     shafts: [{ id: 'crank', inertia: 19 }],
     stores: [{ id: 'fuel', amount: 274 * fuel, unitMass: 1 }, ...(['R', 'L'] as const).flatMap((s) => [{ id: `20 mm ${s}`, label: '20 mm', amount: 120, unitMass: 0.26 }, { id: `.303 ${s}`, label: '.303', amount: 700, unitMass: 0.025 }])],
     actuators: [

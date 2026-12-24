@@ -51,3 +51,7 @@ export function dice(seed: number) {
   let s = seed >>> 0;
   return () => { s = (s + 0x6d2b79f5) >>> 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 }
+/** A bell shaped spread about 0 with a standard deviation of 1, never beyond 3: chance as it comes from many small causes. */
+export const bell = (random: () => number) => (random() + random() + random() - 1.5) * 2;
+/** A factor that is 1 on average and never negative, spread by about `s`. */
+export const rough = (random: () => number, s: number) => Math.exp(s * bell(random) - s * s / 2);

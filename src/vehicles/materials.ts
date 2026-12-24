@@ -3,7 +3,7 @@
  * Rounds and belts are here too, because both sides of a hit have to be measured in the same units.
  */
 import type { V3 } from '../sim/math';
-import type { Lump, Round, Supply } from '../sim/parts';
+import type { Lump, Round, Spread, Supply } from '../sim/parts';
 
 /** mm of hard plate that 1 mm is worth. Dural and glass are estimates: a plate of dural has to weigh about as much as the steel it replaces. */
 export const STEEL = 1, DURAL = 0.3, GLASS = 0.2;
@@ -50,3 +50,9 @@ export const belt151: Round[] = [mine, { ...mg151, name: '20 mm piercing incendi
 const mg131 = { drag: 0.000037, life: 2.8, bore: 13, size: 1 };
 const ap13: Round = { ...mg131, name: '13 mm armour piercing', mass: 0.0385, speed: 710, pierce: 19 }, he13: Round = { ...mg131, name: '13 mm explosive incendiary', mass: 0.034, speed: 750, pierce: 4, blast: 1.2, shards: { n: 15, pierce: 2.5 }, fire: 0.2 };
 export const belt131: Round[] = [ap13, he13, ap13, { ...he13, tracer: true }];
+
+/**
+ * How far one aircraft strays from the next. Fourteen aluminium box beams made alike and broken in the US Navy's laboratory (report NADC-72056-VT, table 3)
+ * failed 4.5% apart (standard deviation): split evenly here between the whole aircraft and each piece of it. The other two are estimates.
+ */
+export const built: Spread = { whole: 0.032, part: 0.032, hp: 0.2, shake: 0.025 };

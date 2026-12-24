@@ -1,7 +1,7 @@
 /** Damage: what a hit stops and what it leaves alone, on each aircraft, and how many hits it takes. */
 import { World, RATE } from '../src/sim/world';
 import { Machine } from '../src/sim/machine';
-import { attitude, unit, type V3 } from '../src/sim/math';
+import { attitude, dice, unit, type V3 } from '../src/sim/math';
 import type { Blueprint, Round } from '../src/sim/parts';
 import { spitfire } from '../src/vehicles/spitfire';
 import { bf109 } from '../src/vehicles/bf109';
@@ -10,6 +10,8 @@ import { spitfireBook, bf109Book } from '../src/vehicles/book';
 import { words, damage } from '../src/game/advice';
 import { Body } from '../src/pilot/body';
 import { hopeless } from '../src/pilot/fate';
+import { Model } from '../src/render/model';
+import { Loose } from '../src/render/torn';
 import { rig, sky } from './_lab';
 
 let bad = 0; const say = (ok: boolean, t: string) => { console.log(`  ${ok ? 'ok ' : 'BAD'} ${t}`); if (!ok) bad++; };
@@ -86,5 +88,23 @@ for (const [name, make, guns] of [['Bf 109', bf109, [['.303', belt303, 744], ['2
   const { w, m } = up(bf109()), b = new Body(); m.pierce(m.index['radiator R'], 200); m.pierce(m.index["pilot's right arm"], 40); m.hurt(m.index["pilot's right arm"], 5, w); kill(w, m, 'battery', 'generator', 'rudder cables'); m.pierce(m.index.battery, 4000); m.foils[2].top = 0.5; m.weaken(m.foils[2], 0.01, 0, 0, w); m.pierce(m.index['fuel tank'], 300); m.ignite(m.index['fuel tank']); for (let i = 0; i < RATE; i++) w.step();
   const all = words(m, b, bf109Book), ids = all.map((k) => k.id); for (const k of all) console.log(`      ${k.head}. ${k.why}`); console.log(`      list: ${damage(m).map((d) => `${d.what} ${d.state}`).join(', ')}`);
   say(['fire', 'wound', 'coolant leak', 'fuel leak', 'current gone', 'rudder cables'].every((k) => ids.includes(k)) && ids.some((k) => k.startsWith('weak')) && !all.some((k) => /undefined|NaN|—/.test(k.head + k.why)), 'the player is told about each of them');
+}
+// 9. no two alike: aircraft differ as built and hits differ, the averages stay put, and the same seed always gives the same
+for (const [name, make, V] of [['Spitfire', spitfire, 160], ['Bf 109', bf109, 185]] as const) {
+  const pull = (n: number) => { const { m, run, w } = rig(make(1), 1500, V, 1); if (n) { m.vary(dice(n)); w.random = dice(n + 99); } run(1, () => unit([1, 0, 0])); m.plan.actuators[0].holdQ = 1e9; m.inputs.pitch = 1; let g = 0; for (let i = 0; i < 300 && !m.cuts.length; i++) { w.step(); g = Math.max(g, m.load[1]); } const c = m.cuts[0]; return { g, id: c ? m.plan.parts[c.i].id : 'nothing', out: c ? Math.abs(c.at[2]) : 0 }; };
+  const all = Array.from({ length: 40 }, (_, i) => pull(i + 1)), gs = all.map((k) => k.g).sort((a, b) => a - b), mean = gs.reduce((a, b) => a + b) / 40, plan = pull(0).g, outs = all.filter((k) => k.out).map((k) => k.out), again = pull(7);
+  say(Math.abs(mean / plan - 1) < 0.03 && gs[39] - gs[0] > 0.8 && Math.max(...outs) - Math.min(...outs) > 0.4 && again.g === all[6].g && again.out === all[6].out, `${name}: 40 of them pulled till they broke: ${mean.toFixed(1)} g on average (${plan.toFixed(1)} as planned), from ${gs[0].toFixed(1)} to ${gs[39].toFixed(1)}, ${Math.min(...outs).toFixed(1)} to ${Math.max(...outs).toFixed(1)} m out, ${['R', 'L'].map((s) => all.filter((k) => k.id.startsWith(`wing ${s}`)).length).join(' right and ')} left`);
+  const fly = (n: number) => { const { m, run } = rig(make(0.6), 3000, 150, 1.1); if (n) m.vary(dice(n)); run(6, (t) => unit([Math.cos(t / 2), 0.1, Math.sin(t / 2)])); return [...m.pos, ...m.vel, ...m.q].join(); };
+  say(fly(0) === fly(3), `${name}: how it was built changes nothing while it is whole`);
+}
+{
+  const at: V3 = [-0.7, -0.4, 2.2], end = (n: number) => { const { w, m } = up(spitfire(), 3000, 130, n); m.vary(dice(n)); shoot(w, m, belt151[0], 760, at, [0.2, 1, 0]); const f = m.foils.find((k) => k.part.id === 'wing R4')!; return `${f.sheet.toFixed(2)} ${m.plan.parts.filter((p, i) => m.sound(i) < 1).length}`; };
+  const kinds = new Set(Array.from({ length: 20 }, (_, i) => end(i + 1))); say(kinds.size > 12 && end(4) === end(4), `the same shell in the same place on 20 Spitfires: ${kinds.size} different results`);
+  const { w, m } = up(bf109()); m.vary(dice(3)); const f = m.foils.find((k) => k.part.id === 'wing L4')!, hole: V3 = [f.part.at[0], f.part.at[1], f.part.at[2] - f.part.half[2] * 0.5]; m.weaken(f, 0.9, 0.9, 0.9, w, hole); say(m.cuts.length === 1 && Math.abs(m.cuts[0].at[2] - hole[2]) < 0.1, 'a wing shot through parts at the hole, not at a joint');
+  // and what is drawn: whole numbers everywhere, less of it than before, and the piece that came off falls away
+  const loose = new Loose(), model = new Model(m, loose); model.update([m.pos[0] + 5, m.pos[1], m.pos[2] + 9], 0, 0); m.lose(m.index['rear body'], w); m.foils[0].set = 0.15; m.foils[0].bent = 1; model.update([m.pos[0] + 5, m.pos[1], m.pos[2] + 9], 0, 0);
+  let odd = 0, tris = 0, back = 0; for (const g of [model.root, loose.group]) g.traverse((o) => { const p = (o as { geometry?: { attributes: { position?: { array: ArrayLike<number> } } } }).geometry?.attributes.position?.array; if (p) { tris += p.length / 9; for (let i = 0; i < p.length; i++) if (!Number.isFinite(p[i])) odd++; } });
+  model.root.traverse((o) => { if (o.type === 'Mesh' && o.visible && o.parent === model.root.children[0]) { const p = (o as unknown as { geometry: { attributes: { position: { array: ArrayLike<number> } } } }).geometry.attributes.position.array; for (let i = 0; i < p.length; i += 3) back = Math.min(back, p[i]); } });
+  say(odd === 0 && loose.group.children.length >= 2 && back > -6, `torn and bent as drawn: ${tris.toFixed(0)} triangles, all sound, ${loose.group.children.length} pieces falling, the body ends ${(-back).toFixed(1)} m back`);
 }
 process.exit(bad ? 1 : 0);
