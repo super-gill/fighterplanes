@@ -1,5 +1,7 @@
 # Fighterplanes
 
+Play it: https://super-gill.github.io/fighterplanes/ (built from `main` on every push)
+
 WW2 air combat prototype. A flight simulation that does not know what it is flying, with War Thunder style mouse aim on top.
 
 **To fly it:** open `fighterplanes.html` (built into `dist/`) in Chrome or Edge.
