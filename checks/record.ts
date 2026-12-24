@@ -1,0 +1,66 @@
+/** The recorder: it must cost next to nothing, change nothing, and give back what happened. */
+import { World, RATE } from '../src/sim/world';
+import { Machine } from '../src/sim/machine';
+import { Recorder, pack, unpack } from '../src/sim/recorder';
+import { Replay } from '../src/sim/replay';
+import { Track } from '../src/sim/track';
+import { attitude, dice, type V3 } from '../src/sim/math';
+import { spitfire } from '../src/vehicles/spitfire';
+import { bf109 } from '../src/vehicles/bf109';
+import { truck } from '../src/vehicles/truck';
+import { Pilot } from '../src/pilot/pilot';
+import { land } from '../src/game/land';
+
+let bad = 0; const say = (ok: boolean, t: string) => { console.log(`  ${ok ? 'ok ' : 'BAD'} ${t}`); if (!ok) bad++; };
+const plans = (n: string) => [spitfire, bf109, truck].map((f) => f()).find((p) => p.name === n);
+/** a fight between AI pilots, `n` in all */
+function fight(n: number, record: boolean) {
+  const w = new World(land, 11), ps: Pilot[] = [], rec = new Recorder(); if (record) w.watcher = rec;
+  for (let i = 0; i < n; i++) { const red = i % 2, m = new Machine(red ? bf109() : spitfire(), [red ? 700 : -700, 2500 + (i % 7) * 60, (i >> 1) * 70], attitude(red ? Math.PI : 0), [red ? -120 : 120, 0, 0]); m.running(0.92, 85); w.machines.push(m); ps.push(new Pilot(m, red, 0.9)); if (record) rec.introduce(m, { side: red }, i ? undefined : 4); }
+  return { w, ps, rec, tick: (i: number) => { if (i % 4 === 0) for (const p of ps) p.fly(4 / RATE, w, ps); w.step(); if (i % 4 === 3) w.events.length = 0; } };
+}
+const state = (w: World) => JSON.stringify(w.machines.map((m) => [m.pos, m.q, m.vel, m.stores, [...m.hp], [...m.holes]]));
+
+// 1. a track gives back what went in, to within its own step, from any row
+{
+  const r = dice(4), t = new Track([{ id: 't', step: 0.001, runs: true }, { id: 'a', step: 0.01 }, { id: 'b', step: 0.5, runs: true }, { id: 'c', step: 1 }]), rows: number[][] = []; let a = 0, b = 0;
+  for (let i = 0; i < 3000; i++) { a += (r() - 0.5) * (r() < 0.01 ? 1e6 : 2); b += 40; const row = [i * 0.016 + r() * 0.004, a, b, i % 500 === 0 ? -7e6 : 0]; rows.push(row); t.add(row); }
+  let worst = 0; for (let k = 0; k < 9000; k++) { const i = Math.floor(r() * 3000), c = k % 4; worst = Math.max(worst, Math.abs(t.get(i, c) - rows[i][c]) / t.channels[c].step); }
+  const found = [0, 1, 127, 128, 129, 1500, 2999].every((i) => t.find(rows[i][0] + 0.001, RATE) === i) && t.find(-1, RATE) === -1; say(worst < 0.501 && found, `a track gives back 3000 rows to within ${worst.toFixed(2)} of a step, read in any order, and finds the row for a time`);
+}
+// 2. it changes nothing
+const long = 150, A = fight(8, false); for (let i = 0; i < RATE * long; i++) A.tick(i); // one after the other: worlds in the same process share a scratch value
+const B = fight(8, true), seen: { t: number; pos: V3[]; q: number[][]; rounds: number; at: V3[]; gone: string }[] = []; let hits = 0, breaks = 0, shots = 0;
+{
+  const fired = B.rec.fired.bind(B.rec); B.rec.fired = (r, l) => { shots++; fired(r, l); };
+  for (let i = 0; i < RATE * long; i++) {
+    if (i % 4 === 0) for (const p of B.ps) p.fly(4 / RATE, B.w, B.ps); B.w.step(); if (i % 4 === 3) { for (const e of B.w.events) { if (e.type === 'hit') hits++; if (e.type === 'break') breaks++; } B.w.events.length = 0; }
+    if (i % 997 === 996) seen.push({ t: (i + 1) / RATE, pos: B.w.machines.map((m) => [...m.pos]), q: B.w.machines.map((m) => [...m.q]), rounds: B.w.rounds.length, at: B.w.rounds.map((r) => [...r.pos]), gone: B.w.machines.map((m) => m.gone.join('')).join() });
+  }
+  say(state(A.w) === state(B.w), '8 aircraft fight for 150 s and end up exactly the same with and without it');
+}
+const f = unpack(pack(B.rec.flight));
+// 3. nothing is missed
+{
+  const h = f.entries.filter((e) => e.type === 'hit'), linked = h.every((e) => (e.shot as number) >= 0 && f.shots.get(e.shot as number, 1) === e.by), ends = Array.from({ length: f.ends.rows }, (_, i) => f.ends.get(i, 2)).filter((k) => k === 1).length;
+  say(hits > 5 && h.length === hits && f.entries.filter((e) => e.type === 'break').length === breaks && f.shots.rows === shots && linked && ends === hits, `${shots} rounds, ${hits} hits and ${breaks} broken parts, all there, every hit tied to the round that made it`);
+}
+// 4. and it can be run again
+{
+  const r = new Replay(f, land, plans); let far = 0, turn = 0, rounds = 0, wide = 0, other = 0;
+  for (const s of [...seen].reverse()) {
+    r.go(s.t); r.world.machines.forEach((m, i) => { if (m.touching || B.w.machines[i].gone.some((g) => g)) return; far = Math.max(far, Math.hypot(...[0, 1, 2].map((k) => m.pos[k] - s.pos[i][k]))); turn = Math.max(turn, 2 * Math.acos(Math.min(1, Math.abs(m.q.reduce((n, x, k) => n + x * s.q[i][k], 0)))) * 57.3); });
+    rounds = Math.max(rounds, Math.abs(r.world.rounds.length - s.rounds)); if (r.world.rounds.length === s.rounds) r.world.rounds.forEach((k, i) => { wide = Math.max(wide, Math.hypot(...[0, 1, 2].map((j) => k.pos[j] - s.at[i][j]))); });
+    if (r.world.machines.map((m) => m.gone.join('')).join() !== s.gone) other++;
+  }
+  say(far < 0.6 && turn < 3 && rounds === 0 && wide < 1 && other <= 1, `played back to front: undamaged aircraft within ${far.toFixed(2)} m and ${turn.toFixed(1)} degrees, rounds in the air within ${rounds} and ${wide.toFixed(1)} m, missing parts differ at ${other} of ${seen.length} moments`);
+  let again = 0; r.go(0); for (let t = 0; t <= f.length; t += 1 / 30) { r.go(t); again += r.world.events.filter((e) => e.type === 'hit').length; } say(again === hits, `played forwards, all ${again} hits come round again`);
+}
+// 5. what it costs
+{
+  const secs = 12, run = (on: boolean) => { const k = fight(64, on); for (let i = 0; i < RATE * 2; i++) k.tick(i); const b = k.rec.bytes, t = performance.now(); for (let i = 0; i < RATE * secs; i++) k.tick(i); return [(performance.now() - t) / secs / 60, (k.rec.bytes - b) / secs]; };
+  const off: number[] = [], on: number[] = []; let size = 0; for (let i = 0; i < 3; i++) { off.push(run(false)[0]); const [a, b] = run(true); on.push(a); size = b; } const more = Math.min(...on) - Math.min(...off);
+  say(more < 0.8 && size < 80e3, `64 aircraft: ${Math.min(...off).toFixed(2)} ms a picture without, ${more.toFixed(2)} ms more with it, ${(size / 1000).toFixed(0)} KB a second, ${(size * 1.8 / 1000).toFixed(0)} MB for half an hour`);
+  say(true, `8 aircraft for 150 s, one followed closely: ${(B.rec.bytes / 1000).toFixed(0)} KB`);
+}
+process.exit(bad ? 1 : 0);
