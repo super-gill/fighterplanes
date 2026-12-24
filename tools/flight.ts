@@ -22,7 +22,7 @@ else if (what === 'at') {
   console.log(); for (const e of f.entries) if (Math.abs(e.t - t) < 2) console.log(`${e.t} ${e.type} ${show(e)}`);
 } else if (what === 'hands') {
   const [a, b] = num, m = f.extra.mouse, out = f.entries.filter((e) => e.t >= a && e.t <= b && ['key', 'wheel', 'screen', 'pause', 'bookmark'].includes(e.type)).map((e) => ({ t: e.t, s: e.type === 'key' ? `${e.down ? 'press  ' : 'release'} ${e.key}` : `${e.type} ${show(e)}` }));
-  if (m) for (let r = Math.max(0, m.find(a, f.rate)); r < m.rows && m.get(r, 0) <= b; r++) if (m.get(r, 0) >= a) out.push({ t: m.get(r, 0), s: `mouse   ${m.get(r, 1)} ${m.get(r, 2)}` });
+  if (m) for (let r = Math.max(0, m.find(a, f.rate)); r < m.rows && m.get(r, 0) <= b; r++) if (m.get(r, 0) >= a) out.push({ t: m.get(r, 0), s: `mouse   ${m.get(r, 1)} ${m.get(r, 2)}${m.get(r, m.column('false')) ? '   false, ignored' : ''}` });
   out.sort((x, y) => x.t - y.t).forEach((l) => console.log(`${l.t.toFixed(3)}  ${l.s}`));
 } else if (what === 'table') { const every = Number.isFinite(num[3]) ? num[3] : 0; csv(f.crafts[num[0]].track, num[1], num[2], every, rest.slice(Number.isFinite(num[3]) ? 4 : 3)); }
 else if (what === 'picture') { if (!f.extra.picture) throw new Error('This recording has no pictures.'); csv(f.extra.picture, num[0], num[1], num[2] || 0, []); }

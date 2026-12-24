@@ -12,6 +12,7 @@ import { View } from './render/view';
 import { Pace } from './game/pace';
 import { land, FIELDS } from './game/land';
 import { Chase } from './game/chase';
+import { Mouse } from './game/mouse';
 import { Hud, type Tag } from './game/hud';
 import { Sound } from './game/sound';
 import { Advice, words, damage } from './game/advice';
@@ -160,12 +161,13 @@ const act: Record<string, () => void> = {
 addEventListener('keydown', (e) => { if (!playing) return; if (e.code !== 'Escape' && e.code !== 'F11' && e.code !== 'F12') e.preventDefault(); if (e.repeat) return; diary.key(instant(), e.code, true); held.add(e.code); if (e.code === 'KeyC') chase.free = true; act[e.code]?.(); if (e.code === 'KeyP' || e.code === 'Escape') pause(); });
 addEventListener('keyup', (e) => { if (playing && held.has(e.code)) diary.key(instant(), e.code, false); held.delete(e.code); if (e.code === 'KeyC') chase.free = false; });
 addEventListener('mousedown', (e) => { if (!playing) return; if (document.pointerLockElement === null) lock(); diary.key(instant(), 'Mouse' + e.button, true); held.add('Mouse' + e.button); }); addEventListener('mouseup', (e) => { if (playing && held.has('Mouse' + e.button)) diary.key(instant(), 'Mouse' + e.button, false); held.delete('Mouse' + e.button); }); addEventListener('contextmenu', (e) => e.preventDefault()); addEventListener('blur', () => { if (playing) diary.mark('pause', { why: 'window lost focus' }); held.clear(); chase.free = false; });
-addEventListener('mousemove', (e) => { if (!playing || !document.pointerLockElement) return; diary.moved(instant(), e.movementX, e.movementY); const g = +$<HTMLInputElement>('gain').value; if (full && !chase.free && craft.id !== 'truck') { stick = [clamp(stick[0] + e.movementX * 0.0025 * g, -1, 1), clamp(stick[1] + e.movementY * 0.0025 * g, -1, 1)]; } else chase.mouse(e.movementX, e.movementY, g); });
+const mouse = new Mouse();
+addEventListener('mousemove', (e) => { if (!playing || !document.pointerLockElement) return; const real = mouse.real(e.timeStamp / 1000, e.movementX, e.movementY, innerWidth, innerHeight); diary.moved(instant(), e.movementX, e.movementY, real); if (!real) return; const g = +$<HTMLInputElement>('gain').value; if (full && !chase.free && craft.id !== 'truck') { stick = [clamp(stick[0] + e.movementX * 0.0025 * g, -1, 1), clamp(stick[1] + e.movementY * 0.0025 * g, -1, 1)]; } else chase.mouse(e.movementX, e.movementY, g); });
 addEventListener('wheel', (e) => { if (!playing || craft.id === 'truck') return; me.inputs.throttle = clamp(me.inputs.throttle - Math.sign(e.deltaY) * 0.05, 0, 1.1); diary.wheel(instant(), e.deltaY, me.inputs.throttle); }, { passive: true });
 // Ctrl is a flying key and Ctrl+W shuts a tab, so ask first
 addEventListener('beforeunload', (e) => { if (playing) { e.preventDefault(); e.returnValue = ''; } });
 const lock = () => { try { const p = $('gl').requestPointerLock() as unknown as Promise<void> | undefined; p?.catch?.(() => 0); } catch { /* needs a click */ } };
-document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && playing) pause(); });
+document.addEventListener('pointerlockchange', () => { mouse.reset(); if (!document.pointerLockElement && playing) pause(); });
 function pause() { if (!playing) return; playing = false; diary.mark('pause', { why: 'menu' }); held.clear(); chase.free = false; document.exitPointerLock?.(); $('menu').hidden = false; list(); $('go').textContent = 'Carry on'; }
 async function play(fresh: boolean) {
   save(); if (fresh) setUp(); enlist(); $('menu').hidden = true; playing = true; sound.start(); last = performance.now(); pace.reset();
