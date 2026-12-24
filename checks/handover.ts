@@ -45,4 +45,17 @@ for (const make of [spitfire, bf109]) for (const roll of [1, -1]) {
   const apart = Math.max(...banks[0].map((_, i) => Math.max(...banks.map((b) => b[i])) - Math.min(...banks.map((b) => b[i])))), drift = Math.max(...banks.map((b) => Math.max(...b.slice(0, 48)) - Math.min(...b.slice(0, 48))));
   say(apart < 6 && drift < 8 && unasked < 0.3 && jump < 0.35 && tapped > 4 && slow < 7, `${make().name}, S held and a tap of ${roll > 0 ? 'D' : 'A'}, looking ahead, to both sides and behind: banks within ${apart.toFixed(1)} of each other, bank holds to ${drift.toFixed(1)}, ailerons ${unasked.toFixed(2)} unasked, the tap adds ${tapped.toFixed(0)}; let go: ailerons step by ${jump.toFixed(2)} at most, on an aim 70 degrees off in ${slow.toFixed(1)} s`);
 }
+// a tap of A or D counts, level or in a steep climbing or diving turn: it adds bank to what the turn would have had without it. And a long roll stops where it is let go
+for (const make of [spitfire, bf109]) {
+  const gains: number[] = []; let back = 0; const secs = 1 / 60;
+  for (const slope of [0, 0.75, -0.75]) for (const side of [1, -1]) for (const tap of [1, -1]) {
+    const roll = [0, 0]; for (const with1 of [0, 1]) {
+      const { m, w, pilot, run } = rig(make(), 4000, 150, 1.1); run(3, () => unit([Math.cos(slope), Math.sin(slope), 0])); // then roll in, pull, and tap once for a fifth of a second
+      for (let i = 0; i < 3.2 / secs; i++) { const t = i * secs, key = t < 0.6 ? side : with1 && t >= 2 && t < 2.2 ? tap : 0; pilot.fly(secs, unit([Math.cos(slope), Math.sin(slope), 0]), { pitch: t > 0.5 ? 1 : 0, roll: key, yaw: 0 }); for (let k = 0; k < RATE / 60; k++) { w.step(); if (t >= 2) roll[with1] += m.omega[0] / RATE * deg; } }
+    }
+    gains.push((roll[1] - roll[0]) * tap);
+  }
+  for (const side of [1, -1]) { const { m, w, pilot, run } = rig(make(), 4000, 140, 1.1); run(1, () => unit([1, 0.02, 0])); let sum = 0, far = 0; for (let i = 0; i < 3.4 / secs; i++) { const t = i * secs; pilot.fly(secs, unit([1, 0, 0]), { pitch: 1, roll: t > 0.5 && t < 1.6 ? side : 0, yaw: 0 }); for (let k = 0; k < RATE / 60; k++) { w.step(); if (t > 1.6) sum += m.omega[0] * side / RATE * deg; } far = Math.max(far, sum); if (t < 2.6) back = Math.max(back, far - sum); } }
+  say(Math.min(...gains) > 4 && Math.max(...gains) < 22 && back < 7, `${make().name}, S held, a tap of a fifth of a second adds ${Math.min(...gains).toFixed(0)} to ${Math.max(...gains).toFixed(0)} degrees of bank, level, climbing and diving; after a long roll it swings back ${back.toFixed(1)}`);
+}
 process.exit(bad ? 1 : 0);
