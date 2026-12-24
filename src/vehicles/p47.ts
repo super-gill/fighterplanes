@@ -15,12 +15,12 @@ import type { V3 } from '../sim/math';
 import { DEG, HP, strip, wing } from './shape';
 import { belt50, blood, box, built, CORE, crew, DURAL, ENGINE, FLESH, FUEL, GLASS, needs, pilot, plate, pours } from './materials';
 
-/** Republic S-3, much like an NACA 230 section, in camouflage paint: least drag 0.0097, shock from Mach 0.69 at a lift coefficient of 0.1 and 0.62 at 0.5 (NACA L6B21). Highest lift falls off quickly with Mach (NACA L4I27) */
-const root: Section = { slope: 5.9, zero: -1.4 * DEG, stall: 18 * DEG, stallNeg: 13 * DEG, soft: 1.3 * DEG, cd0: 0.0097, cdLift: 0.012, cm: -0.015, mach: 0.707, machLift: 0.175, stallMach: 1.42 };
+/** Republic S-3, much like an NACA 230 section, in camouflage paint: least drag 0.0097, shock from Mach 0.69 at a lift coefficient of 0.1 and 0.62 at 0.5 (NACA L6B21). Highest lift holds to Mach 0.3 and falls quickly beyond (NACA L4I27) */
+const root: Section = { slope: 5.9, zero: -1.4 * DEG, stall: 18 * DEG, stallNeg: 13 * DEG, soft: 1.3 * DEG, cd0: 0.0097, cdLift: 0.012, cm: -0.015, mach: 0.707, machLift: 0.175, stallMach: [0.3, 1.4] };
 const tip: Section = { ...root, stall: 18 * DEG };
 const plain: Section = { slope: 5.7, zero: 0, stall: 14 * DEG, stallNeg: 14 * DEG, soft: 1.2 * DEG, cd0: 0.0085, cdLift: 0.008, cm: 0, mach: 0.77, machLift: 0.15 };
 /** Clark Y, 6.5 to 7% thick outboard. Set to two things at once: 27 runs of this airscrew in NACA ACR L4L07, and the share of the power that the climbs to 34,000 ft show it gave. Both ask for a stall that comes on slowly */
-const blade: Section = { slope: 5.8, zero: -4.6 * DEG, stall: 14 * DEG, stallNeg: 11 * DEG, soft: 7 * DEG, cd0: 0.02, cdLift: 0.03, cm: 0, mach: 0.86, machLift: 0.14, stallMach: 0.3 };
+const blade: Section = { slope: 5.8, zero: -4.6 * DEG, stall: 14.8 * DEG, stallNeg: 11 * DEG, soft: 7 * DEG, cd0: 0.02, cdLift: 0.03, cm: 0, mach: 0.86, machLift: 0.14, stallMach: [0.12, 0.3] };
 
 /** Two main spars with webs up to 6.4 mm at the root, thick stressed skin on extruded stringers (published). Flange size, skin thickness (about 1.3 mm) and shares are estimates */
 const wingBuild: Build = { thick: 0.14, skin: 1.3 * DURAL, web: 0.33, wide: 0.075, deep: 0.03, share: 0.6, down: 0.5, yields: 0.8 };

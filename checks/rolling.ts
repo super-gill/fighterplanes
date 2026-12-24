@@ -7,6 +7,7 @@ import { type V3, add, clamp, mul, unit } from '../src/sim/math';
 import type { Blueprint, Foil } from '../src/sim/parts';
 import { spitfire } from '../src/vehicles/spitfire';
 import { bf109 } from '../src/vehicles/bf109';
+import { p47 } from '../src/vehicles/p47';
 let bad = 0; const deg = 57.2958, say = (ok: boolean, t: string) => { console.log(`  ${ok ? 'ok ' : 'BAD'} ${t}`); if (!ok) bad++; };
 /** the same machine with every foil cut into `n` side by side, for what the air does: they are not made to break */
 const finer = (p: Blueprint, n: number): Blueprint => ({ ...p, parts: p.parts.flatMap((f) => f.kind !== 'foil' || n < 2 ? [f] : Array.from({ length: n }, (_, i): Foil => ({
@@ -20,7 +21,7 @@ function roll(plan: Blueprint, mps: number, first: number, then: number, way: nu
   }
   return m.omega[0] * way * deg;
 }
-for (const [make, stalls] of [[spitfire, 13], [bf109, 15]] as const) for (const way of [1, -1]) {
+for (const [make, stalls] of [[spitfire, 13], [bf109, 15], [p47, 15]] as const) for (const way of [1, -1]) {
   const side = way > 0 ? 'right' : 'left', fresh = roll(make(), 78, 8, 8, way), after = roll(make(), 78, stalls, 8, way), cut = [2, 3].map((n) => roll(finer(make(), n), 78, stalls, 8, way));
   say(after > 0.85 * fresh && cut.every((c) => Math.abs(c / after - 1) < 0.15), `${make().name}, ${side} at 8 degrees of attack: ${fresh.toFixed(0)} deg/s, ${after.toFixed(0)} after touching the stall; ${cut.map((c) => c.toFixed(0)).join(' and ')} with the wing cut 2 and 3 times as fine`);
 }

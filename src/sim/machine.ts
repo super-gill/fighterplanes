@@ -730,9 +730,10 @@ export class Machine {
 const wrap = (a: number) => (a > Math.PI ? a - 2 * Math.PI : a < -Math.PI ? a + 2 * Math.PI : a);
 let CL = 0, CD = 0, CM = 0;
 
+const USUAL: [number, number] = [0.12, 0.6];
 /** How much of the flow stays attached once things have settled, 0 to 1. */
 function settled(s: Section, alpha: number, M: number, shift: number, gain: number) {
-  const e = alpha - s.zero + shift, thin = M > 0.12 ? Math.max(0.3, 1 - (s.stallMach ?? 0.6) * Math.min(M - 0.12, 0.6)) : 1;
+  const [from, loss] = s.stallMach ?? USUAL, e = alpha - s.zero + shift, thin = M > from ? Math.max(0.3, 1 - loss * Math.min(M - from, 0.6)) : 1;
   const most = e > 0 ? (s.stall + Math.max(-0.05, gain)) * thin : (s.stallNeg + Math.max(-0.05, -gain)) * thin;
   const x = (Math.abs(e) - most) / s.soft;
   return x > 30 ? 0 : x < -30 ? 1 : 1 / (1 + Math.exp(x));

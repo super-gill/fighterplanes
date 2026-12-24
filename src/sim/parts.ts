@@ -12,8 +12,8 @@ export interface Section {
   cd0: number; cdLift: number; cm: number;
   /** Mach number where drag starts to climb at zero lift, and how much lift brings it forward */
   mach: number; machLift: number;
-  /** share of the stalling angle lost per Mach above 0.12; 0.6 if left out */
-  stallMach?: number;
+  /** the stalling angle shrinks with Mach: from where, and the share of it lost per Mach beyond; [0.12, 0.6] if left out */
+  stallMach?: [number, number];
 }
 /** A hinged trailing part of a foil. Follows an actuator. */
 export interface Hinge {

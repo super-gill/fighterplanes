@@ -5,8 +5,9 @@ import { attitude, dice, unit, type V3 } from '../src/sim/math';
 import type { Blueprint, Round } from '../src/sim/parts';
 import { spitfire } from '../src/vehicles/spitfire';
 import { bf109 } from '../src/vehicles/bf109';
+import { p47 } from '../src/vehicles/p47';
 import { belt131, belt151, belt303, beltHispano } from '../src/vehicles/materials';
-import { spitfireBook, bf109Book } from '../src/vehicles/book';
+import { spitfireBook, bf109Book, p47Book } from '../src/vehicles/book';
 import { words, damage } from '../src/game/advice';
 import { Body } from '../src/sim/body';
 import { failing } from '../src/sim/fate';
@@ -20,7 +21,7 @@ const up = (plan: Blueprint, alt = 3000, speed = 130, seed = 1) => { const w = n
 /** one round along a line through a point of the plan */
 const shoot = (w: World, m: Machine, kind: Round, v0: number, at: V3, way: V3) => { const d = unit(way), p = m.place([at[0] - d[0] * 9, at[1] - d[1] * 9, at[2] - d[2] * 9]), u = [0, 1, 2].map((i) => m.R[i * 3] * d[0] + m.R[i * 3 + 1] * d[1] + m.R[i * 3 + 2] * d[2]), v = (kind.speed ?? v0) * 0.85; w.rounds.push({ from: null as never, kind, speed: kind.speed ?? v0, pos: p, was: [...p], vel: [0, 1, 2].map((i) => u[i] * v + m.vel[i]) as V3, age: 0 }); for (let i = 0; i < 6; i++) w.step(); };
 const kill = (w: World, m: Machine, ...ids: string[]) => { for (const id of ids) { if (m.index[id] === undefined) throw new Error('no ' + id); m.hurt(m.index[id], 1e4, w); } };
-const both = [['Spitfire', spitfire, spitfireBook], ['Bf 109', bf109, bf109Book]] as const;
+const both = [['Spitfire', spitfire, spitfireBook], ['Bf 109', bf109, bf109Book], ['P-47', p47, p47Book]] as const;
 
 // 1. every name in the plans leads somewhere
 for (const [name, make] of both) {
@@ -35,7 +36,7 @@ for (const [name, make] of both) {
   const { w, m, run } = rig(make(0.6), 3000, 170, 1.1); let g = 0; run(12, (t) => unit([Math.cos(t), 0.2, Math.sin(t)]), () => { g = Math.max(g, m.load[1]); }, { pitch: 1, roll: 0, yaw: 0 });
   say(!m.gone.some((k) => k) && m.strong === 1 && !m.foils.some((f) => f.set), `${name}: full elevator at 600 km/h with the instructor on, up to ${g.toFixed(1)} g: nothing bends`); void w;
   const d = rig(make(0.6), 8000, 170, 1.1); let first = 0, what = ''; d.run(45, () => unit([0.5, -0.86, 0]), () => { for (const e of d.w.events) if (!first && (e.type === 'shed' || e.type === 'break')) { first = d.m.ias * 3.6; what = e.type === 'shed' ? e.on : e.part.id; } d.w.events.length = 0; });
-  say(first > 770 && first < 920, `${name}: in a full power dive the ${what} go first, at ${first.toFixed(0)} km/h`);
+  say(first > 770 && first < (name === 'P-47' ? 960 : 920), `${name}: in a full power dive the ${what} go first, at ${first.toFixed(0)} km/h`);
 }
 {
   const { m, run, w } = rig(spitfire(), 1500, 142, 1); run(1, () => unit([1, 0, 0])); m.plan.actuators[0].holdQ = 1e9; let most = 0; m.inputs.pitch = 1; // a pull no pilot could hold, as fast as the wing can still take
@@ -57,7 +58,7 @@ for (const [name, make] of both) {
 // 4. coolant and oil
 for (const [name, make] of both) {
   const time = (what: string, cut: boolean) => { const { w, m, run } = rig(make(0.6), 2000, 140, 1), t0 = m.motors[0]; void run; void t0; m.motors[0].temp = 95; m.inputs.cut = cut ? 1 : 0; m.pierce(m.index[what], 75); let dry = 0, dead = 0; for (let i = 0; i < RATE * 900 && !dead; i++) { m.vel = [140, 0, 0]; m.q = attitude(0, 0.02); m.omega = [0, 0, 0]; w.step(); if (!dry && !m.has(what === 'oil tank' ? 'oil' : 'coolant')) dry = i / RATE; if (m.dead[m.index.engine]) dead = i / RATE; } return { dry, dead }; };
-  const a = time('radiator R', false), o = time('oil tank', false); say(a.dry > 30 && a.dead > a.dry && a.dead < 600, `${name}: one rifle bullet through a radiator: dry after ${a.dry.toFixed(0)} s, engine seized after ${a.dead.toFixed(0)} s (pilots remembered anything from one to fifteen minutes)`);
+  const wet = make().supplies!.some((k) => k.id === 'coolant'), o = time('oil tank', false); if (wet) { const a = time('radiator R', false); say(a.dry > 30 && a.dead > a.dry && a.dead < 600, `${name}: one rifle bullet through a radiator: dry after ${a.dry.toFixed(0)} s, engine seized after ${a.dead.toFixed(0)} s (pilots remembered anything from one to fifteen minutes)`); }
   say(o.dead > 60 && o.dead < 900, `${name}: one through the oil tank: dry after ${o.dry.toFixed(0)} s, seized after ${o.dead.toFixed(0)} s`);
   if (name === 'Bf 109') { const c = time('radiator R', true); say(!c.dry && !c.dead, 'Bf 109 with the valve of that radiator shut: still running after 15 minutes at 100% throttle'); }
 }
@@ -75,7 +76,7 @@ for (const [name, make] of both) {
   say(hard(true) < hard(false) * 0.6, `hit in the arm the pilot moves the elevator against ${(hard(true) / hard(false) * 100).toFixed(0)}% of the air load`);
 }
 // 7. hits to finish it: rounds spread over the middle of the aircraft. No wartime count for these types was found, so this is watched, not judged against a source
-for (const [name, make, guns] of [['Bf 109', bf109, [['.303', belt303, 744], ['20 mm Hispano', beltHispano, 860]]], ['Spitfire', spitfire, [['13 mm', belt131, 730], ['20 mm MG 151', belt151, 760]]]] as const) for (const [gun, belt, v0] of guns) {
+for (const [name, make, guns] of [['Bf 109', bf109, [['.303', belt303, 744], ['20 mm Hispano', beltHispano, 860]]], ['Spitfire', spitfire, [['13 mm', belt131, 730], ['20 mm MG 151', belt151, 760]]], ['P-47', p47, [['13 mm', belt131, 730], ['20 mm MG 151', belt151, 760]]]] as const) for (const [gun, belt, v0] of guns) {
   const row: string[] = []; let middle = 0;
   for (const [from, way] of [['astern', [1, -0.08, 0.05]], ['the side', [0.1, -0.15, 1]]] as [string, V3][]) {
     const n: number[] = [], why = new Map<string, number>();
@@ -91,7 +92,7 @@ for (const [name, make, guns] of [['Bf 109', bf109, [['.303', belt303, 744], ['2
   say(['fire', 'wound', 'coolant leak', 'fuel leak', 'current gone', 'rudder cables'].every((k) => ids.includes(k)) && ids.some((k) => k.startsWith('weak')) && !all.some((k) => /undefined|NaN|—/.test(k.head + k.why)), 'the player is told about each of them');
 }
 // 9. no two alike: aircraft differ as built and hits differ, the averages stay put, and the same seed always gives the same
-for (const [name, make, V] of [['Spitfire', spitfire, 160], ['Bf 109', bf109, 185]] as const) {
+for (const [name, make, V] of [['Spitfire', spitfire, 160], ['Bf 109', bf109, 185], ['P-47', p47, 185]] as const) {
   const pull = (n: number) => { const { m, run, w } = rig(make(1), 1500, V, 1); if (n) { m.vary(dice(n)); w.random = dice(n + 99); } run(1, () => unit([1, 0, 0])); m.plan.actuators[0].holdQ = 1e9; m.inputs.pitch = 1; let g = 0; for (let i = 0; i < 300 && !m.cuts.length; i++) { w.step(); g = Math.max(g, m.load[1]); } const c = m.cuts[0]; return { g, id: c ? m.plan.parts[c.i].id : 'nothing', out: c ? Math.abs(c.at[2]) : 0 }; };
   const all = Array.from({ length: 40 }, (_, i) => pull(i + 1)), gs = all.map((k) => k.g).sort((a, b) => a - b), mean = gs.reduce((a, b) => a + b) / 40, plan = pull(0).g, outs = all.filter((k) => k.out).map((k) => k.out), again = pull(7);
   say(Math.abs(mean / plan - 1) < 0.03 && gs[39] - gs[0] > 0.8 && Math.max(...outs) - Math.min(...outs) > 0.4 && again.g === all[6].g && again.out === all[6].out, `${name}: 40 of them pulled till they broke: ${mean.toFixed(1)} g on average (${plan.toFixed(1)} as planned), from ${gs[0].toFixed(1)} to ${gs[39].toFixed(1)}, ${Math.min(...outs).toFixed(1)} to ${Math.max(...outs).toFixed(1)} m out, ${['R', 'L'].map((s) => all.filter((k) => k.id.startsWith(`wing ${s}`)).length).join(' right and ')} left`);

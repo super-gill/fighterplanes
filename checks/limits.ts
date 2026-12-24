@@ -7,8 +7,9 @@ import { best, keep, measure } from './_best';
 import { type V3, unit, dot } from '../src/sim/math';
 import { spitfire } from '../src/vehicles/spitfire';
 import { bf109 } from '../src/vehicles/bf109';
+import { p47 } from '../src/vehicles/p47';
 const deg = 57.2958, only = process.env.ONE?.split(','); let bad = 0;
-const CASES: [string, typeof spitfire, number, number, number][] = [['Spitfire 400', spitfire, 111, 14, 1], ['Spitfire 300', spitfire, 84, 12, 1], ['Spitfire level', spitfire, 111, 0, 1], ['Spitfire 550', spitfire, 150, 10, 1], ['Bf 109 400', bf109, 111, 13, 1], ['Spitfire dive', spitfire, 125, 18, -22], ['Bf 109 dive', bf109, 125, 17, -22]];
+const CASES: [string, typeof spitfire, number, number, number][] = [['Spitfire 400', spitfire, 111, 14, 1], ['Spitfire 300', spitfire, 84, 12, 1], ['Spitfire level', spitfire, 111, 0, 1], ['Spitfire 550', spitfire, 150, 10, 1], ['Bf 109 400', bf109, 111, 13, 1], ['Spitfire dive', spitfire, 125, 18, -22], ['Bf 109 dive', bf109, 125, 17, -22], ['P-47 400', p47, 111, 12, 1], ['P-47 550', p47, 150, 10, 1]];
 const JUMPS: [string, number, number][] = [['3 into the turn', 3, 0], ['3 out', -3, 0], ['3 above', 0, 3], ['3 below', 0, -3], ['10 into the turn', 10, 0], ['10 out', -10, 0], ['12 above', 0, 12], ['25 into the turn', 25, 0]];
 for (const [name, make, V, rate, slope] of CASES) { if (only && !only.includes(name)) continue;
   for (const [jump, dx, dy] of JUMPS) {

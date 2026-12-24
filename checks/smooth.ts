@@ -7,6 +7,7 @@ import { type V3, cross, unit } from '../src/sim/math';
 import { Chase } from '../src/game/chase';
 import { spitfire } from '../src/vehicles/spitfire';
 import { bf109 } from '../src/vehicles/bf109';
+import { p47 } from '../src/vehicles/p47';
 let bad = 0; const deg = 57.2958, say = (ok: boolean, t: string) => { console.log(`  ${ok ? 'ok ' : 'BAD'} ${t}`); if (!ok) bad++; };
 const FPS = 120;
 
@@ -41,7 +42,7 @@ function fly(name: string, make: typeof spitfire, move: (t: number) => [number, 
 }
 // the first prototype, which felt sharp: roll 146 to 425, view 103 to 1110, stick 17 to 106 on the same movements
 const any: Limits = { roll: 330, turns: 5, view: 850, stick: 6 }, calm: Limits = { roll: 90, turns: 0, view: 40, stick: 4 };
-for (const make of [spitfire, bf109]) {
+for (const make of [spitfire, bf109, p47]) {
   const n = make().name;
   fly(`${n}, holding still`, make, hand([], 0.6), 6, calm);
   fly(`${n}, small corrections`, make, hand([[0.3, 28, -6, 0.2], [1.1, -40, 8, 0.25], [2, 22, 10, 0.2], [2.8, -14, -12, 0.2], [3.5, 30, 0, 0.25]], 0.5), 6, any);
