@@ -1,0 +1,479 @@
+/**
+ * One machine: a rigid body made of parts. Every force comes from a part meeting air, ground or a shaft.
+ * There is no lookup for how the whole thing should fly, turn or stall.
+ */
+import { type V3, type Quat, matFrom, toWorld, toBody, spin, add, sub, mul, dot, cross, len, unit, clamp, table } from './math';
+import { type Air, airAt, RHO0, G } from './air';
+import type { Blueprint, Part, Foil, Lump, Motor, Rotor, Contact, Launcher, Section, Actuator } from './parts';
+
+export interface Ground { height(x: number, z: number): number; /** 0 to 1, how firm underfoot */ firm(x: number, z: number): number }
+export interface Shot { from: Machine; launcher: Launcher; pos: V3; vel: V3; tracer: boolean }
+export type SimEvent =
+  | { type: 'break'; who: Machine; part: Part; pos: V3; vel: V3 }
+  | { type: 'hit'; who: Machine; by: Machine; part: Part; pos: V3; blast: number }
+  | { type: 'scrape'; who: Machine; pos: V3; force: number }
+  | { type: 'ground'; pos: V3; blast: number };
+export interface Surroundings { ground: Ground; wind(p: V3): V3; random(): number; shots: Shot[]; events: SimEvent[] }
+
+interface ShaftState { id: string; inertia: number; omega: number; torque: number; load: number }
+interface MotorState { part: Motor; power: number; temp: number; running: boolean; wear: number }
+interface RotorState { part: Rotor; pitch: number; vi: number; swirl: number; thrust: number; torque: number; through: number; axis: V3; side: V3; top: V3 }
+interface ContactState { part: Contact; force: number; angle: number; wheel: number }
+interface LauncherState { part: Launcher; wait: number; count: number }
+interface FoilState {
+  part: Foil; span: number; side: V3;
+  attached: number; gamma: number; alpha: number; mach: number; force: number; moment: number;
+  /** [rotor index, share inside the wash, offset across the wash] */
+  wash: { rotor: number; share: number; off: V3 }[];
+  hinges: { act: number; hinge: NonNullable<Foil['hinges']>[number] }[];
+  parent: number; shear: number; bend: number;
+}
+
+const out3: V3 = [0, 0, 0];
+
+export class Machine {
+  pos: V3; vel: V3; q: Quat; omega: V3 = [0, 0, 0];
+  readonly R = new Float64Array(9);
+  readonly inputs: Record<string, number> = {};
+  readonly act: number[];
+  readonly actIndex: Record<string, number> = {};
+  readonly stores: Record<string, number> = {};
+  readonly hp: Float64Array;
+  readonly gone: Uint8Array;
+  readonly index: Record<string, number> = {};
+  mass = 0; cg: V3 = [0, 0, 0]; reach = 0;
+  inertia = new Float64Array(9); private inv = new Float64Array(9);
+  shafts: ShaftState[]; motors: MotorState[] = []; rotors: RotorState[] = []; contacts: ContactState[] = []; launchers: LauncherState[] = []; foils: FoilState[] = [];
+  lumps: Lump[] = [];
+  /** normal wash at foil i from unit circulation on foil j */
+  private web: Float64Array;
+  air: Air = { rho: RHO0, p: 101325, T: 288, a: 340 };
+  /** readings */
+  speed = 0; ias = 0; alpha = 0; beta = 0; mach = 0; load: V3 = [0, 1, 0]; q̄ = 0; awake = true; touching = false; brainless = false;
+  private massAge = 1e9; private storeId: string[];
+
+  constructor(readonly plan: Blueprint, pos: V3, q: Quat, vel: V3 = [0, 0, 0]) {
+    this.pos = [...pos]; this.q = [...q]; this.vel = [...vel];
+    matFrom(this.q, this.R);
+    plan.actuators.forEach((a, i) => { this.actIndex[a.id] = i; this.inputs[a.input] = 0; });
+    this.act = plan.actuators.map(() => 0);
+    this.storeId = plan.stores.map((s) => s.id);
+    for (const s of plan.stores) this.stores[s.id] = s.amount;
+    this.hp = new Float64Array(plan.parts.length); this.gone = new Uint8Array(plan.parts.length);
+    this.shafts = plan.shafts.map((s) => ({ id: s.id, inertia: s.inertia, omega: s.start ?? 0, torque: 0, load: 0 }));
+    plan.parts.forEach((p, i) => { this.index[p.id] = i; this.hp[i] = p.hp ?? Infinity; });
+    for (const p of plan.parts) if (p.kind === 'rotor') {
+      const axis: V3 = [1, 0, 0];
+      this.rotors.push({ part: p, pitch: p.pitch[0], vi: 0, swirl: 0, thrust: 0, torque: 0, through: 0, axis, side: [0, 0, 1], top: [0, 1, 0] });
+    }
+    for (const p of plan.parts) {
+      if (p.kind === 'lump') this.lumps.push(p);
+      if (p.kind === 'motor') { this.motors.push({ part: p, power: 0, temp: 15, running: false, wear: 0 }); this.inputs[p.throttle] ??= 0; this.inputs[p.ignition] ??= 1; }
+      if (p.kind === 'contact') this.contacts.push({ part: p, force: 0, angle: 0, wheel: 0 });
+      if (p.kind === 'launcher') { this.launchers.push({ part: p, wait: 0, count: 0 }); this.inputs[p.trigger] ??= 0; }
+      if (p.kind === 'foil') this.foils.push(this.foilState(p));
+    }
+    for (const f of this.foils) f.parent = this.foils.findIndex((g) => g.part.id === f.part.parent);
+    this.web = this.weave();
+    this.weigh();
+    if (len(vel) > 5) this.settle();
+  }
+
+  /** Start with the air already flowing round it, so it is not hit by a gust on the first tick. */
+  settle() {
+    airAt(this.pos[1], this.air); this.vb = toBody(this.R, this.vel); this.readings([0, this.mass * G, 0]);
+    for (let i = 0; i < 90; i++) this.flow(1 / 240, [0, 0, 0], [0, 0, 0], Machine.quiet);
+  }
+
+  private foilState(p: Foil): FoilState {
+    const wash: FoilState['wash'] = [];
+    this.rotors.forEach((r, k) => {
+      if (p.at[0] > r.part.at[0]) return;
+      // how much of the strip lies inside the tube of air behind the rotor
+      let inside = 0; const off: V3 = [0, 0, 0], N = 9;
+      for (let i = 0; i < N; i++) {
+        const t = (i + 0.5) / N * 2 - 1, y = p.at[1] + p.half[1] * t - r.part.at[1], z = p.at[2] + p.half[2] * t - r.part.at[2];
+        if (Math.hypot(y, z) < r.part.radius * 0.86) { inside++; off[1] += y; off[2] += z; }
+      }
+      if (inside) wash.push({ rotor: k, share: inside / N, off: [0, off[1] / inside, off[2] / inside] });
+    });
+    return {
+      part: p, span: 2 * len(p.half), side: cross(p.fwd, p.up), attached: 1, gamma: 0, alpha: 0, mach: 0, force: 0, moment: 0, wash,
+      hinges: (p.hinges ?? []).map((h) => ({ act: this.actIndex[h.on], hinge: h })), parent: -1, shear: 0, bend: 0,
+    };
+  }
+
+  /**
+   * Each foil sheds a vortex from both edges, trailing straight back. Unit strengths are worked out once, so that
+   * induced drag, tip losses, roll damping and downwash on whatever sits behind come out of the geometry.
+   */
+  private weave() {
+    const n = this.foils.length, web = new Float64Array(n * n), back: V3 = [-1, 0, 0];
+    const leg = (from: V3, P: V3, eps: number): V3 => {
+      const r = sub(P, from), c = cross(back, r), d2 = dot(c, c) + eps * eps;
+      return mul(c, (1 + dot(back, r) / Math.max(len(r), 1e-6)) / d2 / (4 * Math.PI));
+    };
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+      const f = this.foils[i], g = this.foils[j], same = f.part.group === g.part.group;
+      const P = f.part.at, a = sub(g.part.at, g.part.half), b = add(g.part.at, g.part.half), eps = same ? 0.02 : 0.35;
+      let w = sub(leg(b, P, eps), leg(a, P, eps));
+      if (!same) {
+        const r1 = sub(P, a), r2 = sub(P, b), c = cross(r1, r2), d2 = dot(c, c) + eps * eps * dot(sub(b, a), sub(b, a));
+        w = add(w, mul(c, dot(sub(b, a), sub(unit(r1), unit(r2))) / d2 / (4 * Math.PI)));
+      }
+      web[i * n + j] = dot(w, f.part.up);
+    }
+    return web;
+  }
+
+  partMass(p: Part) {
+    if (p.kind === 'lump' && p.store) return (p.mass ?? 0) + this.stores[p.store] * this.plan.stores.find((s) => s.id === p.store)!.unitMass;
+    return p.mass ?? 0;
+  }
+
+  /** Weight, balance and inertia from whatever is still attached. */
+  weigh() {
+    const old = this.cg; let m = 0; const c: V3 = [0, 0, 0]; this.reach = 1;
+    this.plan.parts.forEach((p, i) => {
+      if (this.gone[i]) return;
+      const w = this.partMass(p); m += w; c[0] += w * p.at[0]; c[1] += w * p.at[1]; c[2] += w * p.at[2];
+    });
+    this.mass = m; this.cg = [c[0] / m, c[1] / m, c[2] / m];
+    const I = this.inertia.fill(0);
+    this.plan.parts.forEach((p, i) => {
+      if (this.gone[i]) return;
+      const w = this.partMass(p), [x, y, z] = sub(p.at, this.cg), [a, b, d] = p.size ?? [0, 0, 0];
+      I[0] += w * (y * y + z * z + (b * b + d * d) / 12); I[4] += w * (x * x + z * z + (a * a + d * d) / 12); I[8] += w * (x * x + y * y + (a * a + b * b) / 12);
+      I[1] -= w * x * y; I[2] -= w * x * z; I[5] -= w * y * z;
+      this.reach = Math.max(this.reach, Math.hypot(x, y, z) + 0.6);
+    });
+    I[3] = I[1]; I[6] = I[2]; I[7] = I[5];
+    const [a, b, d, , e, f, , , g] = I, A = e * g - f * f, B = d * f - b * g, C = b * f - d * e, D = 1 / (a * A + b * B + d * C), v = this.inv;
+    v[0] = A * D; v[1] = v[3] = B * D; v[2] = v[6] = C * D; v[4] = (a * g - d * d) * D; v[5] = v[7] = (b * d - a * f) * D; v[8] = (a * e - b * b) * D;
+    if (this.massAge < 1e8) this.pos = add(this.pos, toWorld(this.R, sub(this.cg, old)));
+    this.massAge = 0;
+  }
+
+  /** where a point of the plan is in the world, and how fast it is moving */
+  place(at: V3): V3 { return add(this.pos, toWorld(this.R, sub(at, this.cg))); }
+  motion(at: V3): V3 { return add(this.vel, toWorld(this.R, cross(this.omega, sub(at, this.cg)))); }
+  health(id: string) { const i = this.index[id], h = this.plan.parts[i]?.hp; return i === undefined || this.gone[i] ? 0 : h ? clamp(this.hp[i] / h, 0, 1) : 1; }
+  actuator(id: string) { return this.act[this.actIndex[id]] ?? 0; }
+
+  hurt(i: number, amount: number, env: Surroundings) {
+    if (this.gone[i] || this.hp[i] === Infinity) return;
+    this.hp[i] -= amount;
+    if (this.hp[i] <= 0) this.lose(i, env);
+  }
+  lose(i: number, env: Surroundings) {
+    if (this.gone[i] || env === Machine.quiet) return;
+    const p = this.plan.parts[i];
+    env.events.push({ type: 'break', who: this, part: p, pos: this.place(p.at), vel: this.motion(p.at) });
+    this.gone[i] = 1; this.hp[i] = 0;
+    if (p.kind === 'lump' && p.brain) this.brainless = true;
+    if (p.kind === 'lump' && p.store) this.stores[p.store] = 0;
+    this.plan.parts.forEach((c, k) => { if (c.parent === p.id) this.lose(k, env); });
+    this.massAge = 1e3;
+  }
+
+  /** Add up every force and moment in body axes about the centre of mass. dt 0 only looks, it changes nothing that lasts. */
+  private F: V3 = [0, 0, 0]; private T: V3 = [0, 0, 0]; private vb: V3 = [0, 0, 0];
+
+  step(dt: number, env: Surroundings) {
+    matFrom(this.q, this.R);
+    airAt(this.pos[1], this.air);
+    if ((this.massAge += dt) > 0.5) this.weigh();
+    this.moveActuators(dt, env);
+    this.vb = toBody(this.R, sub(this.vel, env.wind(this.pos)));
+    const F = this.F, T = this.T; F[0] = F[1] = F[2] = T[0] = T[1] = T[2] = 0;
+    this.bodies(F, T); this.turnMotors(dt, F, T); this.turnRotors(dt, F, T); this.flow(dt, F, T, env);
+    this.touch(dt, F, T, env); this.launch(dt, F, T, env); this.turnShafts(dt);
+    this.readings(F);
+    // rigid body: include the angular momentum of whatever is spinning inside
+    const w = this.omega, I = this.inertia, V = this.inv;
+    const L: V3 = [I[0] * w[0] + I[1] * w[1] + I[2] * w[2], I[3] * w[0] + I[4] * w[1] + I[5] * w[2], I[6] * w[0] + I[7] * w[1] + I[8] * w[2]];
+    for (const r of this.rotors) if (!this.gone[this.index[r.part.id]]) { const s = this.shaft(r.part.shaft); L[0] += s.inertia * s.omega * r.part.spin; }
+    const g = cross(w, L), t0 = T[0] - g[0], t1 = T[1] - g[1], t2 = T[2] - g[2];
+    w[0] += (V[0] * t0 + V[1] * t1 + V[2] * t2) * dt; w[1] += (V[3] * t0 + V[4] * t1 + V[5] * t2) * dt; w[2] += (V[6] * t0 + V[7] * t1 + V[8] * t2) * dt;
+    const a = toWorld(this.R, F), k = dt / this.mass;
+    this.vel[0] += a[0] * k; this.vel[1] += a[1] * k - G * dt; this.vel[2] += a[2] * k;
+    this.pos[0] += this.vel[0] * dt; this.pos[1] += this.vel[1] * dt; this.pos[2] += this.vel[2] * dt;
+    spin(this.q, w, dt);
+  }
+
+  private readings(F: V3) {
+    const [x, y, z] = this.vb;
+    this.speed = Math.sqrt(x * x + y * y + z * z); this.q̄ = 0.5 * this.air.rho * this.speed * this.speed;
+    this.ias = Math.sqrt(2 * this.q̄ / RHO0); this.mach = this.speed / this.air.a;
+    this.alpha = this.speed > 3 ? Math.atan2(-y, x) : 0; this.beta = this.speed > 3 ? Math.asin(clamp(z / this.speed, -1, 1)) : 0;
+    const k = 1 / (this.mass * G); this.load[0] = F[0] * k; this.load[1] = F[1] * k; this.load[2] = F[2] * k;
+  }
+
+  private moveActuators(dt: number, env: Surroundings) {
+    const list = this.plan.actuators;
+    for (let i = 0; i < list.length; i++) {
+      const a: Actuator = list[i];
+      if (a.via && this.gone[this.index[a.via]]) continue;
+      let want = this.brainless ? 0 : clamp(this.inputs[a.input] ?? 0, -1, 1);
+      if (a.holdQ && this.q̄ > a.holdQ) { const most = a.holdQ / this.q̄; want = clamp(want, -most, most); }
+      this.act[i] += clamp(want - this.act[i], -a.rate * dt, a.rate * dt);
+      if (a.maxQ && this.act[i] > 0.05 && this.q̄ * this.act[i] > a.maxQ) this.act[i] = Math.max(0, this.act[i] - 2 * dt);
+    }
+    void env;
+  }
+
+  private push(F: V3, T: V3, at: V3, fx: number, fy: number, fz: number) {
+    const x = at[0] - this.cg[0], y = at[1] - this.cg[1], z = at[2] - this.cg[2];
+    F[0] += fx; F[1] += fy; F[2] += fz;
+    T[0] += y * fz - z * fy; T[1] += z * fx - x * fz; T[2] += x * fy - y * fx;
+  }
+
+  private bodies(F: V3, T: V3) {
+    const half = 0.5 * this.air.rho, w = this.omega;
+    for (const p of this.lumps) {
+      if (!p.drag && !p.volume && !p.dragOn) continue;
+      if (this.gone[this.index[p.id]]) continue;
+      const rx = p.at[0] - this.cg[0], ry = p.at[1] - this.cg[1], rz = p.at[2] - this.cg[2];
+      const x = this.vb[0] + w[1] * rz - w[2] * ry, y = this.vb[1] + w[2] * rx - w[0] * rz, z = this.vb[2] + w[0] * ry - w[1] * rx;
+      const v = Math.sqrt(x * x + y * y + z * z), k = half * v, d = p.drag ?? out3;
+      const more = p.dragOn ? p.dragOn.area * Math.max(0, this.act[this.actIndex[p.dragOn.on]]) : 0;
+      this.push(F, T, p.at, -k * x * (d[0] + more), -k * y * d[1], -k * z * d[2]);
+      if (p.volume) { const m = this.air.rho * p.volume; T[1] += x * z * m; T[2] -= x * y * m; }
+    }
+  }
+
+  shaft(id: string) { return this.shafts.find((s) => s.id === id)!; }
+
+  private turnMotors(dt: number, F: V3, T: V3) {
+    for (const s of this.shafts) { s.torque = 0; s.load = 0; }
+    for (const m of this.motors) {
+      const p = m.part, s = this.shaft(p.shaft), dead = this.gone[this.index[p.id]], turns = s.omega * p.gear, x = turns / p.rated;
+      const fuel = this.stores[p.fuel] > 0, health = this.health(p.id), lit = !dead && fuel && this.inputs[p.ignition] > 0.5;
+      if (lit && !m.running && x > 0.06) m.running = true;
+      if (lit && !m.running) s.torque += 0.35 * p.gear * 700 * clamp(1 - x / 0.2, 0, 1); // starter
+      if (!lit) m.running = false;
+      const intake = this.air.p + p.ram * this.q̄;
+      let best = 0; for (const line of p.power) best = Math.max(best, table(line, intake));
+      const lever = this.brainless ? 0.6 : clamp(this.inputs[p.throttle], 0, 1.2);
+      // torque stays fairly flat with speed; an idle governor keeps it from dying
+      const speedShare = clamp(x * (1.9 - 0.9 * x), 0, 1.02), over = clamp((1.12 - x) / 0.06, 0, 1);
+      const rub = 0.09 * best * x * x; // friction and pumping
+      let P = 0;
+      if (m.running) {
+        const idle = clamp((0.27 - x) * 1.5, 0, 0.25);
+        P = Math.max(table(p.lever, lever), idle) * best * speedShare * over * (0.35 + 0.65 * health) * (1 - m.wear);
+      }
+      const w = Math.max(turns, 4);
+      s.torque += ((P - (P > 0 ? 0 : rub)) / w) * p.gear;
+      m.power = P;
+      if (P > 0) this.stores[p.fuel] = Math.max(0, this.stores[p.fuel] - P * p.burn * dt);
+      const jet = P * p.jet * (1 + 0.45 * (1 - this.air.p / 101325));
+      this.push(F, T, p.at, jet, 0, 0);
+      const h = p.heat;
+      m.temp += (P * h.make * (1 + 2 * (1 - health)) - (h.lose + h.wind * this.speed * this.air.rho / RHO0) * (m.temp - (this.air.T - 273.15))) / h.cap * dt;
+      if (m.temp > h.limit) m.wear = Math.min(0.9, m.wear + (m.temp - h.limit) * 0.0004 * dt);
+    }
+  }
+
+  private turnRotors(dt: number, F: V3, T: V3) {
+    const rho = this.air.rho, w = this.omega;
+    for (const r of this.rotors) {
+      const p = r.part, s = this.shaft(p.shaft);
+      if (this.gone[this.index[p.id]]) { r.vi = r.swirl = r.thrust = r.torque = 0; continue; }
+      const want = table(p.governor, this.brainless ? 0.6 : clamp(this.inputs[p.lever] ?? 1, 0, 1.2));
+      r.pitch = clamp(r.pitch + clamp((s.omega - want) * 0.25, -1, 1) * p.pitchRate * dt, p.pitch[0], p.pitch[1]);
+      const rx = p.at[0] - this.cg[0], ry = p.at[1] - this.cg[1], rz = p.at[2] - this.cg[2];
+      const vx = this.vb[0] + w[1] * rz - w[2] * ry, vy = this.vb[1] + w[2] * rx - w[0] * rz, vz = this.vb[2] + w[0] * ry - w[1] * rx;
+      const N = 4, per = p.blades / N; let thrust = 0, torque = 0, fy = 0, fz = 0, my = 0, mz = 0;
+      for (let a = 0; a < N; a++) {
+        const cy = a === 0 ? 1 : a === 2 ? -1 : 0, cz = a === 1 ? 1 : a === 3 ? -1 : 0; // direction of the blade
+        const ty = -p.spin * cz, tz = p.spin * cy; // direction it moves
+        const side = vy * ty + vz * tz;
+        for (let i = 0; i < p.blade.length; i++) {
+          const b = p.blade[i], rr = b[0] * p.radius;
+          const lo = i ? (p.blade[i - 1][0] + b[0]) / 2 : b[0] - (p.blade[1][0] - b[0]) / 2, hi = i < p.blade.length - 1 ? (b[0] + p.blade[i + 1][0]) / 2 : 1;
+          const Vt = s.omega * rr + side, U = vx + r.vi + rr * (cy * -w[2] + cz * w[1]), V2 = Vt * Vt + U * U, V = Math.sqrt(V2);
+          if (V < 1) continue;
+          const alpha = r.pitch + b[2] - Math.atan2(U, Vt), M = V / this.air.a;
+          coefficients(p.section, wrap(alpha), M, 0, 0, settled(p.section, wrap(alpha), M, 0, 0));
+          const q = 0.5 * rho * V * b[1] * (hi - lo) * p.radius * per, tip = b[0] > 0.9 ? 0.82 : 1;
+          const Lf = q * CL * tip, D = q * CD; // still to be multiplied by the velocity components
+          const dT = Lf * Vt - D * U, dF = Lf * U + D * Vt;
+          thrust += dT; torque += dF * rr; fy -= dF * ty; fz -= dF * tz; my += rr * cz * dT; mz -= rr * cy * dT;
+        }
+      }
+      const A = Math.PI * p.radius * p.radius, through = Math.max(Math.abs(vx + r.vi), 2);
+      const aim = clamp(thrust / (2 * rho * A * through), -40, 60);
+      r.vi += (aim - r.vi) * Math.min(1, dt / 0.04);
+      r.swirl += (clamp(torque / (rho * A * through * p.radius * 0.66), -40, 40) - r.swirl) * Math.min(1, dt / 0.04);
+      r.thrust = thrust; r.torque = torque; r.through = vx;
+      s.load += torque;
+      // the wash does not reach right to the blades' full side force; the rest goes through the hub
+      this.push(F, T, p.at, thrust, fy, fz);
+      T[1] += my; T[2] += mz;
+    }
+  }
+
+  private turnShafts(dt: number) {
+    const T = this.T;
+    for (const s of this.shafts) {
+      s.omega = Math.max(0, s.omega + (s.torque - s.load) / s.inertia * dt);
+      // whatever turns the shaft pushes back on the frame that holds it
+      const r = this.rotors.find((k) => k.part.shaft === s.id);
+      if (r) T[0] -= s.torque * r.part.spin;
+    }
+  }
+
+  private flow(dt: number, F: V3, T: V3, env: Surroundings) {
+    const n = this.foils.length, web = this.web, fs = this.foils, vb = this.vb, w = this.omega, cg = this.cg, rho = this.air.rho, act = this.act;
+    if (this.speed < 0.5 && !this.rotors.length) return;
+    for (let i = 0; i < n; i++) {
+      const f = fs[i], p = f.part; f.force = 0;
+      if (this.gone[this.index[p.id]]) { f.gamma = 0; continue; }
+      const rx = p.at[0] - cg[0], ry = p.at[1] - cg[1], rz = p.at[2] - cg[2];
+      let x = vb[0] + w[1] * rz - w[2] * ry, y = vb[1] + w[2] * rx - w[0] * rz, z = vb[2] + w[0] * ry - w[1] * rx;
+      for (const k of f.wash) {
+        const r = this.rotors[k.rotor], R = r.part.radius * 0.8, s = r.part.spin * r.swirl * 0.7 * k.share / R;
+        x += 1.85 * r.vi * k.share; y += s * k.off[2]; z -= s * k.off[1];
+      }
+      let down = 0; for (let j = 0, o = i * n; j < n; j++) down += web[o + j] * fs[j].gamma;
+      const c = p.fwd, u = p.up, vc = x * c[0] + y * c[1] + z * c[2], vn = x * u[0] + y * u[1] + z * u[2] - down;
+      const V2 = vc * vc + vn * vn, V = Math.sqrt(V2);
+      if (V < 0.5) { f.gamma = 0; continue; }
+      const alpha = Math.atan2(-vn, vc), M = V / this.air.a, qd = 0.5 * rho * V2;
+      let shift = 0, gain = 0, dcd = 0, dcm = 0;
+      for (const h of f.hinges) {
+        const g = h.hinge, d = act[h.act], ang = (d > 0 ? d * g.up : -d * g.down) * (g.twistQ ? Math.max(-0.2, 1 - qd / g.twistQ) : 1);
+        const e = ang * g.tau * (1 - 0.35 * Math.min(1, Math.abs(ang)));
+        shift += e; gain += e * g.stallGain; dcd += g.drag * d * d; dcm += g.cm * ang;
+      }
+      const to = settled(p.section, alpha, M, shift, gain);
+      f.attached += (to - f.attached) * Math.min(1, dt * V / (3.5 * p.chord));
+      coefficients(p.section, alpha, M, shift, gain, f.attached);
+      const worn = this.hp[this.index[p.id]] === Infinity ? 1 : 0.55 + 0.45 * this.hp[this.index[p.id]] / p.hp!;
+      const cl = CL * worn, cd = CD + dcd + (1 - worn) * 0.12;
+      f.gamma += (0.5 * V * p.chord * cl - f.gamma) * Math.min(0.22, dt * V / p.chord);
+      const q = 0.5 * rho * V * p.area, l = q * cl, d = q * cd;
+      // lift is square to the local flow, drag along it
+      const fc = -vn * l - vc * d, fn = vc * l - vn * d;
+      this.push(F, T, p.at, fc * c[0] + fn * u[0], fc * c[1] + fn * u[1], fc * c[2] + fn * u[2]);
+      const m = q * V * p.chord * (CM + dcm * f.attached), s = f.side;
+      T[0] += m * s[0]; T[1] += m * s[1]; T[2] += m * s[2];
+      f.alpha = alpha; f.mach = M; f.force = fn;
+    }
+    // bending: each strip hands its load to the one inboard of it
+    for (const f of fs) { f.shear = f.force - (f.part.mass ?? 0) * this.load[1] * G * f.part.up[1]; f.bend = f.shear * f.span / 2; }
+    for (let i = n - 1; i >= 0; i--) {
+      const f = fs[i], k = f.parent; if (k < 0) continue;
+      fs[k].shear += f.shear; fs[k].bend += f.bend + f.shear * fs[k].span;
+    }
+    for (let i = 0; i < n; i++) {
+      const f = fs[i], p = f.part, at = this.index[p.id];
+      if (p.strength && !this.gone[at] && Math.abs(f.bend) > p.strength * (p.hp ? 0.35 + 0.65 * this.hp[at] / p.hp : 1)) this.lose(at, env);
+    }
+  }
+
+  private touch(dt: number, F: V3, T: V3, env: Surroundings) {
+    this.touching = false;
+    const floor = env.ground.height(this.pos[0], this.pos[2]);
+    if (this.pos[1] - floor > this.reach + 30) { for (const c of this.contacts) { c.force = 0; c.wheel *= 1 - dt * 0.3; } return; }
+    const firm = env.ground.firm(this.pos[0], this.pos[2]);
+    for (const c of this.contacts) {
+      const p = c.part; c.force = 0;
+      if (this.gone[this.index[p.id]] || (p.out && this.act[this.actIndex[p.out]] < 0.95)) continue;
+      const P = this.place(p.at), h = env.ground.height(P[0], P[2]), pen = h - P[1];
+      if (pen <= 0) { c.wheel *= 1 - dt * 0.3; continue; }
+      const e = 1.5, nx = (env.ground.height(P[0] - e, P[2]) - env.ground.height(P[0] + e, P[2])) / (2 * e), nz = (env.ground.height(P[0], P[2] - e) - env.ground.height(P[0], P[2] + e)) / (2 * e);
+      const N = unit([nx, 1, nz]), v = this.motion(p.at), vn = dot(v, N);
+      const Fn = clamp(p.k * Math.min(pen, p.travel * 1.6) + (pen > p.travel ? p.k * 4 * (Math.min(pen, p.travel * 3) - p.travel) : 0) - p.c * vn, 0, (p.limit ?? 4e5) * 3);
+      c.force = Fn; this.touching = true;
+      let push: V3 = mul(N, Fn);
+      const slide = sub(v, mul(N, vn));
+      if (p.roll !== undefined) {
+        const steer = p.steer ? this.act[this.actIndex[p.steer.on]] * p.steer.angle : 0;
+        c.angle = steer;
+        let ahead = toWorld(this.R, [Math.cos(steer), 0, Math.sin(steer)]); ahead = unit(sub(ahead, mul(N, dot(ahead, N))));
+        if (p.castor && len(slide) > 0.5) ahead = unit(slide);
+        const across = cross(ahead, N), va = dot(slide, ahead), vs = dot(slide, across);
+        const most = p.grip * Fn;
+        let along = -Fn * (p.roll + (1 - firm) * 0.05) * clamp(va / 0.3, -1, 1);
+        if (p.brake) along -= Fn * p.brake.grip * Math.max(0, this.act[this.actIndex[p.brake.on]]) * clamp(va / 0.4, -1, 1);
+        if (p.drive) {
+          // a slipping clutch between shaft and wheel
+          const s = this.shaft(p.drive.shaft), slip = s.omega / p.drive.gear - va / p.drive.radius, tq = clamp(slip * 260, -900, 900) * clamp(s.omega / 90 - 0.9, 0, 1);
+          along += tq / p.drive.radius; s.load += tq / p.drive.gear;
+        }
+        const sideways = -most * clamp(vs / Math.max(0.35, 0.09 * Math.abs(va)), -1, 1);
+        const total = Math.hypot(along, sideways), k = total > most ? most / total : 1;
+        push = add(push, add(mul(ahead, along * k), mul(across, sideways * k)));
+        c.wheel = va;
+      } else {
+        const sp = len(slide); push = add(push, mul(slide, -p.grip * Fn / Math.max(sp, 0.4)));
+        if (Fn > 4000 && sp > 4) env.events.push({ type: 'scrape', who: this, pos: P, force: Fn });
+      }
+      const b = toBody(this.R, push); this.push(F, T, p.at, b[0], b[1], b[2]);
+      if (p.limit && Fn > p.limit) for (const id of p.breaks ?? []) this.hurt(this.index[id], (Fn / p.limit - 0.8) * 60, env);
+    }
+  }
+
+  private launch(dt: number, F: V3, T: V3, env: Surroundings) {
+    for (const l of this.launchers) {
+      l.wait = Math.max(l.wait - dt, -dt);
+      const p = l.part;
+      if (this.brainless || this.inputs[p.trigger] < 0.5 || this.gone[this.index[p.id]] || this.stores[p.store] < 1) continue;
+      while (l.wait <= 0 && this.stores[p.store] >= 1) {
+        l.wait += 1 / p.rate; this.stores[p.store]--; l.count++;
+        const a = env.random() * Math.PI * 2, r = p.scatter * Math.sqrt(-2 * Math.log(1 - env.random() * 0.999));
+        const dir = unit(add(p.dir, [0, r * Math.sin(a), r * Math.cos(a)]));
+        env.shots.push({ from: this, launcher: p, pos: this.place(p.at), vel: add(this.motion(p.at), mul(toWorld(this.R, dir), p.speed)), tracer: l.count % p.round.tracer === 0 });
+        const kick = -p.round.mass * p.speed * 1.4 / Math.max(dt, 1e-4);
+        this.push(F, T, p.at, p.dir[0] * kick, p.dir[1] * kick, p.dir[2] * kick);
+      }
+    }
+  }
+
+  private static quiet: Surroundings = { ground: { height: () => -1e9, firm: () => 1 }, wind: () => [0, 0, 0], random: () => 0, shots: [], events: [] };
+  /** Lift in g with the flow meeting it at this angle and speed, found by trying it. */
+  lift(alpha: number, speed: number) {
+    airAt(this.pos[1], this.air); this.vb = [speed * Math.cos(alpha), -speed * Math.sin(alpha), 0]; this.speed = speed;
+    let F: V3 = [0, 0, 0];
+    for (let i = 0; i < 90; i++) { F = [0, 0, 0]; this.bodies(F, [0, 0, 0]); this.flow(1 / 240, F, [0, 0, 0], Machine.quiet); }
+    return (F[1] * Math.cos(alpha) - F[0] * Math.sin(alpha)) / (this.mass * G);
+  }
+
+  /** Angular acceleration per unit of an input at the present flow, found by trying it. For whoever holds the controls. */
+  feel(input: string, axis: 0 | 1 | 2): number {
+    matFrom(this.q, this.R); airAt(this.pos[1], this.air); this.vb = toBody(this.R, this.vel); this.readings([0, 0, 0]);
+    const keep = [...this.act], g = this.foils.map((f) => [f.gamma, f.attached]), out: number[] = [];
+    for (const s of [-0.3, 0.3]) {
+      this.plan.actuators.forEach((a, i) => { if (a.input === input) this.act[i] = s; });
+      let T: V3 = [0, 0, 0];
+      for (let i = 0; i < 60; i++) { T = [0, 0, 0]; this.flow(1 / 240, [0, 0, 0], T, Machine.quiet); }
+      out.push(this.inv[axis * 4] * T[axis]);
+      keep.forEach((k, i) => { this.act[i] = k; }); this.foils.forEach((f, i) => { [f.gamma, f.attached] = g[i]; });
+    }
+    return (out[1] - out[0]) / 0.6;
+  }
+}
+
+const wrap = (a: number) => (a > Math.PI ? a - 2 * Math.PI : a < -Math.PI ? a + 2 * Math.PI : a);
+let CL = 0, CD = 0, CM = 0;
+
+/** How much of the flow stays attached once things have settled, 0 to 1. */
+function settled(s: Section, alpha: number, M: number, shift: number, gain: number) {
+  const e = alpha - s.zero + shift, thin = M > 0.12 ? 1 - 0.6 * Math.min(M - 0.12, 0.6) : 1;
+  const most = e > 0 ? (s.stall + Math.max(-0.05, gain)) * thin : (s.stallNeg + Math.max(-0.05, -gain)) * thin;
+  const x = (Math.abs(e) - most) / s.soft;
+  return x > 30 ? 0 : x < -30 ? 1 : 1 / (1 + Math.exp(x));
+}
+/** Lift, drag and moment of a section, blended between attached flow and a flat plate broadside. Results in CL, CD, CM. */
+function coefficients(s: Section, alpha: number, M: number, shift: number, _gain: number, f: number) {
+  const m = Math.min(M, 0.78), pg = 1 / Math.sqrt(1 - m * m), sn = Math.sin(alpha), cs = Math.cos(alpha);
+  const past = M - (s.mach - s.machLift * Math.abs(CL)); // last value is close enough
+  let slope = s.slope * pg; if (past > 0.08) slope *= Math.max(0.45, 1 - 2.2 * (past - 0.08));
+  const lin = slope * Math.sin(clamp(alpha - s.zero + shift, -1.2, 1.2)), flat = 1.15 * 2 * sn * cs + 0.35 * shift * cs;
+  CL = f * lin + (1 - f) * flat;
+  const wave = M - (s.mach - s.machLift * Math.abs(CL)), rise = wave > 0 ? Math.min(0.12, 14 * wave * wave * wave + 0.05 * wave) : 0;
+  CD = s.cd0 + s.cdLift * CL * CL * f + rise + (1 - f) * (0.02 + 1.95 * sn * sn);
+  CM = s.cm * f * pg - (1 - f) * 0.22 * sn - (wave > 0.03 ? Math.min(0.06, (wave - 0.03) * 0.5) * Math.sign(CL) : 0);
+}

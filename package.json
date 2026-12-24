@@ -1,0 +1,20 @@
+{
+  "name": "fighterplanes",
+  "version": "0.1.0",
+  "private": true,
+  "description": "WW2 air combat prototype: a flight simulation that does not know what it is flying",
+  "scripts": {
+    "build": "node build.mjs",
+    "typecheck": "tsc",
+    "check": "node checks/go.mjs"
+  },
+  "dependencies": {
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.188.0",
+    "esbuild": "^0.28.2",
+    "playwright-core": "^1.66.1",
+    "typescript": "^7.1.2"
+  }
+}

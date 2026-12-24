@@ -1,0 +1,35 @@
+/** Scene, light and camera. The eye is always at the origin and the world is moved past it, so distance from home costs no precision. */
+import * as THREE from 'three';
+import { Terrain } from './terrain';
+import { Effects } from './effects';
+import { Model } from './model';
+import type { World } from '../sim/world';
+import type { Machine } from '../sim/machine';
+import { type V3, cross, unit } from '../sim/math';
+
+export class View {
+  readonly gl: THREE.WebGLRenderer; readonly scene = new THREE.Scene(); readonly camera = new THREE.PerspectiveCamera(70, 1, 1, 90000);
+  readonly terrain = new Terrain(); readonly effects = new Effects(); private models = new Map<Machine, Model>(); private sun = new THREE.DirectionalLight(0xfff1d8, 2.7); private dome: THREE.Mesh;
+  constructor(canvas: HTMLCanvasElement) {
+    this.gl = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); this.gl.shadowMap.enabled = true; this.gl.shadowMap.type = THREE.PCFShadowMap;
+    const haze = new THREE.Color(0xbfd3de); this.scene.fog = new THREE.Fog(haze, 5000, 62000); this.scene.background = haze;
+    this.scene.add(new THREE.HemisphereLight(0xd8ebf7, 0x6f7a55, 1.7), this.sun, this.sun.target, this.terrain.group, this.effects.group);
+    const s = this.sun; s.castShadow = true; s.shadow.mapSize.set(2048, 2048); s.shadow.bias = -0.0006; s.shadow.normalBias = 0.04; Object.assign(s.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30, near: 10, far: 1400 });
+    const g = new THREE.SphereGeometry(70000, 24, 16), c: number[] = [], p = g.attributes.position, top = new THREE.Color(0x4f8fc4); for (let i = 0; i < p.count; i++) { const k = Math.pow(Math.max(0, Math.min(1, p.getY(i) / 70000 * 1.6)), 0.6), q = haze.clone().lerp(top, k); c.push(q.r, q.g, q.b); }
+    g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); this.dome = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false, depthWrite: false })); this.dome.renderOrder = -1; this.scene.add(this.dome);
+  }
+  size(w: number, h: number, ratio: number) { this.gl.setPixelRatio(ratio); this.gl.setSize(w, h, false); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); }
+  clear() { for (const m of this.models.values()) this.scene.remove(m.root); this.models.clear(); this.effects.clear(); }
+
+  draw(w: World, eye: V3, look: V3, up: V3, fov: number, centre: V3, dt: number, ahead: number, budget: number) {
+    const c = this.camera, right = unit(cross(look, up)), u = cross(right, look), m = new THREE.Matrix4();
+    m.makeBasis(new THREE.Vector3(...right), new THREE.Vector3(...u), new THREE.Vector3(-look[0], -look[1], -look[2])); c.quaternion.setFromRotationMatrix(m); if (Math.abs(c.fov - fov) > 0.01) { c.fov = fov; c.updateProjectionMatrix(); }
+    this.terrain.update(eye, budget);
+    for (const k of w.machines) { let o = this.models.get(k); if (!o) { this.models.set(k, o = new Model(k)); this.scene.add(o.root); } o.update(eye, dt, ahead); }
+    this.effects.update(w, eye, dt, ahead, fov / 70);
+    const t = this.sun.target.position.set(centre[0] - eye[0], centre[1] - eye[1], centre[2] - eye[2]); this.sun.position.set(t.x - 230, t.y + 470, t.z - 300); this.sun.target.updateMatrixWorld();
+    this.gl.render(this.scene, c);
+  }
+  /** Where a world point lands on a w by h screen, or null when behind. */
+  project(p: V3, eye: V3, w: number, h: number): [number, number] | null { const v = new THREE.Vector3(p[0] - eye[0], p[1] - eye[1], p[2] - eye[2]).applyMatrix4(this.camera.matrixWorldInverse); if (v.z > -0.5) return null; v.applyMatrix4(this.camera.projectionMatrix); return [(v.x + 1) / 2 * w, (1 - v.y) / 2 * h]; }
+}
