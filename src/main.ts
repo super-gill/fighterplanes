@@ -6,6 +6,7 @@ import type { Blueprint } from './sim/parts';
 import { spitfire } from './vehicles/spitfire';
 import { bf109 } from './vehicles/bf109';
 import { fw190 } from './vehicles/fw190';
+import { p47 } from './vehicles/p47';
 import { truck } from './vehicles/truck';
 import { Instructor, nose, press } from './pilot/instructor';
 import { Pilot } from './pilot/pilot';
@@ -24,13 +25,14 @@ import { After } from './game/after';
 import { Diary } from './game/diary';
 import { limitText } from './game/limit';
 import type { Flight } from './sim/recorder';
-import { spitfireBook, bf109Book, fw190Book } from './vehicles/book';
+import { spitfireBook, bf109Book, fw190Book, p47Book } from './vehicles/book';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const CRAFT = [
   { id: 'spitfire', name: 'Spitfire LF Mk IX', note: 'Turns tightly, climbs hard', make: spitfire, book: spitfireBook, side: 0, flaps: [0, 1], flapNames: ['up', 'landing'] },
   { id: 'bf109', name: 'Bf 109 G-6', note: 'Guns in the nose, flaps you can set part way', make: bf109, book: bf109Book, side: 1, flaps: [0, 0.25, 0.5, 1], flapNames: ['up', 'combat', 'take-off', 'landing'] },
   { id: 'fw190', name: 'Fw 190 A-5', note: 'Rolls fastest, four cannon, poor in a long turn', make: fw190, book: fw190Book, side: 1, flaps: [0, 0.22, 1], flapNames: ['up', 'take-off', 'landing'] },
+  { id: 'p47', name: 'P-47D-10', note: 'Heavy, eight guns, at its best high up and in a dive', make: p47, book: p47Book, side: 0, flaps: [0, 0.3, 0.5, 1], flapNames: ['up', 'combat', 'half', 'landing'] },
   { id: 'truck', name: 'Light truck', note: 'Same sim engine, different parts', make: truck, book: undefined, side: 0, flaps: [0], flapNames: ['none'] },
 ] as const;
 /** what the other side can send up: anything there that flies, so anything with flight limits */
@@ -81,7 +83,7 @@ function setUp() {
     const rivals = against(side), pick = rivals.filter((c) => c.id === foe), theirs = pick.length ? pick : rivals, gap = scene.ground ? 14000 : 4200, fx = scene.ground ? FIELDS[1 - side].x : gap, fz = scene.ground ? FIELDS[1 - side].z : 0, alt = scene.ground ? 1800 : scene.alt;
     const line = (i: number) => Math.ceil(i / 2) * (i % 2 ? 1 : -1);
     for (let i = 1; i <= scene.friends; i++) pilots.push(new Pilot(put(craft.make, [-Math.abs(line(i)) * 35, scene.alt + (i % 3) * 25, line(i) * 75], 0, 125, side, `Friend ${i}`), side, 0.55));
-    for (let i = 0; i < scene.foes; i++) { const c = theirs[i % theirs.length]; pilots.push(new Pilot(put(c.make, [fx + Math.abs(line(i)) * 35, alt + (i % 3) * 25, fz + line(i) * 75], Math.PI, 125, 1 - side, c.name.replace(/ (LF|G-|A-).*/, '')), 1 - side, skill)); }
+    for (let i = 0; i < scene.foes; i++) { const c = theirs[i % theirs.length]; pilots.push(new Pilot(put(c.make, [fx + Math.abs(line(i)) * 35, alt + (i % 3) * 25, fz + line(i) * 75], Math.PI, 125, 1 - side, c.name.replace(/ (LF|G-|A-).*|(?<=P-47).*/, '')), 1 - side, skill)); }
   }
   diary = new Diary(w, me, { build: $('stamp').textContent, at: new Date().toISOString(), scene: scene.name, craft: craft.name, seed, keys: PRESETS[preset].name, mouse: +$<HTMLInputElement>('gain').value, skill, screen: [innerWidth, innerHeight], card: view.gpu });
   const theirs = (n: string) => [...names.values()].filter((t) => !t.friend && t.name === n); // several of one name are told apart by number here

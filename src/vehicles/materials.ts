@@ -64,6 +64,14 @@ const ap13: Round = { ...mg131, name: '13 mm armour piercing', mass: 0.0385, spe
 export const belt131: Round[] = [ap13, he13, ap13, { ...he13, tracer: true }];
 
 /**
+ * .50 M2 aircraft Browning. Piercing M2: 45.9 g at 875 m/s; piercing incendiary M8: 43 g at 887 m/s (published for the aircraft barrel).
+ * Both go through about 22 mm of hard plate close up. Two of M8 to one of M2 with some tracer is an estimate for late 1943
+ */
+const fifty = { drag: 0.000036, life: 3, bore: 12.7, size: 1 };
+const api50: Round = { ...fifty, name: '.50 piercing incendiary', mass: 0.043, speed: 887, pierce: 22, fire: 0.22 }, ap50: Round = { ...fifty, name: '.50 armour piercing', mass: 0.0459, speed: 875, pierce: 23 };
+export const belt50: Round[] = [api50, api50, ap50, api50, { ...api50, name: '.50 tracer', tracer: true, pierce: 18 }];
+
+/**
  * How far one aircraft strays from the next. Fourteen aluminium box beams made alike and broken in the US Navy's laboratory (report NADC-72056-VT, table 3)
  * failed 4.5% apart (standard deviation): split evenly here between the whole aircraft and each piece of it. The other two are estimates.
  */

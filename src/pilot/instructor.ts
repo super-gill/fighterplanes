@@ -121,7 +121,8 @@ export class Instructor {
     // with the stick moved by hand the turn is the player's: hold the bank
     const whole = Math.atan2(az, ay), lean = whole * (1 - mine), turn = Math.abs(lean);
     // roll in quickly and ease out: the rate that can still be stopped in the angle that is left
-    const quick = 7, k = 2.5, knee = quick / (k * k), pWant = ground ? up[2] * 3 : Math.sign(lean) * Math.min(3.2, turn < knee ? k * turn : Math.sqrt(2 * quick * (turn - knee / 2))) * Math.min(1, size / 4);
+    // a machine whose ailerons are weak for its weight is rolled in with less haste: asking for more would only throw the stick about
+    const able = clamp((t.roll * 7500 / 10) ** 1.5, 0.3, 1), quick = 7 * able, k = 2.5, knee = quick / (k * k), pWant = ground ? up[2] * 3 : Math.sign(lean) * Math.min(3.2, turn < knee ? k * turn : Math.sqrt(2 * quick * (turn - knee / 2))) * Math.min(1, size / 4);
     // a turn that climbs or dives needs a steady roll to keep its bank: the part of the turning that lies along the nose
     const flat = up[1] * up[1] + up[2] * up[2], along = up[0] / Math.max(0.15, flat), about = (sweep[1] * up[1] + sweep[2] * up[2]) * along * close * (1 - mine) + (w[1] * up[1] + w[2] * up[2]) * along * mine * clamp(flat * 4 - 0.6, 0, 1);
     // A and D while the stick key is held: each asks for bank on top of the turn already being held, at once and faster the longer it is down
@@ -130,7 +131,7 @@ export class Instructor {
     if (ask) this.owed = clamp(this.owed + (ask * (0.6 + 1.6 * Math.abs(hand.roll)) - (w[0] - about)) * dt, ask > 0 ? 0 : -0.12, ask > 0 ? 0.12 : 0);
     else if (this.owed) { const way = Math.sign(this.owed); this.owed = way * Math.max(0, way * (this.owed - (w[0] - about) * dt)); }
     if (keyed) this.p = clamp(this.p, w[0] - 0.6, w[0] + 0.6); // never far ahead of what the aircraft is doing, or it would roll on after the key is up
-    const push = clamp((pWant + (ground ? 0 : about) + 5 * this.owed + ask * 0.6 - this.p) * 14, -9, 9); this.dp += (push - this.dp) * Math.min(1, dt * 26); this.p += this.dp * dt;
+    const push = clamp((pWant + (ground ? 0 : about) + 5 * this.owed + ask * 0.6 - this.p) * 14 * able, -9 * able, 9 * able); this.dp += (push - this.dp) * Math.min(1, dt * 26 * able); this.p += this.dp * dt;
     if (hand.roll && !keyed) { this.p = w[0]; this.dp = 0; }
 
     // path rates already being flown

@@ -43,6 +43,15 @@ export const fw190Book: Book = {
   fails: { grade: 'borrowed', source: WT190 + ', weight not stated, taken as 4,000 kg', g: 13, kg: 4000 },
   failsDown: { grade: 'borrowed', source: WT190 + ', weight not stated, taken as 4,000 kg', g: 7, kg: 4000 },
 };
+const REPUBLIC = 'P-47 pilot\'s handbook, as given in A2A Simulations\' manual';
+export const p47Book: Book = {
+  dive: { grade: 'quoted', source: REPUBLIC + ': 500 mph, and never over 400 mph above 25,000 ft', steps: true, rows: [[7620, 805], [20000, 644]] },
+  flaps: { grade: 'quoted', source: REPUBLIC + ': 195 mph. War Thunder clears less than full flap for more on its D-22: 498 km/h up to a third, 469 up to half', rows: [[0.34, 498], [0.5, 469], [1, 314]] },
+  wheels: { grade: 'quoted', source: REPUBLIC + ': 200 mph, never over 250', kmh: 322 },
+  safe: { grade: 'quoted', source: 'Republic: "at 12,000 lb it can pull 8 g", second hand', g: 8, kg: 5443 },
+  fails: { grade: 'estimated', source: 'the safe load over the usual American factor of 1.5. War Thunder gives its D-22 about 13', g: 12, kg: 5443 },
+  failsDown: { grade: 'borrowed', source: 'wiki.warthunder.com, P-47D-22-RE, weight not stated, taken as 5,443 kg', g: 6, kg: 5443 },
+};
 /** load it was built to carry at this weight, pushing (g below 0) or pulling, as a positive number. No design load for pushing was found: the failing one over the usual factor of 1.5 */
 export const safeLoad = (b: Book, g: number, kg: number) => (g < 0 ? b.failsDown.g / 1.5 * b.failsDown.kg / kg : b.safe.g * b.safe.kg / kg);
 /** the same for the load where it breaks */

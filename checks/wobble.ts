@@ -4,8 +4,9 @@ import { unit, type V3 } from '../src/sim/math';
 import { spitfire } from '../src/vehicles/spitfire';
 import { bf109 } from '../src/vehicles/bf109';
 import { fw190 } from '../src/vehicles/fw190';
+import { p47 } from '../src/vehicles/p47';
 let bad = 0; const deg = 57.2958;
-for (const make of [spitfire, bf109, fw190]) for (const V of [95, 130]) for (const [drop, side] of [[-2, 0], [-5, 0.5], [-10, 1], [-20, 1], [-24, 4], [8, 0.5]]) {
+for (const make of [spitfire, bf109, fw190, p47]) for (const V of [95, 130]) for (const [drop, side] of [[-2, 0], [-5, 0.5], [-10, 1], [-20, 1], [-24, 4], [8, 0.5]]) {
   const { m, run } = rig(make(), 2500, V, 1); run(3, () => unit([1, 0.02, 0])); const E0 = m.pos[1] + m.speed ** 2 / 19.61, p0 = Math.asin(m.R[3]) * deg;
   const a = (p0 + drop) / deg, h = side / deg, aim: V3 = [Math.cos(a) * Math.cos(h), Math.sin(a), Math.cos(a) * Math.sin(h)]; let bank = 0, turns = 0, qturns = 0, way = 0, qway = 0, there = 0, low = 9, high = -9;
   run(5, () => aim, (t) => {

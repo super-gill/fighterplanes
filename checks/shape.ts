@@ -8,6 +8,9 @@ import { spitfire } from '../src/vehicles/spitfire';
 import type { Blueprint, Foil } from '../src/sim/parts';
 import { bf109 } from '../src/vehicles/bf109';
 import { fw190 } from '../src/vehicles/fw190';
+import { p47 } from '../src/vehicles/p47';
+import { p47 as draw47 } from '../src/render/p47';
+import * as thunder from './shapes/p47d';
 import * as nine from './shapes/spitfire9';
 import * as gustav from './shapes/bf109g6';
 import * as anton from './shapes/fw190a5';
@@ -21,6 +24,7 @@ const cases: Case[] = [
   { sim: bf109(), draw: draw109, real: gustav, fin: -4.8, rudder: -6, deep: 1, span: 9.924, length: 9.02 },
   // the silhouette's wing is 1.8% shallower than the 2.30 m the handbook gives at the body
   { sim: fw190(), draw: draw190, real: anton, fin: -4.98, rudder: -6.1, deep: 1.018, span: 10.506, length: 9.0, guns: 'MG' },
+  { sim: p47(), draw: draw47, real: thunder, fin: -5.8, rudder: -7, deep: 1 / 1.022, span: 12.43, length: 11.02, guns: '.50' },
 ];
 function look({ sim, draw, real: { side, plan, wing, tail }, fin: FIN, rudder, deep, span: SPAN, length: LENGTH, guns }: Case) {
 const kit = draw(sim); console.log(`\n${sim.name}`);
@@ -69,6 +73,7 @@ size('tailplane with the part inside the body, m2', area('tailplane', 1) + 2 * h
 for (const f of foils) if (f.group === 'wing' && f.at[2] > 0.8) { const [lo, hi] = cut(wings, 2, f.at[2], 0), quarter = hi - (hi - lo) / 4; say(Math.abs((hi - lo) / f.chord - 1) < 0.06 && Math.abs(quarter - f.at[0]) < 0.12, `${f.id}: chord ${(hi - lo).toFixed(2)} drawn, ${f.chord.toFixed(2)} flown; quarter chord ${((quarter - f.at[0]) * 100).toFixed(0)} cm apart`); }
 // wheels up: how far they stand out of the wing
 for (const l of kit.legs) {
+  if (!l.at[2]) continue; // a tail wheel goes into the body
   const q = new Quaternion().setFromAxisAngle(new Vector3(...l.axis), l.angle); let out = 0;
   for (let i = 0; i < l.skin.pos.length; i += 3) { const v = new Vector3(l.skin.pos[i], l.skin.pos[i + 1], l.skin.pos[i + 2]).applyQuaternion(q), x = v.x + l.at[0], y = v.y + l.at[1], z = v.z + l.at[2]; let skin = Infinity; for (const p of kit.pieces) if (p.id?.startsWith('wing') && !p.hinge) skin = Math.min(skin, under(p.skin.pos, x, z)); if (skin < Infinity) out = Math.max(out, skin - y); }
   if (!Number.isFinite(out) || !kit.pieces.some((p) => p.id?.startsWith('wing') && under(p.skin.pos, l.at[0], l.at[2]) < Infinity)) continue; // not one that folds into the wing

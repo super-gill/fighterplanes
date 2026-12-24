@@ -8,8 +8,9 @@ import { Chase } from '../src/game/chase';
 import { spitfire } from '../src/vehicles/spitfire';
 import { bf109 } from '../src/vehicles/bf109';
 import { fw190 } from '../src/vehicles/fw190';
+import { p47 } from '../src/vehicles/p47';
 let bad = 0; const deg = 57.2958, say = (ok: boolean, t: string) => { console.log(`  ${ok ? 'ok ' : 'BAD'} ${t}`); if (!ok) bad++; };
-for (const make of [spitfire, bf109, fw190]) for (const look of [false, true]) {
+for (const make of [spitfire, bf109, fw190, p47]) for (const look of [false, true]) {
   const { m, w, pilot, run } = rig(make(), 2500, 115, 1.1), c = new Chase(), name = `${make().name}${look ? ', C held' : ''}`; run(2, () => unit([1, 0.02, 0])); c.reset([m.R[0], m.R[3], m.R[6]]);
   const bank = () => Math.atan2(-m.R[5], m.R[4]) * deg, off = () => Math.acos(clamp(dot(c.aim, [m.R[0], m.R[3], m.R[6]]), -1, 1)) * deg;
   let gs = 0, n = 0, full = 9, b0 = 0, wander = 0, rollMost = 0, gJerk = 0, last = 0, end = 0, before = 0, wide = 0, late = 0;
@@ -31,7 +32,7 @@ for (const make of [spitfire, bf109, fw190]) for (const look of [false, true]) {
   say(full < 0.8 && wander < 25 && rollMost < 100 && end < 1.5, `${name}: S held gives full lift in ${full.toFixed(2)} s, ${(gs / n).toFixed(1)} g, bank wanders ${wander.toFixed(0)}, aim rides ${wide.toFixed(0)} ahead; let go: rolls at ${rollMost.toFixed(0)} deg/s at most, g changes at ${gJerk.toFixed(0)} a second (from ${before.toFixed(1)}), then ${end.toFixed(1)} off a moving aim`);
 }
 // while the stick key is held the roll is the player's: the bank stays where A and D put it, wherever the mouse is looking, and on letting go the mouse takes over without a jerk
-for (const make of [spitfire, bf109, fw190]) for (const roll of [1, -1]) {
+for (const make of [spitfire, bf109, fw190, p47]) for (const roll of [1, -1]) {
   const banks: number[][] = []; let unasked = 0, jump = 0, slow = 0, tapped = 0;
   for (const look of [0, 1.2, -1.2, 2.6]) {
     const { m, w, pilot, run } = rig(make(), 3000, 140, 1.1), seen: number[] = []; run(1, () => unit([1, 0.02, 0])); let last = 0, there = 99, aim = unit([1, 0.02, 0]), was = 0;
@@ -48,7 +49,7 @@ for (const make of [spitfire, bf109, fw190]) for (const roll of [1, -1]) {
 }
 // a tap of A or D counts, level or in a steep climbing or diving turn: it adds bank to what the turn would have had without it. And a long roll stops where it is let go
 // (the same tap gives more on the 190, which rolls half as fast again as the other two)
-for (const make of [spitfire, bf109, fw190]) {
+for (const make of [spitfire, bf109, fw190, p47]) {
   const gains: number[] = []; let back = 0; const secs = 1 / 60;
   for (const slope of [0, 0.75, -0.75]) for (const side of [1, -1]) for (const tap of [1, -1]) {
     const roll = [0, 0]; for (const with1 of [0, 1]) {

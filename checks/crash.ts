@@ -10,12 +10,13 @@ import { Instructor } from '../src/pilot/instructor';
 import { spitfire } from '../src/vehicles/spitfire';
 import { bf109 } from '../src/vehicles/bf109';
 import { fw190 } from '../src/vehicles/fw190';
+import { p47 } from '../src/vehicles/p47';
 import { truck } from '../src/vehicles/truck';
 import { belt151 } from '../src/vehicles/materials';
 import { lines, rows } from '../src/game/debrief';
 
 let bad = 0; const say = (ok: boolean, t: string) => { console.log(`  ${ok ? 'ok ' : 'BAD'} ${t}`); if (!ok) bad++; };
-const field = { height: () => 0, firm: () => 0.6 }, runway = { height: () => 0, firm: () => 1 }, all = [['Spitfire', spitfire], ['Bf 109', bf109], ['Fw 190', fw190]] as const, DEG = Math.PI / 180;
+const field = { height: () => 0, firm: () => 0.6 }, runway = { height: () => 0, firm: () => 1 }, all = [['Spitfire', spitfire], ['Bf 109', bf109], ['Fw 190', fw190], ['P-47', p47]] as const, DEG = Math.PI / 180;
 /** let one fly into the ground, nose along its path or held `up`, and see what comes of it */
 function hit(make: () => Blueprint, v: number, down: number, secs: number, o: { up?: number; bank?: number; throttle?: number; ground?: typeof field; seed?: number; before?: (m: Machine, w: World) => void } = {}) {
   const w = new World(o.ground ?? field, o.seed ?? 1), a = down * DEG, m = new Machine(make(), [0, 5, 0], attitude(0, o.up ?? -a, o.bank ?? 0), [v * Math.cos(a), -v * Math.sin(a), 0]).vary(dice(o.seed ?? 1)); if (!m.foils.length) m.pos[1] = 3; else m.running(0.9, 85); m.inputs.throttle = o.throttle ?? 0; w.machines.push(m); o.before?.(m, w);

@@ -1,6 +1,6 @@
 # What limits these aircraft
 
-Spitfire LF Mk IX (full span, Merlin 66, +18 lb), Bf 109 G-6 (spring 1943, DB 605 A, no gun pods) and Fw 190 A-5 (early 1943, BMW 801 D-2, four 20 mm, no rack).
+Spitfire LF Mk IX (full span, Merlin 66, +18 lb), Bf 109 G-6 (spring 1943, DB 605 A, no gun pods) and Fw 190 A-5 (early 1943, BMW 801 D-2, four 20 mm, no rack). The P-47D-10 has [its own section](#p-47d-10).
 
 **Grade:** *published* was read in the document itself, or in a transcription or tables taken straight from it. *Quoted* is second hand, usually a forum post naming a document. *War Thunder* is that game's own figure for the same aircraft, used where no real one was found (Jason's choice). *Estimated* has no source, or a different aircraft's.
 **State:** *in* works in the game, *data* is stored in `src/vehicles/book.ts` and warned about, and breaks nothing by itself, *partly* and *not yet* say what they say.
@@ -88,6 +88,27 @@ Each supply is drawn from the bottom of a vessel. When load stops holding the li
 | AI pilots | plan their pull by what they can hold | in 6 hours of simulated fighting only 6 passed out, all from heavy blood loss |
 | Red out | -3 g for 5 s is the usual limit. Published [10] | in |
 
+## P-47D-10
+
+October 1943, R-2800-63, water injection, 56 inHg. The states are as in the tables above.
+
+| Limit | Figure | State |
+|---|---|---|
+| Safe diving speed, indicated | 500 mph, and 400 above 25,000 ft. Quoted from the handbook [24] | data |
+| Mach number | drag rises from Mach 0.69 and the wing lifts less from Mach 0.3 on. Published [25] | in |
+| Design load | 8 g at 12,000 lb. Quoted from Republic | data |
+| Load where the wing fails | 12 g at 12,000 lb, about 10.5 at full weight. Estimated: the safe load times 1.5. War Thunder has about 13 for the D-22 | in |
+| The same, pushing | about -6 g. War Thunder | in |
+| Flaps | 195 mph all the way. Quoted [24]. 498 km/h to a third and 469 to a half, War Thunder | warned about, and flaps are blown back |
+| Wheels down | 200 mph. Quoted [24] | in |
+| Full power | 5 minutes, 2,700 rpm, 56 inHg with water. The tank holds 15 US gallons, about 8 minutes | in |
+| Water gone | power falls by about an eighth, by itself | in |
+| Turbo | 22,000 rpm at most, reached at about 31,000 ft; above that the power falls away. Published [26] | in |
+| Cylinder heads | 232 C for good, 260 at most. From memory of the R-2800's manuals, not checked | in |
+| Upside down | direct from the bottom of the tanks: oil 7 s, fuel 15 s. Estimated | in |
+
+In the sim a dive at 63 degrees from 31,000 ft reaches Mach 0.83, and it levels out again about 2,700 ft below where the pull starts. Real P-47s had trouble pulling out above about Mach 0.75, because the tail lost its bite and the nose wanted to drop. That nose heaviness is **not modelled**, so ours comes out of a fast dive more willingly than the real one. The handbook tells the pilot to allow 12,000 ft.
+
 ## Agreed, not built yet
 
 Guns jamming under G or freezing; gyro gunsight and instruments toppling; canopy misting after a dive; carburettor and wing icing; tank order and drop tanks; warm-up; fuel and ammunition already change weight and balance.
@@ -117,3 +138,6 @@ Guns jamming under G or freezing; gyro gunsight and instruments toppling; canopy
 21. Focke-Wulf dive trial of W.Nr. 0022, 24 September 1943: wwiiaircraftperformance.org/fw190/fw190-0022-dive.html
 22. War Thunder's figures for the Fw 190 A-5. Weights are not stated, taken as 4,000 kg
 23. Focke-Wulf's handbook for the A-5 and A-6, D.(Luft)T.2190
+24. P-47 pilot's handbook, as given in the manual of A2A Simulations' P-47
+25. NACA ACR L6B21 (wing drag in flight), ACR L4I27 (highest lift against Mach) and ACR 5D20 (wind tunnel): ntrs.nasa.gov
+26. Wright Field report Eng-47-1652-A, 11 October 1943: wwiiaircraftperformance.org/p-47/p-47.html

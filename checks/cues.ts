@@ -6,10 +6,11 @@ import { cues } from '../src/game/cues';
 import { Advice, words, type Word } from '../src/game/advice';
 import { Diary } from '../src/game/diary';
 import { warnings } from '../src/game/debrief';
-import { spitfireBook, bf109Book, fw190Book, safeLoad } from '../src/vehicles/book';
+import { spitfireBook, bf109Book, fw190Book, p47Book, safeLoad } from '../src/vehicles/book';
 import { spitfire } from '../src/vehicles/spitfire';
 import { bf109 } from '../src/vehicles/bf109';
 import { fw190 } from '../src/vehicles/fw190';
+import { p47 } from '../src/vehicles/p47';
 import { rig } from './_lab';
 
 let bad = 0; const say = (ok: boolean, t: string) => { console.log(`  ${ok ? 'ok ' : 'BAD'} ${t}`); if (!ok) bad++; };
@@ -21,7 +22,7 @@ let bad = 0; const say = (ok: boolean, t: string) => { console.log(`  ${ok ? 'ok
   say(Math.abs(60 / pull.rate - 3) < 0.3, `tensed at 5 g: a gasp every ${(60 / pull.rate).toFixed(1)} s`);
 }
 // 2. creaking begins at the design load and not before
-for (const [name, make, book] of [['Spitfire', spitfire, spitfireBook], ['Bf 109', bf109, bf109Book], ['Fw 190', fw190, fw190Book]] as const) {
+for (const [name, make, book] of [['Spitfire', spitfire, spitfireBook], ['Bf 109', bf109, bf109Book], ['Fw 190', fw190, fw190Book], ['P-47', p47, p47Book]] as const) {
   const calm = rig(make(0.6), 2000, 125, 1.1); let most = 0; calm.run(30, (t) => unit([Math.cos(t * 0.2), 0.05, Math.sin(t * 0.2)]), () => { most = Math.max(most, cues(calm.m, book).creak); });
   const { m, w, run } = rig(make(0.6), 2500, 165, 1.1); run(2, () => unit([1, 0, 0])); let first = 0, loud = 0, top = 0, wrong = 0; const safe = safeLoad(book, 1, m.mass);
   for (let i = 0; i < RATE * 4; i++) { m.inputs.pitch = Math.min(1, i / RATE); w.step(); const c = cues(m, book).creak, g = m.load[1]; if (c && !first) first = g; if (g > safe && !c) wrong++; loud = Math.max(loud, c); top = Math.max(top, g); }

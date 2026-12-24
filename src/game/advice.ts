@@ -38,6 +38,9 @@ export function words(m: Machine, body: Body, book: Book | undefined, miles = fa
       const next = e.feeds.filter((f) => !f.dry && f.part.lasts > 2 && f.left < 0.75).sort((a, b) => a.left * a.part.lasts - b.left * b.part.lasts)[0];
       if (next) say('soon', false, `${{ fuel: 'Fuel', oil: 'Oil', coolant: 'Coolant' }[next.part.what]} runs out in ${Math.ceil(next.left * next.part.lasts)} s`, 'The engine is not built to run upside down. What is in the pipes is all it has until you return to positive G.', { title: 'Engine about to run dry upside down' });
     }
+    const j = e.part.inject, t = e.part.turbo?.part;
+    if (j && e.running && !e.wet && (m.inputs[e.part.throttle] ?? 0) > j.from) say('injection', false, `No ${j.store} left`, `Full power needs ${j.store} sprayed into the engine. Without it you get no more than 100% throttle gives.`);
+    if (t && m.dead[m.index[t]]) say('turbo', true, 'Turbo knocked out', 'The engine now breathes the air as it comes. It still pulls well low down, and gets weaker the higher you are. Stay low.', { now: 'Stay low' });
     const h = e.part.heat;
     if (e.temp > h.limit) say('heat', true, 'Engine overheating', `It is losing power for good. Throttle back and fly faster, so more air goes through the ${h.fins ? 'cowling' : 'radiators'}.`, { now: 'Throttle back', much: e.temp }); else if (e.temp > h.limit - 4) say('heat', false, 'Engine nearly too hot', 'Throttle back a little, or level off and let the speed build.', { much: e.temp });
     for (const r of e.ratings) {
@@ -45,7 +48,8 @@ export function words(m: Machine, body: Body, book: Book | undefined, miles = fa
       if (fullPower(e.part, r.part)) {
         if (left <= 0) say('boost', true, 'Full power held too long', `This engine is cleared for ${mins(r.part.for)} at a time. It is now wearing and losing power for good. Bring the throttle back to 100%.`, { now: 'Throttle back to 100%' });
         else if (left < 30) say('boost', false, `Full power: ${Math.ceil(left)} s left`, `This engine is cleared for ${mins(r.part.for)} at a time. Bring the throttle back to 100% to rest it.`, { title: 'Full power nearly used up' });
-      } else if (left <= 0) say('speed', true, 'Engine turning too fast', 'The airscrew is driving the engine past its limit and wearing it out. Throttle back and slow down.', { now: 'Throttle back' });
+      } else if (r.part.by === 'turbo') { if (left <= 0) say('turbo', true, 'Turbo spinning too fast for too long', `In air this thin it has to race, which it may for ${mins(r.part.for)}. Throttle back or come down to rest it.`, { now: 'Throttle back' }); }
+      else if (left <= 0) say('speed', true, 'Engine turning too fast', 'The airscrew is driving the engine past its limit and wearing it out. Throttle back and slow down.', { now: 'Throttle back' });
     }
   }
   if (book && !m.touching) {
