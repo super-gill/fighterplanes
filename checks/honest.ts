@@ -2,6 +2,7 @@
 import { readFileSync, readdirSync } from 'fs';
 import { World, RATE } from '../src/sim/world';
 import { Machine } from '../src/sim/machine';
+import { finished, failing } from '../src/sim/fate';
 import { attitude, unit } from '../src/sim/math';
 import { spitfire } from '../src/vehicles/spitfire';
 import { bf109 } from '../src/vehicles/bf109';
@@ -16,6 +17,29 @@ const banned = /\b(aircraft|a(ir|ero)plane|plane|fighter|wings?|fuselage|cockpit
 for (const f of readdirSync('src/sim')) {
   const t = readFileSync('src/sim/' + f, 'utf8'), hit = t.match(banned), out = [...t.matchAll(/from '([^']+)'/g)].filter((m) => !/^\.\/\w+$/.test(m[1]));
   say(!hit && !out.length, `src/sim/${f} does not know what it is moving${hit ? `: says "${hit[0]}"` : ''}${out.length ? ': imports from outside' : ''}`);
+}
+// 1b. what the core knows by name are kinds of thing, never a part, control or supply of one vehicle
+const strings = (t: string) => new Set([...t.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '').matchAll(/'([^'\n]*)'|"([^"\n]*)"|\.(?:supplyBy|inputs)\.(\w+)/g)].map((m) => m[1] ?? m[2] ?? m[3]));
+{
+  const plans = [spitfire(), bf109(), truck()], names = new Set(plans.flatMap((p) => [p.name, ...[...p.parts, ...p.actuators, ...p.stores, ...p.shafts, ...(p.supplies ?? []), ...(p.needs ?? [])].map((k) => k.id), ...p.actuators.map((a) => a.input)]));
+  for (const k of ['fuel', 'oil', 'coolant', 'cut']) names.delete(k); // what motors drink, and the shutting of valves: parts.ts defines these for every machine
+  const all = (dir: string) => readdirSync(dir).filter((f) => f.endsWith('.ts')).map((f) => `${dir}/${f}`), found = (files: string[]) => files.flatMap((f) => [...strings(readFileSync(f, 'utf8'))].filter((k) => names.has(k)).map((k) => `${f} says "${k}"`));
+  const core = found(all('src/sim')); say(!core.length, `the core uses none of the ${names.size} names in the plans${core.length ? ': ' + core.join(', ') : ''}`);
+  // 1c. and the other way round: outside the core nobody moves, mends, breaks or stops a machine. They have its inputs, and may ask
+  const own = new Set(Object.keys(new Machine(truck(), [0, 1, 0], attitude(0)))), state = /\b(?:m|me|him|who)\.(?!inputs\b)(\w+)(?:\.\w+|\[[^\]]*\])*\s*(?:[-+*/]?=(?![=>])|\+\+|--)/g, force = /\b(?:m|me|him|who)\.(hurt|weaken|pierce|ignite|lose|step)\(/g;
+  const poke = [...all('src/pilot'), ...all('src/game'), ...all('src/render'), 'src/main.ts'].flatMap((f) => { const t = readFileSync(f, 'utf8'); return [...[...t.matchAll(state)].filter((k) => own.has(k[1])), ...t.matchAll(force)].map((k) => `${f} has "${k[0].trim()}"`); });
+  say(!poke.length, `outside the core nothing touches a machine but its inputs${poke.length ? ': ' + poke.join(', ') : ''}`);
+  // 1d. whoever flies must not lean on the parts of one aircraft either
+  const parts = new Set(plans.flatMap((p) => p.parts.map((k) => k.id))), lean = all('src/pilot').flatMap((f) => [...strings(readFileSync(f, 'utf8'))].filter((k) => parts.has(k)).map((k) => `${f} says "${k}"`));
+  say(!lean.length, `the pilots know no part by name${lean.length ? ': ' + lean.join(', ') : ''}`);
+}
+// 1e. people and endings work on something they were not written for
+{
+  const p = truck(); p.supplies = [{ id: 'sap', full: 5, least: 0.6, leak: 3e-4, vital: { part: 'driver', below: 0.5 }, through: [{ part: 'driver' }] }]; p.crew = { blood: 'sap', holds: ['yaw'] }; p.needs = [{ id: 'axle', parts: ['wheel FL'], off: true, final: true }, { id: 'gearbox', parts: ['engine'] }];
+  const make = () => { const w = new World(flat), m = new Machine(p, [0, 1, 0], attitude(0)); w.machines.push(m); return { w, m }; }, ends: string[] = [];
+  for (const [part, by] of [['wheel FL', finished], ['engine', failing], ['driver', finished]] as const) { const { w, m } = make(); ends.push(by(m)); m.hurt(m.index[part], 1e4, w); ends.push(by(m)); }
+  const { w, m } = make(); m.pierce(m.index.driver, 60); let slack = false, end = ''; for (let i = 0; i < RATE * 400 && !end; i++) { m.inputs.yaw = 0.2; w.step(); if (m.body!.out && !m.brainless && m.inputs.yaw === 0) slack = true; end = finished(m); }
+  say(ends.join() === ',axle,,gearbox,,crew' && slack && end === 'bled', `a truck with a driver who can bleed and parts it needs: ends by ${ends.filter(Boolean).join(', ')}; wounded, the driver lets go of the wheel first and then dies (${end})`);
 }
 // 2. repeatable
 const go = () => {

@@ -1,6 +1,6 @@
 /** Says in plain words what is holding the player back or about to go wrong, why, and what to do about it. */
 import type { Machine } from '../sim/machine';
-import type { Body } from '../pilot/body';
+import type { Body } from '../sim/body';
 import { diveLimit, flapLimit, type Book } from '../vehicles/book';
 
 export interface Word { id: string; head: string; why: string; bad: boolean; /** news, not a warning: shown for a while when it happens and then left to the list of damage */ once?: boolean }
