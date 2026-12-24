@@ -95,6 +95,8 @@ export class Chase {
     }
     this.fov += ((zoom ? 26 : 70) - this.fov) * (1 - Math.exp(-dt * 12));
   }
+  /** what it is in the middle of, for the recording */
+  state() { return { back: this.back, loose: this.loose, through: !!this.through, aloft: this.aloft }; }
   /** direction and up to draw with */
   eye(): [V3, V3] { return [this.look, this.up]; }
 }

@@ -2,15 +2,31 @@
 import { type V3, add, sub, mul, dot, len, dice } from './math';
 import { airAt, RHO0, G, type Air } from './air';
 import { Machine, type Ground, type Shot, type SimEvent, type Surroundings } from './machine';
-import type { Round as Kind } from './parts';
+import type { Launcher, Round as Kind } from './parts';
 import { strike } from './harm';
 
 export interface Round { from: Machine; kind: Kind; /** m/s it left at */ speed: number; pos: V3; was: V3; vel: V3; age: number }
 
 export const RATE = 240;
+/** Somebody taking notes. They may look at everything and touch nothing. */
+export interface Watcher {
+  fired(r: Round, l: Launcher): void;
+  /** 0 fell away, 1 hit `whom`, 2 met the ground */
+  ended(r: Round, how: 0 | 1 | 2, whom: Machine | null): void;
+  /** everything has moved, and whatever happened is still in `events` */
+  tick(w: World): void;
+}
+/** One step of a round through the air. */
+export function coast(r: Round, dt: number, air: Air) {
+  const p = r.kind, v = r.vel, sp = len(v); airAt(r.pos[1], air);
+  const k = 1 - Math.min(0.5, 0.5 * air.rho * sp * p.drag / p.mass * dt);
+  r.was[0] = r.pos[0]; r.was[1] = r.pos[1]; r.was[2] = r.pos[2];
+  v[0] *= k; v[1] = v[1] * k - G * dt; v[2] *= k;
+  r.pos[0] += v[0] * dt; r.pos[1] += v[1] * dt; r.pos[2] += v[2] * dt; r.age += dt; return sp;
+}
 export class World implements Surroundings {
   machines: Machine[] = []; rounds: Round[] = []; shots: Shot[] = []; events: SimEvent[] = [];
-  time = 0; random: () => number; breeze: V3 = [0, 0, 0];
+  watcher?: Watcher; time = 0; random: () => number; breeze: V3 = [0, 0, 0];
   private air: Air = { rho: RHO0, p: 0, T: 0, a: 0 };
   constructor(readonly ground: Ground, seed = 1) { this.random = dice(seed); }
   wind(p: V3): V3 { void p; return this.breeze; }
@@ -20,29 +36,25 @@ export class World implements Surroundings {
     const dt = 1 / RATE; this.time += dt;
     for (const m of this.machines) if (m.awake) m.step(dt, this);
     this.bump(dt);
-    for (const s of this.shots) this.rounds.push({ from: s.from, kind: s.round, speed: s.round.speed ?? s.launcher.speed, pos: s.pos, was: [...s.pos], vel: s.vel, age: 0 });
+    for (const s of this.shots) { const r: Round = { from: s.from, kind: s.round, speed: s.round.speed ?? s.launcher.speed, pos: s.pos, was: [...s.pos], vel: s.vel, age: 0 }; this.rounds.push(r); this.watcher?.fired(r, s.launcher); }
     this.shots.length = 0;
-    this.fly(dt);
+    this.fly(dt); this.watcher?.tick(this);
   }
 
   private fly(dt: number) {
     let keep = 0;
     for (const r of this.rounds) {
-      const p = r.kind, v = r.vel, sp = len(v); airAt(r.pos[1], this.air);
-      const k = 1 - Math.min(0.5, 0.5 * this.air.rho * sp * p.drag / p.mass * dt);
-      r.was[0] = r.pos[0]; r.was[1] = r.pos[1]; r.was[2] = r.pos[2];
-      v[0] *= k; v[1] = v[1] * k - G * dt; v[2] *= k;
-      r.pos[0] += v[0] * dt; r.pos[1] += v[1] * dt; r.pos[2] += v[2] * dt; r.age += dt;
-      if (r.age > p.life) continue;
+      const p = r.kind, sp = coast(r, dt, this.air);
+      if (r.age > p.life) { this.watcher?.ended(r, 0, null); continue; }
       let hit = false;
       for (const m of this.machines) {
         if (m === r.from) continue;
         const d = sub(r.pos, m.pos), reach = m.reach + sp * dt;
         if (dot(d, d) > reach * reach) continue;
-        if (strike(r, m, this)) { hit = true; break; }
+        if (strike(r, m, this)) { hit = true; this.watcher?.ended(r, 1, m); break; }
       }
       if (hit) continue;
-      if (r.pos[1] < 2500 && r.pos[1] < this.ground.height(r.pos[0], r.pos[2])) { this.events.push({ type: 'ground', pos: [...r.pos], blast: p.blast ?? 0 }); continue; }
+      if (r.pos[1] < 2500 && r.pos[1] < this.ground.height(r.pos[0], r.pos[2])) { this.events.push({ type: 'ground', pos: [...r.pos], blast: p.blast ?? 0 }); this.watcher?.ended(r, 2, null); continue; }
       this.rounds[keep++] = r;
     }
     this.rounds.length = keep;

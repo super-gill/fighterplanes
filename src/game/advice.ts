@@ -47,7 +47,7 @@ export function words(m: Machine, body: Body, book: Book | undefined, miles = fa
   return out.sort((a, b) => +b.bad - +a.bad);
 }
 
-const and = (l: string[]) => (l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} and ${l[l.length - 1]}`), sideOf = (id: string) => (/\bR\d?$/.test(id) ? 'right' : /\bL\d?$/.test(id) ? 'left' : ''), plainly = (id: string) => { const s = sideOf(id); return s ? `${s} ${id.replace(/ [RL]\d?$/, '')}` : id; };
+export const and = (l: string[]) => (l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} and ${l[l.length - 1]}`), sideOf = (id: string) => (/\bR\d?$/.test(id) ? 'right' : /\bL\d?$/.test(id) ? 'left' : ''), plainly = (id: string) => { const s = sideOf(id); return s ? `${s} ${id.replace(/ [RL]\d?$/, '')}` : id; };
 /** what a supply works on this aircraft, read off its plan */
 function users(m: Machine, id: string) {
   const out = m.plan.actuators.filter((a) => a.by?.includes(id)).map((a) => ({ vents: 'radiator flaps', gear: 'raising the wheels', 'brake R': 'brakes', 'brake L': '' }[a.id] ?? a.id)).filter(Boolean);

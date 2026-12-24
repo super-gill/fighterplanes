@@ -35,6 +35,8 @@ export class View {
     const t = this.sun.target.position.set(centre[0] - eye[0], centre[1] - eye[1], centre[2] - eye[2]); this.sun.position.set(t.x - 230, t.y + 470, t.z - 300); this.sun.target.updateMatrixWorld();
     this.gl.render(this.scene, c);
   }
+  /** Only the holes, for hits that are over: nothing flashes. The aircraft must have been drawn once. */
+  mark(e: SimEvent) { if (e.type === 'hit') this.models.get(e.who)?.hole(e.at, e.way, e.bore, e.blast); }
   /** Where a world point lands on a w by h screen, or null when behind. */
   project(p: V3, eye: V3, w: number, h: number): [number, number] | null { const v = new THREE.Vector3(p[0] - eye[0], p[1] - eye[1], p[2] - eye[2]).applyMatrix4(this.camera.matrixWorldInverse); if (v.z > -0.5) return null; v.applyMatrix4(this.camera.projectionMatrix); return [(v.x + 1) / 2 * w, (1 - v.y) / 2 * h]; }
 }

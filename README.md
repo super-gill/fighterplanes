@@ -21,6 +21,15 @@ The bottom left corner of the game says which build it is: `LIVE` for the publis
 - `src/vehicles/` vehicles as data: Spitfire LF Mk IX, Bf 109 G-6, and a truck to keep the engine honest.
 - `src/pilot/` `instructor.ts` turns an aim direction into stick and rudder. `pilot.ts` is the AI, which only picks an aim point, a throttle and a trigger.
 
+Every flight is recorded as it happens (`recorder.ts`, `track.ts`; `replay.ts` runs one again) and can be gone through afterwards: J in the game, or `src/game/after.ts`. Nothing leaves the player's computer unless they save it and send it.
+
+    node tools/flight.mjs flight.json                        what happened, in words
+    node tools/flight.mjs flight.json at 83.2                everything known about one moment
+    node tools/flight.mjs flight.json hands 80 90            every key, mouse movement and message, in order
+    node tools/flight.mjs flight.json table 0 80 90 0.1 y ias gy in.pitch act.elevator    figures of machine 0 as CSV
+    node tools/flight.mjs flight.json picture 80 90 0.05     aim, camera and keys as the player had them, as CSV
+    node tools/flight.mjs flight.json columns                what there is to ask for
+
 How it feels to fly has checks of its own: `limits` compares the instructor with the best the airframe can do, `wobble` lowers the nose, `handover` goes from a held key to the mouse, `camera` watches the view through loops, scissors and looking around, `smooth` replays hand movements. In the game, F3 shows frame rate, controls and what limits the aircraft.
 - `src/render/` three.js. The eye stays at the origin and the world moves past it. `spitfire.ts` and `bf109.ts` draw the aircraft from measured sizes with the tools in `kit.ts`; `checks/shape.ts` compares them with the outlines of the real ones and with the ones the sim flies. The 109's slats are drawn sliding out as the angle of attack rises; the angles are an estimate, and the sim itself treats them as a higher stalling angle.
 - `src/game/`, `src/main.ts` ground, camera, figures on screen, sound, menu.
