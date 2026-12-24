@@ -8,8 +8,9 @@ import { bf109 } from '../src/vehicles/bf109';
 import { belt131, belt151, belt303, beltHispano } from '../src/vehicles/materials';
 import { spitfireBook, bf109Book } from '../src/vehicles/book';
 import { words, damage } from '../src/game/advice';
-import { Body } from '../src/pilot/body';
-import { hopeless } from '../src/pilot/fate';
+import { Body } from '../src/sim/body';
+import { failing } from '../src/sim/fate';
+import { ended } from '../src/game/ends';
 import { Model } from '../src/render/model';
 import { Loose } from '../src/render/torn';
 import { rig, sky } from './_lab';
@@ -78,7 +79,7 @@ for (const [name, make, guns] of [['Bf 109', bf109, [['.303', belt303, 744], ['2
   const row: string[] = []; let middle = 0;
   for (const [from, way] of [['astern', [1, -0.08, 0.05]], ['the side', [0.1, -0.15, 1]]] as [string, V3][]) {
     const n: number[] = [], why = new Map<string, number>();
-    for (let k = 0; k < 40; k++) { const { w, m } = up(make(), 3000, 130, k * 7 + 1); let hits = 0, end = '', j = 0; while (!end && hits < 300 && j < 3000) { const q = () => w.random() + w.random() - 1; shoot(w, m, belt[j++ % belt.length], v0, [-0.8 + 2.2 * q(), 1.1 * q(), 2.4 * q()], way); for (const e of w.events) if (e.type === 'hit') hits++; w.events.length = 0; m.q = attitude(0); m.vel = [130, 0, 0]; m.omega = [0, 0, 0]; end = hopeless(m); } n.push(hits); why.set(end, (why.get(end) ?? 0) + 1); }
+    for (let k = 0; k < 40; k++) { const { w, m } = up(make(), 3000, 130, k * 7 + 1); let hits = 0, end = '', j = 0; while (!end && hits < 300 && j < 3000) { const q = () => w.random() + w.random() - 1; shoot(w, m, belt[j++ % belt.length], v0, [-0.8 + 2.2 * q(), 1.1 * q(), 2.4 * q()], way); for (const e of w.events) if (e.type === 'hit') hits++; w.events.length = 0; m.q = attitude(0); m.vel = [130, 0, 0]; m.omega = [0, 0, 0]; end = ended(failing(m)); } n.push(hits); why.set(end, (why.get(end) ?? 0) + 1); }
     n.sort((a, b) => a - b); middle = n[20]; row.push(`from ${from} ${n[20]} (${n[4]} to ${n[36]}; ${[...why].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([a, b]) => `${a} ${b}`).join(', ')})`);
   }
   say(gun.startsWith('20') ? middle >= 2 && middle <= 12 : middle >= 10 && middle <= 120, `${name} hit by ${gun}: ${row.join('; ')}`);

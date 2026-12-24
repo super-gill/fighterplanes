@@ -3,7 +3,7 @@
  * Rounds and belts are here too, because both sides of a hit have to be measured in the same units.
  */
 import type { V3 } from '../sim/math';
-import type { Lump, Round, Spread, Supply } from '../sim/parts';
+import type { Crew, Lump, Need, Round, Spread, Supply } from '../sim/parts';
 
 /** mm of hard plate that 1 mm is worth. Dural and glass are estimates: a plate of dural has to weigh about as much as the steel it replaces. */
 export const STEEL = 1, DURAL = 0.3, GLASS = 0.2;
@@ -32,6 +32,13 @@ export const blood: Supply = {
   id: 'blood', full: 5, least: 0.6, leak: 3e-4, vital: { part: 'pilot', below: 0.5 },
   through: [{ part: 'pilot' }, { part: "pilot's head" }, { part: "pilot's right arm", share: 0.25 }, { part: "pilot's left arm", share: 0.25 }, { part: "pilot's legs", share: 0.35 }],
 };
+
+export const pilot: Crew = { blood: 'blood', holds: ['pitch', 'roll', 'yaw', 'guns', 'cannon'] };
+/** What an aircraft with one engine cannot fly without. Half a wing gone is a wing gone; with fewer than three of six pieces of elevator it cannot be landed. */
+export const needs = (run: string): Need[] => [
+  { id: 'tail', parts: ['rear body'], off: true, final: true }, { id: 'wing', parts: ['wing R5', 'wing L5'], off: true, final: true },
+  { id: 'elevators', parts: [run], hinges: { on: 'elevator', least: 3 } }, { id: 'engine', parts: ['engine'] }, { id: 'engine', parts: ['airscrew'], off: true },
+];
 
 // ---- rounds. Weights and speeds are published; drag was there before; how much is burst and how much goes through is noted at each
 const rifle = { mass: 0.0113, drag: 0.0000142, life: 2.6, bore: 7.7, size: 1 };

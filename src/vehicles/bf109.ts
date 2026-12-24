@@ -7,7 +7,7 @@
  */
 import type { Blueprint, Build, Section } from '../sim/parts';
 import { DEG, HP, strip, wing } from './shape';
-import { belt131, belt151, blood, box, built, CORE, crew, DURAL, ENGINE, FLESH, FUEL, GLASS, plate, pours } from './materials';
+import { belt131, belt151, blood, box, built, CORE, crew, DURAL, ENGINE, FLESH, FUEL, GLASS, needs, pilot, plate, pours } from './materials';
 
 const root: Section = { slope: 5.85, zero: -1.8 * DEG, stall: 18.5 * DEG, stallNeg: 13 * DEG, soft: 2 * DEG, cd0: 0.0078, cdLift: 0.016, cm: -0.035, mach: 0.7, machLift: 0.16 };
 const slat: Section = { ...root, stall: 20.5 * DEG, soft: 1.6 * DEG, mach: 0.73 };
@@ -50,6 +50,7 @@ export function bf109(fuel = 0.6): Blueprint {
       { id: 'current', full: 1600, least: 0, leak: 10, through: [{ part: 'battery' }], drain: 1, made: { motor: 'engine', by: 'generator', rate: 4, direct: true } },
       blood,
     ],
+    crew: pilot, needs: needs('elevator rods'),
     parts: [
       { kind: 'lump', id: 'body', at: [-1.6, -0.1, 0], mass: 411, size: [6.0, 1.0, 0.7], drag: [0.212, 4.6, 4.2], volume: 2.7, skin: 1.0 * DURAL, zone: { at: [-0.95, 0.02, 0], size: [2.5, 1.1, 0.76] } },
       { kind: 'lump', id: 'radiators', at: [-0.7, -0.45, 0], mass: 80, size: [0.8, 0.25, 2.4], drag: [0.075, 0, 0], dragOn: { on: 'vents', area: 0.17 } },
@@ -63,7 +64,7 @@ export function bf109(fuel = 0.6): Blueprint {
         heat: { cap: 125000, make: 0.52, lose: 1300, wind: 37, limit: 125, vent: { on: 'vents', gain: 0.6 } } },
       { kind: 'rotor', id: 'airscrew', at: [2.14, 0, 0], mass: 185, size: [0.4, 0.7, 0.7], hp: 90, parent: 'engine', shaft: 'crank', spin: 1, radius: 1.5, blades: 3,
         blade: [[0.28, 0.24, 19 * DEG], [0.45, 0.32, 11 * DEG], [0.6, 0.345, 4.2 * DEG], [0.75, 0.325, -2 * DEG], [0.88, 0.265, -6 * DEG], [0.96, 0.17, -8 * DEG]],
-        section: blade, pitch: [23 * DEG, 65 * DEG], pitchRate: 0.3, governor: [[0, 1500 * gear * 0.10472], [0.5, 2100 * gear * 0.10472], [1, 2600 * gear * 0.10472], [1.1, 2800 * gear * 0.10472]], lever: 'throttle', by: 'current' },
+        section: blade, pitch: [23 * DEG, 65 * DEG], pitchRate: 0.3, cruise: 0.64, governor: [[0, 1500 * gear * 0.10472], [0.5, 2100 * gear * 0.10472], [1, 2600 * gear * 0.10472], [1.1, 2800 * gear * 0.10472]], lever: 'throttle', by: 'current' },
       { kind: 'lump', id: 'cowling and oil', at: [1.4, 0, 0], mass: 120, size: [1.6, 0.8, 0.8], skin: 1.0 * DURAL, zone: { at: [1.15, 0, 0], size: [1.7, 1.0, 0.76] } },
       { kind: 'lump', id: 'tank', at: [-1.45, -0.2, 0], mass: 40, size: [0.9, 0.6, 0.6], store: 'fuel' },
       { kind: 'lump', id: 'pilot', at: [-1.05, 0.25, 0], mass: 95, size: [0.45, 0.95, 0.5], hp: 14, stays: true, dense: FLESH, brain: true, zone: { at: [-1.14, 0.23, 0], size: [0.24, 0.55, 0.36] } },

@@ -4,6 +4,7 @@
  */
 import { type V3, type Quat, matFrom, toWorld, toBody, spin, add, sub, mul, dot, cross, len, unit, clamp, table, bell, rough } from './math';
 import { type Air, airAt, RHO0, G } from './air';
+import { Body } from './body';
 import type { Blueprint, Feed, Rating, Part, Foil, Lump, Motor, Rotor, Contact, Launcher, Round, Section, Actuator, Supply } from './parts';
 
 export interface Ground { height(x: number, z: number): number; /** 0 to 1, how firm underfoot */ firm(x: number, z: number): number }
@@ -86,6 +87,8 @@ export class Machine {
   /** normal wash at foil i from unit circulation on foil j */
   private web: Float64Array;
   air: Air = { rho: RHO0, p: 101325, T: 288, a: 340 };
+  /** what load and wounds do to whoever is at the controls; null if nobody is, or to try the machine without that */
+  body: Body | null = null; private beat = 0;
   /** readings */
   speed = 0; ias = 0; alpha = 0; beta = 0; mach = 0; load: V3 = [0, 1, 0]; q̄ = 0; awake = true; touching = false; brainless = false;
   private massAge = 1e9; private storeId: string[];
@@ -122,6 +125,7 @@ export class Machine {
     this.web = this.weave();
     this.weigh();
     if (len(vel) > 5) this.settle();
+    if (plan.crew) { this.body = new Body(); this.live(0); }
   }
 
   /** Make this one its own: strengths strayed from the plan as far as they do between examples of the same thing. Nothing here changes how it moves while whole. */
@@ -132,6 +136,17 @@ export class Machine {
     for (const f of this.foils) for (const h of f.hinges) { h.loose = 1 + s.shake * bell(random); h.rate = 10 * rough(random, 0.35); }
     return this;
   }
+  /** As if it had been running for a while: shafts at a share of rated speed, motors warm, blades set for it. */
+  running(share: number, temp: number) {
+    for (const m of this.motors) { this.shaft(m.part.shaft).omega = share * m.part.rated / m.part.gear; m.temp = temp; }
+    for (const r of this.rotors) r.pitch = r.part.cruise ?? r.pitch;
+  }
+  /** Give an input a value and find what follows it already there. */
+  preset(input: string, value: number) { this.inputs[input] = value; this.plan.actuators.forEach((a, i) => { if (a.input === input) this.act[i] = value; }); }
+  /** Whoever was at the controls has left. */
+  abandon() { this.brainless = true; }
+  /** Sixty times a second is enough for a body. */
+  private live(dt: number) { const k = this.supplyBy[this.plan.crew!.blood]; this.body!.step(dt, this.load[1], k ? k.left / k.part.full : 1); }
 
   /** Start with the air already flowing round it, so it is not hit by a gust on the first tick. */
   settle() {
@@ -326,6 +341,7 @@ export class Machine {
   private F: V3 = [0, 0, 0]; private T: V3 = [0, 0, 0]; private vb: V3 = [0, 0, 0];
 
   step(dt: number, env: Surroundings) {
+    if (this.body?.out) for (const k of this.plan.crew!.holds) this.inputs[k] = 0;
     matFrom(this.q, this.R);
     airAt(this.pos[1], this.air);
     if ((this.massAge += dt) > 0.5) this.weigh();
@@ -350,6 +366,7 @@ export class Machine {
     this.vel[0] += a[0] * k; this.vel[1] += a[1] * k - G * dt; this.vel[2] += a[2] * k;
     this.pos[0] += this.vel[0] * dt; this.pos[1] += this.vel[1] * dt; this.pos[2] += this.vel[2] * dt;
     spin(this.q, w, dt);
+    if (this.body && ++this.beat === 4) { this.beat = 0; this.live(4 * dt); }
   }
 
   private readings(F: V3) {

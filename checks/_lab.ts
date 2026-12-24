@@ -8,6 +8,7 @@ export const sky = { height: () => -1e6, firm: () => 1 };
 const none = { pitch: 0, roll: 0, yaw: 0 };
 export function rig(plan: Blueprint, alt: number, speed: number, throttle = 1.1) {
   const w = new World(sky), m = new Machine(plan, [0, alt, 0], attitude(0, 0.02), [speed, 0, 0]);
+  m.body = null; // what the airframe can do, whoever would pass out doing it
   w.machines.push(m); m.inputs.throttle = throttle; m.shafts[0].omega = 0.95 * m.motors[0].part.rated / m.motors[0].part.gear;
   if (m.rotors[0]) m.rotors[0].pitch = 0.64; // as the game starts it: from flat blades the engine races and they overshoot into their own stall
   const pilot = new Instructor(m);
