@@ -4,6 +4,7 @@ import { unit, type V3, dot, cross, sub, mul } from '../src/sim/math';
 import { Chase } from '../src/game/chase';
 import { spitfire } from '../src/vehicles/spitfire';
 import { bf109 } from '../src/vehicles/bf109';
+import { fw190 } from '../src/vehicles/fw190';
 let bad = 0; const deg = 57.2958, say = (ok: boolean, t: string) => { console.log(`  ${ok ? 'ok ' : 'BAD'} ${t}`); if (!ok) bad++; };
 
 // camera: tilt against the horizon, and how fast it ever turns about its own line of sight
@@ -23,7 +24,7 @@ wave('a whole loop', (t) => (t < 9 ? [0, -8] : [0, 0]), 14, false);
 wave('sideways near the vertical', (t) => (t < 1.0 ? [0, -14] : t < 4 ? [14, 0] : t < 5 ? [0, 12] : [0, 0]), 9, false);
 
 const level = (m: { R: Float64Array }) => Math.asin(m.R[5]) * -deg;
-for (const make of [spitfire, bf109]) {
+for (const make of [spitfire, bf109, fw190]) {
   const name = make().name;
   { // stick and wings held, rudder kicked: NACA measured about 25 degrees of sideslip on a Spitfire Va at low speed
     const { m, w, run } = rig(make(), 1500, 53, 0.3); run(4, () => unit([1, 0.06, 0])); let most = 0; const roll = m.inputs.roll;

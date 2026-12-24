@@ -53,6 +53,11 @@ export const beltHispano: Round[] = [heHispano, sap, { ...heHispano, tracer: tru
 const mg151 = { drag: 0.0001, life: 3, bore: 20, size: 2 };
 const mine: Round = { ...mg151, name: '20 mm mine shell', mass: 0.092, speed: 800, pierce: 3, blast: 18.6, shards: { n: 12, pierce: 2 }, fire: 0.35 };
 export const belt151: Round[] = [mine, { ...mg151, name: '20 mm piercing incendiary', mass: 0.117, speed: 705, pierce: 26, fire: 0.25 }, { ...mg151, name: '20 mm explosive tracer', mass: 0.117, speed: 705, pierce: 6, blast: 3.7, shards: { n: 40, pierce: 5 }, fire: 0.3, tracer: true }];
+/** MG FF/M: the same shells from a shorter case, so slower: mine shell 700 m/s, the ordinary ones 585 (published). Piercing at that speed is worked down from the MG 151's with the square of the speed, an estimate */
+export const beltFFM: Round[] = belt151.map((r) => ({ ...r, speed: r.mass < 0.1 ? 700 : 585, pierce: r.pierce > 10 ? 18 : r.pierce }));
+/** 7.92 mm MG 17: steel cored SmK, 11.5 g at 755 m/s, through about 10 mm at 100 m; the incendiary P is 10.1 g (published). The mix is an estimate */
+const mg17 = { ...rifle, bore: 7.92, mass: 0.0115 }, ap792: Round = { ...mg17, name: '7.92 mm armour piercing', pierce: 11.5 }, inc792: Round = { ...mg17, name: '7.92 mm incendiary', mass: 0.0101, pierce: 3, fire: 0.12 };
+export const belt17: Round[] = [ap792, inc792, ap792, { ...ap792, name: '7.92 mm tracer', tracer: true, fire: 0.03 }];
 /** 13 mm MG 131: piercing 38.5 g, 17 mm at 100 m; explosive 34 g with 3.5% of it burst (published). One of each in turn is an estimate */
 const mg131 = { drag: 0.000037, life: 2.8, bore: 13, size: 1 };
 const ap13: Round = { ...mg131, name: '13 mm armour piercing', mass: 0.0385, speed: 710, pierce: 19 }, he13: Round = { ...mg131, name: '13 mm explosive incendiary', mass: 0.034, speed: 750, pierce: 4, blast: 1.2, shards: { n: 15, pierce: 2.5 }, fire: 0.2 };

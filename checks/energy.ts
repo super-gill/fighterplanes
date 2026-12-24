@@ -6,8 +6,9 @@ import { rig, RATE } from './_lab';
 import { unit, type V3 } from '../src/sim/math';
 import { spitfire } from '../src/vehicles/spitfire';
 import { bf109 } from '../src/vehicles/bf109';
+import { fw190 } from '../src/vehicles/fw190';
 const MPH = 0.44704, FT = 0.3048; let bad = 0;
-for (const [name, plan] of [['Spitfire', () => spitfire(1)], ['Bf 109', () => bf109(1)]] as const) {
+for (const [name, plan] of [['Spitfire', () => spitfire(1)], ['Bf 109', () => bf109(1)], ['Fw 190', () => fw190(1)]] as const) {
   const at = 5000 * FT, out: string[] = [];
   const level = (m: { pos: V3; vel: V3 }): V3 => unit([1, (at - m.pos[1]) * 0.002 - m.vel[1] * 0.01, 0]);
   { const { m, run } = rig(plan(), at, 195 * MPH); let a = 0, b = 0; run(90, () => level(m), (t) => { if (!a && m.speed > 200 * MPH) a = t; if (!b && m.speed > 300 * MPH) b = t; }); out.push(`200 to 300 mph level, full power ${(b - a).toFixed(1)} s`); }

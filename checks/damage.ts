@@ -5,8 +5,9 @@ import { attitude, dice, unit, type V3 } from '../src/sim/math';
 import type { Blueprint, Round } from '../src/sim/parts';
 import { spitfire } from '../src/vehicles/spitfire';
 import { bf109 } from '../src/vehicles/bf109';
+import { fw190 } from '../src/vehicles/fw190';
 import { belt131, belt151, belt303, beltHispano } from '../src/vehicles/materials';
-import { spitfireBook, bf109Book } from '../src/vehicles/book';
+import { spitfireBook, bf109Book, fw190Book } from '../src/vehicles/book';
 import { words, damage } from '../src/game/advice';
 import { Body } from '../src/sim/body';
 import { failing } from '../src/sim/fate';
@@ -20,7 +21,7 @@ const up = (plan: Blueprint, alt = 3000, speed = 130, seed = 1) => { const w = n
 /** one round along a line through a point of the plan */
 const shoot = (w: World, m: Machine, kind: Round, v0: number, at: V3, way: V3) => { const d = unit(way), p = m.place([at[0] - d[0] * 9, at[1] - d[1] * 9, at[2] - d[2] * 9]), u = [0, 1, 2].map((i) => m.R[i * 3] * d[0] + m.R[i * 3 + 1] * d[1] + m.R[i * 3 + 2] * d[2]), v = (kind.speed ?? v0) * 0.85; w.rounds.push({ from: null as never, kind, speed: kind.speed ?? v0, pos: p, was: [...p], vel: [0, 1, 2].map((i) => u[i] * v + m.vel[i]) as V3, age: 0 }); for (let i = 0; i < 6; i++) w.step(); };
 const kill = (w: World, m: Machine, ...ids: string[]) => { for (const id of ids) { if (m.index[id] === undefined) throw new Error('no ' + id); m.hurt(m.index[id], 1e4, w); } };
-const both = [['Spitfire', spitfire, spitfireBook], ['Bf 109', bf109, bf109Book]] as const;
+const both = [['Spitfire', spitfire, spitfireBook], ['Bf 109', bf109, bf109Book], ['Fw 190', fw190, fw190Book]] as const;
 
 // 1. every name in the plans leads somewhere
 for (const [name, make] of both) {
@@ -35,7 +36,8 @@ for (const [name, make] of both) {
   const { w, m, run } = rig(make(0.6), 3000, 170, 1.1); let g = 0; run(12, (t) => unit([Math.cos(t), 0.2, Math.sin(t)]), () => { g = Math.max(g, m.load[1]); }, { pitch: 1, roll: 0, yaw: 0 });
   say(!m.gone.some((k) => k) && m.strong === 1 && !m.foils.some((f) => f.set), `${name}: full elevator at 600 km/h with the instructor on, up to ${g.toFixed(1)} g: nothing bends`); void w;
   const d = rig(make(0.6), 8000, 170, 1.1); let first = 0, what = ''; d.run(45, () => unit([0.5, -0.86, 0]), () => { for (const e of d.w.events) if (!first && (e.type === 'shed' || e.type === 'break')) { first = d.m.ias * 3.6; what = e.type === 'shed' ? e.on : e.part.id; } d.w.events.length = 0; });
-  say(first > 770 && first < 920, `${name}: in a full power dive the ${what} go first, at ${first.toFixed(0)} km/h`);
+  say(first > 770 && first < (make === fw190 ? 1000 : 920), // War Thunder has the 190 good for 912, the other two for less than 800
+     `${name}: in a full power dive the ${what} go first, at ${first.toFixed(0)} km/h`);
 }
 {
   const { m, run, w } = rig(spitfire(), 1500, 142, 1); run(1, () => unit([1, 0, 0])); m.plan.actuators[0].holdQ = 1e9; let most = 0; m.inputs.pitch = 1; // a pull no pilot could hold, as fast as the wing can still take
@@ -52,19 +54,29 @@ for (const [name, make] of both) {
   say(!b.m.has('current') && bf === 0 && b.m.actuator('flaps') > 0.1 && b.m.rotors[0].pitch === pitch && b.m.motors[0].running, 'Bf 109 without current: guns silent and the airscrew stuck at one pitch, but the hand wound flaps still move and the engine runs');
   const high = (hit: boolean) => { const { w, m } = up(spitfire(), 7500, 150); if (hit) { kill(w, m, 'battery', 'generator'); m.pierce(m.index.battery, 5000); } m.inputs.throttle = 1.1; for (let i = 0; i < RATE * 8; i++) w.step(); return m.motors[0].power / 745.7; }, a = high(false), z = high(true);
   say(z < a * 0.8, `Spitfire at 7,500 m without current: the blower stays in low gear, ${z.toFixed(0)} hp instead of ${a.toFixed(0)}`);
-  for (const [name, make] of both) { const { w, m } = up(make(), 2000, 80); m.inputs.gear = 1; m.pierce(m.index['hydraulic pipes'], 60); for (let i = 0; i < RATE * 15; i++) w.step(); const out = m.actuator('gear'); m.inputs.gear = 0; for (let i = 0; i < RATE * 8; i++) w.step(); say(!m.has('hydraulics') && out > 0.95 && m.actuator('gear') > 0.95, `${name} without hydraulic oil: wheels come down and cannot be raised again`); }
+  for (const [name, make] of both.slice(0, 2)) { const { w, m } = up(make(), 2000, 80); m.inputs.gear = 1; m.pierce(m.index['hydraulic pipes'], 60); for (let i = 0; i < RATE * 15; i++) w.step(); const out = m.actuator('gear'); m.inputs.gear = 0; for (let i = 0; i < RATE * 8; i++) w.step(); say(!m.has('hydraulics') && out > 0.95 && m.actuator('gear') > 0.95, `${name} without hydraulic oil: wheels come down and cannot be raised again`); }
+}
+{
+  const { w, m } = up(fw190(), 2000, 80); m.inputs.gear = m.inputs.flaps = 1; for (let i = 0; i < RATE * 3; i++) w.step(); kill(w, m, 'battery', 'generator'); m.pierce(m.index.battery, 200); for (let i = 0; i < RATE * 2; i++) w.step(); const flaps = m.actuator('flaps'); m.inputs.guns = m.inputs.cannon = 1; for (let i = 0; i < RATE * 12; i++) w.step(); const out = m.actuator('gear'), shots = w.rounds.length; m.inputs.gear = m.inputs.flaps = 0; for (let i = 0; i < RATE * 8; i++) w.step();
+  say(!m.has('current') && shots === 0 && out > 0.95 && m.actuator('gear') > 0.95 && flaps < 0.95 && m.actuator('flaps') > 0.2 && m.motors[0].running, 'Fw 190 without current, on which nearly everything runs: guns silent, flaps stuck part way, wheels fall down and stay down, engine runs');
+}
+// cylinders of an air cooled engine: no radiator to lose, and the rest run on
+{
+  const go = (hits: number) => { const { m, w, run } = rig(fw190(0.6), 1500, 140, 1); run(3, () => unit([1, 0, 0])); for (let k = 0; k < hits; k++) { m.pierce(m.index[`cylinder ${k + 1}`], 47); kill(w, m, `cylinder ${k + 1}`); } run(5, () => unit([1, 0, 0])); return m; }, all = go(0), some = go(3);
+  say(Math.abs(some.motors[0].power / all.motors[0].power - 11 / 14) < 0.04 && some.motors[0].running && some.supply('oil')!.out > 0, `Fw 190 with three of 14 cylinders shot out: runs on at ${(some.motors[0].power / all.motors[0].power * 100).toFixed(0)}% power, losing oil; all of it is gone in ${(some.supply('oil')!.left / some.supply('oil')!.out / 60).toFixed(0)} minutes`);
 }
 // 4. coolant and oil
 for (const [name, make] of both) {
   const time = (what: string, cut: boolean) => { const { w, m, run } = rig(make(0.6), 2000, 140, 1), t0 = m.motors[0]; void run; void t0; m.motors[0].temp = 95; m.inputs.cut = cut ? 1 : 0; m.pierce(m.index[what], 75); let dry = 0, dead = 0; for (let i = 0; i < RATE * 900 && !dead; i++) { m.vel = [140, 0, 0]; m.q = attitude(0, 0.02); m.omega = [0, 0, 0]; w.step(); if (!dry && !m.has(what === 'oil tank' ? 'oil' : 'coolant')) dry = i / RATE; if (m.dead[m.index.engine]) dead = i / RATE; } return { dry, dead }; };
-  const a = time('radiator R', false), o = time('oil tank', false); say(a.dry > 30 && a.dead > a.dry && a.dead < 600, `${name}: one rifle bullet through a radiator: dry after ${a.dry.toFixed(0)} s, engine seized after ${a.dead.toFixed(0)} s (pilots remembered anything from one to fifteen minutes)`);
+  const o = time('oil tank', false), a = make === fw190 ? null : time('radiator R', false); if (a) say(a.dry > 30 && a.dead > a.dry && a.dead < 600, `${name}: one rifle bullet through a radiator: dry after ${a.dry.toFixed(0)} s, engine seized after ${a.dead.toFixed(0)} s (pilots remembered anything from one to fifteen minutes)`);
   say(o.dead > 60 && o.dead < 900, `${name}: one through the oil tank: dry after ${o.dry.toFixed(0)} s, seized after ${o.dead.toFixed(0)} s`);
   if (name === 'Bf 109') { const c = time('radiator R', true); say(!c.dry && !c.dead, 'Bf 109 with the valve of that radiator shut: still running after 15 minutes at 100% throttle'); }
 }
 // 5. armour
 {
   const run = (make: () => Blueprint, kind: Round, v0: number, strip: string[]) => { let hurt = 0; for (let k = 0; k < 40; k++) { const p = make(); p.parts = p.parts.filter((q) => !strip.includes(q.id)); const { w, m } = up(p, 3000, 130, k + 1), z = p.parts.find((q) => q.id === 'pilot') as { zone: { at: V3 } }; shoot(w, m, kind, v0, [z.zone.at[0], z.zone.at[1] + (w.random() - 0.5) * 0.3, (w.random() - 0.5) * 0.25], [1, 0.02 * (w.random() - 0.5), 0]); if (m.health('pilot') < 1) hurt++; } return hurt / 40 * 100; };
-  const plates = ['back armour', 'tank armour'], a = run(bf109, belt303[1], 744, []), b = run(bf109, belt303[1], 744, plates), c = run(bf109, belt303[0], 744, []), d = run(spitfire, belt131[0], 730, []);
+  const plates = ['back armour', 'tank armour'], a = run(bf109, belt303[1], 744, []), b = run(bf109, belt303[1], 744, plates), c = run(bf109, belt303[0], 744, []), d = run(spitfire, belt131[0], 730, []), e = run(fw190, belt303[0], 744, []), f = run(fw190, beltHispano[1], 860, []);
+  say(e <= 5 && f > 30, `from dead astern the pilot of the 190 is hit by ${e}% of .303 piercing rounds and ${f}% of 20 mm piercing`);
   say(a === 0 && c === 0 && d > 30, `from dead astern the pilot is hit by ${c}% of .303 piercing rounds in the 109 (fuel and two plates in the way; incendiary ${a}%, ${b}% without the plates), and by ${d}% of 13 mm piercing in the Spitfire`);
 }
 // 6. wounds
@@ -75,7 +87,7 @@ for (const [name, make] of both) {
   say(hard(true) < hard(false) * 0.6, `hit in the arm the pilot moves the elevator against ${(hard(true) / hard(false) * 100).toFixed(0)}% of the air load`);
 }
 // 7. hits to finish it: rounds spread over the middle of the aircraft. No wartime count for these types was found, so this is watched, not judged against a source
-for (const [name, make, guns] of [['Bf 109', bf109, [['.303', belt303, 744], ['20 mm Hispano', beltHispano, 860]]], ['Spitfire', spitfire, [['13 mm', belt131, 730], ['20 mm MG 151', belt151, 760]]]] as const) for (const [gun, belt, v0] of guns) {
+for (const [name, make, guns] of [['Bf 109', bf109, [['.303', belt303, 744], ['20 mm Hispano', beltHispano, 860]]], ['Fw 190', fw190, [['.303', belt303, 744], ['20 mm Hispano', beltHispano, 860]]], ['Spitfire', spitfire, [['13 mm', belt131, 730], ['20 mm MG 151', belt151, 760]]]] as const) for (const [gun, belt, v0] of guns) {
   const row: string[] = []; let middle = 0;
   for (const [from, way] of [['astern', [1, -0.08, 0.05]], ['the side', [0.1, -0.15, 1]]] as [string, V3][]) {
     const n: number[] = [], why = new Map<string, number>();
@@ -91,7 +103,7 @@ for (const [name, make, guns] of [['Bf 109', bf109, [['.303', belt303, 744], ['2
   say(['fire', 'wound', 'coolant leak', 'fuel leak', 'current gone', 'rudder cables'].every((k) => ids.includes(k)) && ids.some((k) => k.startsWith('weak')) && !all.some((k) => /undefined|NaN|—/.test(k.head + k.why)), 'the player is told about each of them');
 }
 // 9. no two alike: aircraft differ as built and hits differ, the averages stay put, and the same seed always gives the same
-for (const [name, make, V] of [['Spitfire', spitfire, 160], ['Bf 109', bf109, 185]] as const) {
+for (const [name, make, V] of [['Spitfire', spitfire, 160], ['Bf 109', bf109, 185], ['Fw 190', fw190, 225]] as const) {
   const pull = (n: number) => { const { m, run, w } = rig(make(1), 1500, V, 1); if (n) { m.vary(dice(n)); w.random = dice(n + 99); } run(1, () => unit([1, 0, 0])); m.plan.actuators[0].holdQ = 1e9; m.inputs.pitch = 1; let g = 0; for (let i = 0; i < 300 && !m.cuts.length; i++) { w.step(); g = Math.max(g, m.load[1]); } const c = m.cuts[0]; return { g, id: c ? m.plan.parts[c.i].id : 'nothing', out: c ? Math.abs(c.at[2]) : 0 }; };
   const all = Array.from({ length: 40 }, (_, i) => pull(i + 1)), gs = all.map((k) => k.g).sort((a, b) => a - b), mean = gs.reduce((a, b) => a + b) / 40, plan = pull(0).g, outs = all.filter((k) => k.out).map((k) => k.out), again = pull(7);
   say(Math.abs(mean / plan - 1) < 0.03 && gs[39] - gs[0] > 0.8 && Math.max(...outs) - Math.min(...outs) > 0.4 && again.g === all[6].g && again.out === all[6].out, `${name}: 40 of them pulled till they broke: ${mean.toFixed(1)} g on average (${plan.toFixed(1)} as planned), from ${gs[0].toFixed(1)} to ${gs[39].toFixed(1)}, ${Math.min(...outs).toFixed(1)} to ${Math.max(...outs).toFixed(1)} m out, ${['R', 'L'].map((s) => all.filter((k) => k.id.startsWith(`wing ${s}`)).length).join(' right and ')} left`);
