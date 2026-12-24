@@ -24,14 +24,18 @@ export function words(m: Machine, body: Body, book: Book | undefined, miles = fa
       const next = e.feeds.filter((f) => !f.dry && f.part.lasts > 2 && f.left < 0.75).sort((a, b) => a.left * a.part.lasts - b.left * b.part.lasts)[0];
       if (next) say('soon', false, `${{ fuel: 'Fuel', oil: 'Oil', coolant: 'Coolant' }[next.part.what]} runs out in ${Math.ceil(next.left * next.part.lasts)} s`, 'The engine is not built to run upside down. What is in the pipes is all it has until you return to positive G.');
     }
+    const j = e.part.inject, t = e.part.turbo?.part;
+    if (j && e.running && !e.wet && (m.inputs[e.part.throttle] ?? 0) > j.from) say('injection', false, `No ${j.store} left`, `Full power needs ${j.store} sprayed into the engine. Without it you get no more than 100% throttle gives.`);
+    if (t && m.dead[m.index[t]]) say('turbo', true, 'Turbo knocked out', 'The engine now breathes the air as it comes. It still pulls well low down, and gets weaker the higher you are. Stay low.');
     const h = e.part.heat;
-    if (e.temp > h.limit) say('heat', true, 'Engine overheating', 'It is losing power for good. Throttle back and fly faster, so more air goes through the radiators.'); else if (e.temp > h.limit - 4) say('heat', false, 'Engine nearly too hot', 'Throttle back a little, or level off and let the speed build.');
+    if (e.temp > h.limit) say('heat', true, 'Engine overheating', `It is losing power for good. Throttle back and fly faster, so more air goes ${h.fins ? 'past the cylinders' : 'through the radiators'}.`); else if (e.temp > h.limit - 4) say('heat', false, 'Engine nearly too hot', 'Throttle back a little, or level off and let the speed build.');
     for (const r of e.ratings) {
       const left = r.part.for - r.spent; if (!r.over) continue;
       if (r.part.by === 'power') {
         if (left <= 0) say('boost', true, 'Full power held too long', `This engine is cleared for ${mins(r.part.for)} at a time. It is now wearing and losing power for good. Bring the throttle back to 100%.`);
         else if (left < 30) say('boost', false, `Full power: ${Math.ceil(left)} s left`, `This engine is cleared for ${mins(r.part.for)} at a time. Bring the throttle back to 100% to rest it.`);
-      } else if (left <= 0) say('speed', true, 'Engine turning too fast', 'The airscrew is driving the engine past its limit and wearing it out. Throttle back and slow down.');
+      } else if (r.part.by === 'turbo') { if (left <= 0) say('turbo', true, 'Turbo spinning too fast for too long', `In air this thin it has to race, which it may for ${mins(r.part.for)}. Throttle back or come down to rest it.`); }
+      else if (left <= 0) say('speed', true, 'Engine turning too fast', 'The airscrew is driving the engine past its limit and wearing it out. Throttle back and slow down.');
     }
   }
   if (book && !m.touching) {
@@ -50,7 +54,7 @@ export function words(m: Machine, body: Body, book: Book | undefined, miles = fa
 export const and = (l: string[]) => (l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} and ${l[l.length - 1]}`), sideOf = (id: string) => (/\bR\d?$/.test(id) ? 'right' : /\bL\d?$/.test(id) ? 'left' : ''), plainly = (id: string) => { const s = sideOf(id); return s ? `${s} ${id.replace(/ [RL]\d?$/, '')}` : id; };
 /** what a supply works on this aircraft, read off its plan */
 function users(m: Machine, id: string) {
-  const out = m.plan.actuators.filter((a) => a.by?.includes(id)).map((a) => ({ vents: 'radiator flaps', gear: 'raising the wheels', 'brake R': 'brakes', 'brake L': '' }[a.id] ?? a.id)).filter(Boolean);
+  const out = m.plan.actuators.filter((a) => a.by?.includes(id)).map((a) => ({ vents: m.motors.some((e) => e.part.heat.fins) ? 'cooling flaps' : 'radiator flaps', gear: 'raising the wheels', 'brake R': 'brakes', 'brake L': '' }[a.id] ?? a.id)).filter(Boolean);
   if (m.launchers.some((l) => l.part.by?.includes(id))) out.unshift('guns');
   if (m.motors.some((e) => e.part.changeBy?.includes(id))) out.push('the high gear of the supercharger');
   if (m.rotors.some((r) => r.part.by === id)) out.push('changing the airscrew pitch');

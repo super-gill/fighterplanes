@@ -5,6 +5,7 @@ import { attitude, clamp, type V3, dot, sub, mul, add } from './sim/math';
 import type { Blueprint } from './sim/parts';
 import { spitfire } from './vehicles/spitfire';
 import { bf109 } from './vehicles/bf109';
+import { p47 } from './vehicles/p47';
 import { truck } from './vehicles/truck';
 import { Instructor, nose, press } from './pilot/instructor';
 import { Pilot } from './pilot/pilot';
@@ -22,13 +23,14 @@ import { After } from './game/after';
 import { Diary } from './game/diary';
 import { limitText } from './game/limit';
 import type { Flight } from './sim/recorder';
-import { spitfireBook, bf109Book } from './vehicles/book';
+import { spitfireBook, bf109Book, p47Book } from './vehicles/book';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const CRAFT = [
-  { id: 'spitfire', name: 'Spitfire LF Mk IX', note: 'Turns tightly, climbs hard', make: spitfire, book: spitfireBook, side: 0, flaps: [0, 1], flapNames: ['up', 'landing'] },
-  { id: 'bf109', name: 'Bf 109 G-6', note: 'Guns in the nose, flaps you can set part way', make: bf109, book: bf109Book, side: 1, flaps: [0, 0.25, 0.5, 1], flapNames: ['up', 'combat', 'take-off', 'landing'] },
-  { id: 'truck', name: 'Light truck', note: 'Same sim engine, different parts', make: truck, book: undefined, side: 0, flaps: [0], flapNames: ['none'] },
+  { id: 'spitfire', name: 'Spitfire LF Mk IX', short: 'Spitfire', note: 'Turns tightly, climbs hard', make: spitfire, book: spitfireBook, side: 0, flaps: [0, 1], flapNames: ['up', 'landing'] },
+  { id: 'bf109', name: 'Bf 109 G-6', short: 'Bf 109', note: 'Guns in the nose, flaps you can set part way', make: bf109, book: bf109Book, side: 1, flaps: [0, 0.25, 0.5, 1], flapNames: ['up', 'combat', 'take-off', 'landing'] },
+  { id: 'p47', name: 'P-47D-10', short: 'P-47', note: 'Heavy, eight guns, at its best high up and in a dive', make: p47, book: p47Book, side: 0, flaps: [0, 0.3, 0.5, 1], flapNames: ['up', 'combat', 'half', 'landing'] },
+  { id: 'truck', name: 'Light truck', short: 'Truck', note: 'Same sim engine, different parts', make: truck, book: undefined, side: 0, flaps: [0], flapNames: ['none'] },
 ] as const;
 const SCENES = [
   { id: 'duel', name: 'Duel', note: 'One against one, head on at 2,500 m', friends: 0, foes: 1, alt: 2500, ground: false },
@@ -52,6 +54,8 @@ const instant = () => w.time + Math.min(0.1, over + Math.max(0, performance.now(
 const after = new After(view, hud, (n) => CRAFT.map((c) => c.make()).find((p) => p.name === n), { miles: () => miles, closed: () => { remark = true; list(); } });
 const advice = new Advice(), pace = new Pace(), rawKeys = { pitch: 0, roll: 0, yaw: 0 };
 const held = new Set<string>();
+/** who the other side flies: the player's choice if it is theirs, else the first they have */
+let rival = ''; const rivals = () => CRAFT.filter((c) => c.id !== 'truck' && c.side !== craft.side), foe = () => rivals().find((c) => c.id === rival) ?? rivals()[0];
 try { const s = JSON.parse(localStorage.getItem('fighterplanes') ?? '{}'); preset = s.preset ? 1 : 0; miles = !!s.miles; if (s.gain) $<HTMLInputElement>('gain').value = s.gain; if (s.skill) $<HTMLInputElement>('skill').value = s.skill; } catch { /* first visit, or storage is off */ }
 const save = () => { try { localStorage.setItem('fighterplanes', JSON.stringify({ preset, miles, gain: $<HTMLInputElement>('gain').value, skill: $<HTMLInputElement>('skill').value })); } catch { /* not kept */ } };
 const note = (s: string) => { notes.unshift({ t: 7, s }); notes.length = Math.min(notes.length, 7); };
@@ -66,15 +70,15 @@ function setUp() {
   };
   if (scene.ground || wheels) {
     const f = FIELDS[side], c = Math.cos(f.heading), s = Math.sin(f.heading), back = f.length / 2 - 60, pos: V3 = [f.x - c * back, f.h + (wheels ? 0.75 : 1.72), f.z - s * back];
-    me = new Machine(craft.make(), pos, attitude(f.heading, wheels ? 0 : 0.21)).vary(w.random); if (!wheels) me.preset('gear', 1); w.machines.push(me); names.set(me, { m: me, friend: true, name: 'You' });
+    me = new Machine(craft.make(), pos, attitude(f.heading, wheels ? 0 : 0.21)).vary(w.random); if (!wheels) { me.preset('gear', 1); me.pos[1] += f.h + 0.02 - Math.min(...me.contacts.map((k) => me.place(k.part.at)[1])); } w.machines.push(me); names.set(me, { m: me, friend: true, name: 'You' });
     chase.reset([c, 0.06, s]);
   } else { me = put(craft.make, [0, scene.alt, 0], 0, 125, side, 'You'); chase.reset([1, 0, 0]); me.inputs.throttle = 1; }
   hands = new Instructor(me); hands.gMost = 8; seat = new Pilot(me, side, 1); pilots.push(seat);
   if (!wheels) {
-    const mine = side ? bf109 : spitfire, theirs = side ? spitfire : bf109, gap = scene.ground ? 14000 : 4200, fx = scene.ground ? FIELDS[1 - side].x : gap, fz = scene.ground ? FIELDS[1 - side].z : 0, alt = scene.ground ? 1800 : scene.alt;
+    const mine = craft.make, theirs = foe().make, gap = scene.ground ? 14000 : 4200, fx = scene.ground ? FIELDS[1 - side].x : gap, fz = scene.ground ? FIELDS[1 - side].z : 0, alt = scene.ground ? 1800 : scene.alt;
     const line = (i: number) => Math.ceil(i / 2) * (i % 2 ? 1 : -1);
     for (let i = 1; i <= scene.friends; i++) pilots.push(new Pilot(put(mine, [-Math.abs(line(i)) * 35, scene.alt + (i % 3) * 25, line(i) * 75], 0, 125, side, `Friend ${i}`), side, 0.55));
-    for (let i = 0; i < scene.foes; i++) pilots.push(new Pilot(put(theirs, [fx + Math.abs(line(i)) * 35, alt + (i % 3) * 25, fz + line(i) * 75], Math.PI, 125, 1 - side, side ? 'Spitfire' : 'Bf 109'), 1 - side, skill));
+    for (let i = 0; i < scene.foes; i++) pilots.push(new Pilot(put(theirs, [fx + Math.abs(line(i)) * 35, alt + (i % 3) * 25, fz + line(i) * 75], Math.PI, 125, 1 - side, foe().short), 1 - side, skill));
   }
   diary = new Diary(w, me, { build: $('stamp').textContent, at: new Date().toISOString(), scene: scene.name, craft: craft.name, seed, keys: PRESETS[preset].name, mouse: +$<HTMLInputElement>('gain').value, skill, screen: [innerWidth, innerHeight], card: view.gpu });
   const theirs = [...names.values()].filter((t) => !t.friend); // several of one name are told apart by number here
@@ -180,13 +184,14 @@ async function play(fresh: boolean) {
 let dirty = true;
 function list() {
   const fill = (id: string, all: readonly { id: string; name: string; note: string }[], now: () => { id: string }, set: (x: any) => void) => { $(id).replaceChildren(...all.map((x) => { const b = document.createElement('button'), s = document.createElement('small'); b.textContent = x.name; s.textContent = x.note; b.append(s); b.setAttribute('aria-pressed', String(now().id === x.id)); b.onclick = () => { set(x); dirty = true; list(); setUp(); }; return b; })); };
-  fill('craft', CRAFT, () => craft, (x) => { craft = x; }); fill('scene', SCENES, () => scene, (x) => { scene = x; }); if (dirty) $('go').textContent = 'Fly'; $<HTMLButtonElement>('after').disabled = !flights.length;
+  fill('craft', CRAFT, () => craft, (x) => { craft = x; }); fill('scene', SCENES, () => scene, (x) => { scene = x; }); const pick = $<HTMLSelectElement>('foe'); pick.replaceChildren(...rivals().map((c) => new Option(c.name, c.id))); pick.value = foe().id; pick.disabled = rivals().length < 2; if (dirty) $('go').textContent = 'Fly'; $<HTMLButtonElement>('after').disabled = !flights.length;
   const a = preset ? 'W / S' : 'Left Shift / Left Ctrl', b = preset ? 'Left Ctrl / Left Shift' : 'S / W';
   $('keys').replaceChildren(...[['Mouse', 'point where to fly'], ['Left button', 'all guns (1 machine guns, 2 cannon)'], ['Right button or Z', 'zoom'], ['Hold C', 'look around'], [a, 'throttle up and down, or the wheel'], [b, 'pull and push'], ['A / D', 'roll'], ['Q / E', 'rudder'], ['F, G, B', 'flaps, wheels, brakes'], ['X', 'shut off a leaking radiator (109)'], ['T', 'instructor on or off'], ['K', `swap keys (now: ${PRESETS[preset].name})`], ['V, U, M, I', 'view, units, sound, engine'], ['R, P', 'start again, pause'], ['J, F8', 'after action, mark a moment for it'], ['F3', 'frame rate and what limits you']].flatMap(([k, v]) => { const t = document.createElement('dt'), d = document.createElement('dd'); t.textContent = k; d.textContent = v; return [t, d]; }));
 }
 $('after').onclick = () => after.open(flights); $('open').onclick = () => $('file').click();
 $('go').onclick = () => { const f = dirty; dirty = false; void play(f); };
 for (const id of ['gain', 'skill']) $(id).onchange = save;
+$('foe').onchange = () => { rival = $<HTMLSelectElement>('foe').value; dirty = true; list(); setUp(); };
 
 let sharp = 1;
 function size() { const r = Math.min(devicePixelRatio || 1, 2) * sharp; view.size(innerWidth, innerHeight, r); hud.size(innerWidth, innerHeight, Math.min(devicePixelRatio || 1, 2)); }

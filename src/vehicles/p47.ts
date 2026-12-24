@@ -76,7 +76,7 @@ export function p47(fuel = 0.6): Blueprint {
         feeds: [{ id: 'tank outlet', what: 'fuel', below: 0.1, lasts: 15, back: 1 }, { id: 'oil pump inlet', what: 'oil', below: 0.1, lasts: 7, back: 2, wear: 0.006 }],
         // 5 minutes of emergency power, 15 of the turbo above 20,000 rpm (both quoted, IL-2 and the handbook). The dive limit of 3,060 rpm, the rest needed and the wear are estimates
         ratings: [{ by: 'power', above: 2060 * HP, for: 300, rest: 600, wear: 0.0005 }, { by: 'speed', above: 3060 * 0.10472, for: 0.5, rest: 5, wear: 0.01 }, { by: 'turbo', above: 20600 * 0.10472, for: 900, rest: 900, wear: 0.0005 }],
-        heat: { cap: 190000, make: 0.36, lose: 900, wind: 25, limit: 260, vent: { on: 'vents', gain: 0.8 }, fins: { flow: 0.68, power: 0.64, gas: 620, usual: 200 } }, pieces: cylinders },
+        heat: { cap: 190000, make: 0.41, lose: 900, wind: 25, limit: 260, vent: { on: 'vents', gain: 0.8 }, fins: { flow: 0.68, power: 0.64, gas: 620, usual: 200 } }, pieces: cylinders },
       { kind: 'rotor', id: 'airscrew', at: [2.8, 0, 0], mass: 215, size: [0.4, 0.9, 0.9], hp: 110, parent: 'engine', shaft: 'crank', spin: 1, radius: 1.854, blades: 4,
         // blade width and twist from NACA ACR L4L07, figure 1, cuffs included; section and losses set to its flight tests of this airscrew on a P-47C (checks/propeller.ts)
         blade: [[0.28, 0.248, 27 * DEG], [0.45, 0.267, 13.7 * DEG], [0.6, 0.271, 6 * DEG], [0.75, 0.24, 0], [0.88, 0.171, -3.7 * DEG], [0.96, 0.093, -5.6 * DEG]],
@@ -127,11 +127,11 @@ export function p47(fuel = 0.6): Blueprint {
         id: `fin ${k + 1}`, group: 'fin', at: [[-6.35, -6.63, -6.92][k], 0.65 + 0.607 * k, 0], span: 0.607, chord: [1.84, 1.35, 0.67][k], up: [0, 0, 1], section: plain, mass: 18, hp: 100, parent: k ? `fin ${k}` : 'rear body', build: tailBuild,
         hinges: [{ on: 'rudder', up: -28 * DEG, down: 28 * DEG, tau: 0.6, stallGain: 0.5, drag: 0.03, cm: -0.6, flutter: SHAKES * 1.05 }],
       })),
-      ...([1, -1] as const).flatMap((s) => [0, 1, 2, 3].map((i) => { const z = 2.35 + 0.2 * i; return { kind: 'launcher' as const, id: `.50 ${side(s)}${i + 1}`, at: [1.35 - 0.14 * i, -0.6 + z * 0.096, s * z] as V3, mass: 29, hp: 18, stays: true, zone: { at: [0.35 - 0.14 * i, -0.6 + z * 0.096, s * z] as V3, size: [1.5, 0.12, 0.09] as V3 },
+      ...([1, -1] as const).flatMap((s) => [0, 1, 2, 3].map((i) => { const z = 2.36 + 0.15 * i; return { kind: 'launcher' as const, id: `.50 ${side(s)}${i + 1}`, at: [1.14 - 0.13 * i, -0.6 + z * 0.096, s * z] as V3, mass: 29, hp: 18, stays: true, zone: { at: [0.3 - 0.13 * i, -0.6 + z * 0.096, s * z] as V3, size: [1.5, 0.12, 0.09] as V3 },
         parent: `wing ${side(s)}4`, by: ['current'], box: `.50 box ${side(s)}`, trigger: 'guns', store: `.50 ${side(s)}`, speed: 885, rate: 13.3, dir: [1, 0.0075, -s * z / 300] as V3, scatter: 0.0013, belt: belt50 }; })),
       ...([1, -1] as const).map((s) => ({ kind: 'contact' as const, id: s > 0 ? 'wheel R' : 'wheel L', at: [0.373, -2.15, s * 2.375] as V3, k: 215000, c: 16500, travel: 0.25, grip: 0.75, roll: 0.025,
         brake: { on: s > 0 ? 'brake R' : 'brake L', grip: 0.4 }, out: 'gear', hp: 95, limit: 150000, breaks: [s > 0 ? 'wheel R' : 'wheel L', s > 0 ? 'wing R3' : 'wing L3'] })),
-      { kind: 'contact', id: 'tail wheel', at: [-5.99, -0.78, 0], k: 90000, c: 5500, travel: 0.2, grip: 0.7, roll: 0.03, castor: true, limit: 80000, breaks: ['rear body'] },
+      { kind: 'contact', id: 'tail wheel', at: [-5.99, -0.78, 0], k: 90000, c: 5500, travel: 0.2, grip: 0.7, roll: 0.03, castor: true, out: 'gear', limit: 80000, breaks: ['rear body'] },
       { kind: 'contact', id: 'nose skid', at: [2.6, -0.8, 0], k: 290000, c: 16000, travel: 0.2, grip: 0.5, limit: 126000, breaks: ['airscrew', 'engine', 'pilot'] },
       { kind: 'contact', id: 'belly', at: [-0.4, -1.1, 0], k: 400000, c: 29000, travel: 0.2, grip: 0.45, limit: 270000, breaks: ['air duct below', 'main fuel tank', 'pilot', 'rear fuel tank'] },
       { kind: 'contact', id: 'tail skid', at: [-7.4, 0.0, 0], k: 160000, c: 9000, travel: 0.2, grip: 0.5, limit: 90000, breaks: ['rear body', 'fin 3'] },

@@ -1,3 +1,0 @@
-import { Instructor } from '../src/pilot/instructor'; import { Machine } from '../src/sim/machine';
-import { spitfire } from '../src/vehicles/spitfire'; import { bf109 } from '../src/vehicles/bf109'; import { p47 } from '../src/vehicles/p47'; import { roll } from './_lab';
-for (const f of [spitfire,bf109,p47]) { const m=new Machine(f(),[0,2500,0],[0,0,0,1],[125,0,0]); const t=new Instructor(m).touch, q=.5*.957*125*125; console.log(m.plan.name,'accel/unit at 125',(t.roll*q).toFixed(1),(t.pitch*q).toFixed(1),(t.yaw*q).toFixed(1),'most',(t.most*57.3).toFixed(1),'Ixx',m.inertia[0].toFixed(0),'mass',m.mass.toFixed(0), 'full roll', (roll(f(),2500,110)*57.3).toFixed(0),(roll(f(),2500,72)*57.3).toFixed(0)); }
