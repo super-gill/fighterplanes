@@ -13,7 +13,8 @@
  *   rudder          rounded outline and hinge from side photographs of MH434, a 1943 LF Mk IX; areas agree with NACA's fin and rudder
  *   small details   the same photographs. Sizes of these are by eye.
  */
-import type { V3 } from '../sim/math';
+import { Matrix4, Quaternion, Vector3 } from 'three';
+import { cross, sub, unit, type V3 } from '../sim/math';
 import type { Blueprint, Foil, Rotor } from '../sim/parts';
 import { along, camber, drape, ink, naca, roundel, Shape, type Kit, type Leg, type P2, type Piece, type Tri } from './kit';
 
@@ -112,7 +113,7 @@ function wing(plan: Blueprint, side: 1 | -1): Piece[] {
   const travel = (act: string) => { const f = foils.find((p) => p.at[2] * side > 0 && p.hinges?.some((h) => h.on === act)); return f!.hinges!.find((h) => h.on === act)!; };
   const upperPaint = roundel([-0.24, side * 3.95], [[0.68, blue], [0.27, red]]), lowerPaint = [...roundel([-0.24, side * 3.95], [[0.406, blue], [0.3, white], [0.15, red]])];
   // the wheel well and the slot for the leg, dark in the underside
-  lowerPaint.push({ p: roundel([-0.43, side * 1.6], [[0.37, well]])[0].p, k: well }, { p: [[0.03, side * 0.7], [-0.13, side * 0.7], [-0.36, side * 1.3], [-0.2, side * 1.36]], k: well });
+  lowerPaint.push({ p: roundel([-0.43, side * 1.6], [[0.37, well]])[0].p, k: well }, { p: [[0.03, side * 0.8], [-0.13, side * 0.8], [-0.36, side * 1.3], [-0.2, side * 1.36]], k: well });
   for (let n = 0; n < STRIPS; n++) {
     const a = n * d, b = a + d, s = new Shape(), paint = new Shape(), upper: Tri[] = [], lower: Tri[] = [];
     const cuts = n === 7 ? [0, 0.3, 0.55, 0.75, 0.88, 0.96, 1] : n >= 5 ? [0, 0.5, 1] : [0, 1], zs = [...cuts.map((c) => a + c * d), ...[FLAP_OUT, AILERON_OUT].filter((z) => z > a + 0.03 && z < b - 0.03)].sort((p, q) => p - q);
@@ -212,16 +213,25 @@ function fin(plan: Blueprint): Piece[] {
   return out;
 }
 
-// ---- wheels: each leg folds outwards and lays its wheel flat in the wing
+// ---- wheels: each leg folds outwards and lays its wheel flat in the wing, its inner face level with the skin
+const BAY: P2 = [-0.43, 1.6], PROUD = 0.02;
 function leg(side: 1 | -1, foot: V3): Leg {
-  const s = new Shape(), top: V3 = [-0.05, -0.84, side * 0.72], r = 0.33, hub: V3 = [foot[0] - top[0], foot[1] + r - top[1], foot[2] - top[2]], L = Math.hypot(...hub), bay: V3 = [-0.43, -0.83, side * 1.6];
-  const across = (p: V3, a: number, b: number): V3[] => [[p[0] + a, p[1], p[2]], [p[0], p[1], p[2] + b], [p[0] - a, p[1], p[2]], [p[0], p[1], p[2] - b]], at = (f: number, z = 0): V3 => [hub[0] * f, hub[1] * f, hub[2] * f + z];
-  s.tube([across(at(0, -side * 0.04), 0.055, 0.055), across(at(0.55, -side * 0.06), 0.055, 0.055), across(at(1, -side * 0.08), 0.035, 0.035)], steel);
-  disc(s, [hub[0], hub[1], hub[2] + side * 0.02], r, 0.17);
-  // fairing plate: outside the leg when it is down, flush with the wing when it is up
-  const plate = -side * 0.12, p = (f: number, x: number): V3 => [hub[0] * f + x, hub[1] * f, hub[2] * f + plate]; s.fan([p(0.02, 0.08), p(0.02, -0.08), p(0.6, -0.12), p(0.8, -0.24), p(1.12, -0.23), p(1.16, 0), p(1.12, 0.2), p(0.8, 0.22), p(0.6, 0.12)], belly);
-  const a = hub.map((v) => v / L), up = [bay[0] - top[0], bay[1] - top[1], bay[2] - top[2]], U = Math.hypot(...up), b = up.map((v) => v / U), n = [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], l = Math.hypot(...n);
-  return { id: side > 0 ? 'wheel R' : 'wheel L', at: top, skin: s, axis: n.map((v) => v / l) as V3, angle: Math.asin(Math.min(1, l)) + (a[0] * b[0] + a[1] * b[1] + a[2] * b[2] < 0 ? Math.PI - 2 * Math.asin(Math.min(1, l)) : 0) };
+  const under = (x: number, z: number): V3 => onWing(z, (wingEdges(z)[0] - x) / chord(z), -1), s = new Shape(), r = 0.33, wide = 0.17, z0 = Math.abs(foot[2]) - 0.02;
+  // the wing's skin round the well, as a plane with its normal pointing out of the wing
+  const [a, b, c] = [under(BAY[0] + 0.3, BAY[1]), under(BAY[0] - 0.3, BAY[1]), under(BAY[0], BAY[1] + 0.25)], mid = a.map((v, i) => (v + b[i]) / 2) as V3, normal = unit(cross(sub(c, a), sub(b, a))), skin = (p: V3) => (p[0] - mid[0]) * normal[0] + (p[1] - mid[1]) * normal[1] + (p[2] - mid[2]) * normal[2];
+  // the pivot sits as far inside that plane as the wheel is thick on its inner side, less what stands proud
+  const face = wide * 0.52, top: V3 = [-0.05, -0.8, z0]; top[1] += (skin(top) + face - PROUD) / -normal[1];
+  const hub: V3 = [foot[0] - top[0], foot[1] + r - top[1], 0], L = Math.hypot(...hub), m = (p: V3): V3 => [p[0], p[1], p[2] * side];
+  const across = (f: number, a: number, b: number): V3[] => [[hub[0] * f + a, hub[1] * f, 0.03], [hub[0] * f, hub[1] * f, 0.03 + b], [hub[0] * f - a, hub[1] * f, 0.03], [hub[0] * f, hub[1] * f, 0.03 - b]];
+  s.tube([across(0, 0.055, 0.055), across(0.55, 0.055, 0.055), across(1, 0.035, 0.035)].map((q) => q.map(m)), steel);
+  disc(s, hub, r, wide);
+  // fairing plate: on the inner side of the leg when it is down, level with the wing when it is up
+  const p = (f: number, x: number): V3 => m([hub[0] * f + x, hub[1] * f, -face - 0.004]); s.fan([p(0.02, 0.08), p(0.02, -0.08), p(0.6, -0.12), p(0.8, -0.24), p(1.12, -0.23), p(1.16, 0), p(1.12, 0.2), p(0.8, 0.22), p(0.6, 0.12)], belly);
+  // folding turns the wheel's inner side to the wing's normal and the leg towards the well
+  const to = sub(mid, top), flat = to.map((v, i) => v - normal[i] * (to[0] * normal[0] + to[1] * normal[1] + to[2] * normal[2])) as V3, down = [hub.map((v) => v / L) as V3, [0, 0, -1] as V3], up = [unit(flat), normal];
+  const [x0, y0, x1, y1] = [m(down[0]), m(down[1]), m(up[0]), m(up[1])].map((v) => new Vector3(...v)), q = new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(x1, y1, x1.clone().cross(y1)).multiply(new Matrix4().makeBasis(x0, y0, x0.clone().cross(y0)).transpose()));
+  if (q.w < 0) q.set(-q.x, -q.y, -q.z, -q.w); const n = Math.sqrt(1 - q.w * q.w);
+  return { id: side > 0 ? 'wheel R' : 'wheel L', at: m(top), skin: s, axis: [q.x / n, q.y / n, q.z / n], angle: 2 * Math.acos(q.w) };
 }
 
 function pilot(): Piece {
