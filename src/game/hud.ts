@@ -44,7 +44,7 @@ export class Hud {
     }
     if (f.aim) { const p = v.project([f.eye[0] + f.aim[0] * 900, f.eye[1] + f.aim[1] * 900, f.eye[2] + f.aim[2] * 900], f.eye, W, H); if (p) { g.lineWidth = 4; for (const c of ['rgba(12,18,24,.5)', white]) { g.strokeStyle = c; g.beginPath(); g.arc(p[0], p[1], 15, 0, 7); g.stroke(); g.lineWidth = 2; } } }
     if (f.stick) { const cx = W / 2, cy = H - 110; g.strokeStyle = 'rgba(242,244,238,.6)'; g.lineWidth = 1.5; g.strokeRect(cx - 40, cy - 40, 80, 80); g.fillStyle = amber; g.beginPath(); g.arc(cx + f.stick[0] * 40, cy + f.stick[1] * 40, 5, 0, 7); g.fill(); }
-    if (flyer) this.damage(m, W - 104, H - 100);
+    if (flyer && m.awake) this.damage(m, W - 104, H - 100);
     if (f.banner) { this.text(f.banner[0], W / 2, H * 0.24, white, 32, 'center'); this.text(f.banner[1], W / 2, H * 0.24 + 32, amber, 17, 'center'); }
   }
   /** The edges close in as it rises, until nothing is left. */

@@ -14,7 +14,7 @@
 import type { Blueprint, Build, Section } from '../sim/parts';
 import type { V3 } from '../sim/math';
 import { DEG, HP, strip, wing } from './shape';
-import { belt151, belt17, beltFFM, blood, box, built, CORE, crew, DURAL, ENGINE, FLESH, FUEL, GLASS, needs, pilot, plate, pours } from './materials';
+import { belt151, belt17, beltFFM, blood, box, built, CORE, CRASH, crew, DURAL, ENGINE, FLESH, FUEL, GLASS, needs, pilot, plate, pours } from './materials';
 
 const root: Section = { slope: 5.9, zero: -1.2 * DEG, stall: 17.5 * DEG, stallNeg: 13 * DEG, soft: 1.3 * DEG, cd0: 0.0082, cdLift: 0.026, cm: -0.012, mach: 0.67, machLift: 0.16 };
 const tip: Section = { ...root, stall: 16.5 * DEG, stallNeg: 12 * DEG, soft: 1.1 * DEG, cd0: 0.0076, mach: 0.72 };
@@ -45,7 +45,7 @@ const cannon = (id: string, s: 1 | -1, at: V3, zone: { at: V3; size: V3 }, more:
 export function fw190(fuel = 0.6): Blueprint {
   const gear = 0.542;
   return {
-    name: 'Fw 190 A-5', spread: built,
+    name: 'Fw 190 A-5', spread: built, takes: CRASH,
     shafts: [{ id: 'crank', inertia: 24 }],
     stores: [
       { id: 'fuel', amount: 410 * fuel, unitMass: 1 }, { id: '7.92 mm', amount: 1800, unitMass: 0.03 },
@@ -147,12 +147,12 @@ export function fw190(fuel = 0.6): Blueprint {
         { kind: 'launcher' as const, id: `MG 17 ${tag(s)}`, at: [0.9, 0.66, s * 0.1] as V3, mass: 15, hp: 12, stays: true, zone: { at: [0.3, 0.6, s * 0.1] as V3, size: [0.9, 0.1, 0.08] as V3 }, by: ['current'], box: `7.92 mm box ${tag(s)}`, trigger: 'guns', store: '7.92 mm', speed: 755, rate: 18, dir: [1, 0.006, 0] as V3, scatter: 0.0014, belt: belt17 }]),
       ...([1, -1] as const).map((s) => ({ kind: 'contact' as const, id: `wheel ${tag(s)}`, at: [0.66, -2.12, s * 1.75] as V3, k: 145000, c: 11000, travel: 0.25, grip: 0.75, roll: 0.025,
         brake: { on: `brake ${tag(s)}`, grip: 0.4 }, out: 'gear', hp: 70, limit: 110000, breaks: [`wheel ${tag(s)}`, `wing ${tag(s)}3`] })),
-      { kind: 'contact', id: 'tail wheel', at: [-5.77, -0.66, 0], k: 60000, c: 3600, travel: 0.2, grip: 0.7, roll: 0.03, castor: true, limit: 55000, breaks: ['rear body'] },
+      { kind: 'contact', id: 'tail wheel', parent: 'rear body', at: [-5.77, -0.66, 0], k: 60000, c: 3600, travel: 0.2, grip: 0.7, roll: 0.03, castor: true, limit: 55000, breaks: ['rear body'] },
       { kind: 'contact', id: 'nose skid', at: [2.3, -0.8, 0], k: 200000, c: 11000, travel: 0.2, grip: 0.5, limit: 90000, breaks: ['airscrew', 'engine', 'pilot'] },
       { kind: 'contact', id: 'belly', at: [-0.4, -0.72, 0], k: 280000, c: 20000, travel: 0.2, grip: 0.45, limit: 190000, breaks: ['pilot', 'front fuel tank', 'rear fuel tank'] },
-      { kind: 'contact', id: 'tail skid', at: [-6.3, -0.15, 0], k: 90000, c: 5000, travel: 0.2, grip: 0.5, limit: 55000, breaks: ['rear body', 'fin 3'] },
+      { kind: 'contact', id: 'tail skid', parent: 'rear body', at: [-6.3, -0.15, 0], k: 90000, c: 5000, travel: 0.2, grip: 0.5, limit: 55000, breaks: ['rear body', 'fin 3'] },
       { kind: 'contact', id: 'canopy', at: [-1.2, 0.92, 0], k: 170000, c: 10000, travel: 0.2, grip: 0.5, limit: 70000, breaks: ['pilot', 'fin 3'] },
-      ...([1, -1] as const).map((s) => ({ kind: 'contact' as const, id: `tip skid ${tag(s)}`, at: [-0.3, -0.03, s * 5.2] as V3, k: 70000, c: 4500, travel: 0.2, grip: 0.5, limit: 30000, breaks: [`wing ${tag(s)}8`, `wing ${tag(s)}6`] })),
+      ...([1, -1] as const).map((s) => ({ kind: 'contact' as const, id: `tip skid ${tag(s)}`, parent: `wing ${tag(s)}8`, at: [-0.3, -0.03, s * 5.2] as V3, k: 70000, c: 4500, travel: 0.2, grip: 0.5, limit: 30000, breaks: [`wing ${tag(s)}8`, `wing ${tag(s)}6`] })),
     ],
   };
 }

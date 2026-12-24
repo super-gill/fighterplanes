@@ -54,6 +54,27 @@ In the check 40 Spitfires are pulled until they break: 9.0 to 11.1 g, 10.2 on av
 
 A wing or body parts at the worst hole in it. With no hole it parts near the end that carries the load, at a point that differs each time. The sim keeps that place, and the drawing cuts the real skin there along a ragged line: both sides show curled bare edges, the lining, the next frame, snapped stringers and the stumps of the spar. The piece that falls away is the piece that was lost. The air load is still counted by whole panels, so the stump left on the aircraft is drawn but lifts nothing.
 
+## Hitting the ground
+
+A blow is worth the speed into the ground, with as much of the weight as is behind the point that hits, plus the grip on the ground over the speed along it for as long as the blow lasts. Blows add up. Past 1,070 J for each kg of aircraft nothing is left: it blows up with what fuel it had. In the check that means anything steeper than about:
+
+| Speed | Spitfire | Bf 109 |
+|---|---|---|
+| 180 km/h | 21 degrees | 18 degrees |
+| 270 km/h | 9 | 8 |
+| 360 km/h | 6 | 6 |
+| 540 km/h | 5 | 5 |
+
+Gentler than that it breaks part by part and slides to a stop. A wheels up landing at 160 km/h slides 170 to 190 m through a field and stays whole. A light touch at high speed may still be flown away from.
+
+| | Figure | Grade |
+|---|---|---|
+| Hardest crash that leaves a wreck | 1,070 J/kg. NACA's FH-1 fighters, flown into the ground at 4 to 27 degrees and about 110 mph: at the steepest the nose broke off and the cockpit held | worked out from the published crash; that nothing is left beyond it is estimated |
+| Grip of a crushed underside on soft ground | 2.4 times that of a whole one: 6 g against 2.5 g for two transports that came down alike | published, one pair of crashes |
+| Springing back | crushed sheet does not: scraping points push back a tenth as hard on the way up | estimated |
+
+Water counts as soft ground. An airscrew that touches the ground does not break unless the nose hits hard.
+
 ## Systems
 
 | | Spitfire | Bf 109 | Fw 190 A-5 | Grade |
@@ -146,6 +167,7 @@ Gun jams from hits, tyres, radio, oxygen, trim, icing, the drop tank, separate c
 
 ## Sources
 
+- NACA TN 4158, Preston and Pesman, Accelerations in Transport-Airplane Crashes, 1958 (UNT digital library, 19930084969): crash tests, including the FH-1 fighters. Read from a poor scan.
 - Naval Air Development Center report NADC-72056-VT, table 3 (dtic AD0744673): breaking loads of 14 alike aluminium box beams.
 - Pilot's Notes, Spitfire IX, XI and XVI (systems, limits).
 - US Army intelligence bulletin on a captured Bf 109 G, Tactical and Technical Trends 1943, lonesentry.com (armour, tanks, windscreen).

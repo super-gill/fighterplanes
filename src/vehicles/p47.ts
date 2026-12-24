@@ -13,7 +13,7 @@
 import type { Blueprint, Build, Lump, Section } from '../sim/parts';
 import type { V3 } from '../sim/math';
 import { DEG, HP, strip, wing } from './shape';
-import { belt50, blood, box, built, CORE, crew, DURAL, ENGINE, FLESH, FUEL, GLASS, needs, pilot, plate, pours } from './materials';
+import { belt50, blood, box, built, CORE, CRASH, crew, DURAL, ENGINE, FLESH, FUEL, GLASS, needs, pilot, plate, pours } from './materials';
 
 /** Republic S-3, much like an NACA 230 section, in camouflage paint: least drag 0.0097, shock from Mach 0.69 at a lift coefficient of 0.1 and 0.62 at 0.5 (NACA L6B21). Highest lift holds to Mach 0.3 and falls quickly beyond (NACA L4I27) */
 const root: Section = { slope: 5.9, zero: -1.4 * DEG, stall: 18 * DEG, stallNeg: 13 * DEG, soft: 1.3 * DEG, cd0: 0.0097, cdLift: 0.012, cm: -0.015, mach: 0.707, machLift: 0.175, stallMach: [0.3, 1.4] };
@@ -30,6 +30,11 @@ const SHAKES = 885 / 3.6;
 /** Breaking loads for bending, twist and the tail, N m. Bending is set to break at 12 g and 12,000 lb, see book.ts; the others are estimates */
 const BENDS = 640000, WRING = 170000, REAR = 210000, TAIL = 26000;
 
+/**
+ * The trim tab is set for fast cruising, about 300 mph: it holds the elevator this far up with the stick let go. The tailplane sits 2.5 degrees nose up, so without
+ * a tab the nose would drop by itself. The stops stay where they are, so there is that much less travel up from there and that much more down. The setting is worked out in this sim
+ */
+const TAB = 4;
 const HALF = 6.215, side = (s: 1 | -1) => (s > 0 ? 'R' : 'L');
 /** [share of the half span, front edge, chord], m, read off the drawing and brought to the 110 in published for the root */
 const PLAN: [number, number, number][] = [[0, 0.698, 2.79], [0.145, 0.663, 2.72], [0.29, 0.608, 2.61], [0.434, 0.558, 2.47], [0.531, 0.533, 2.36], [0.628, 0.485, 2.19], [0.724, 0.458, 2.0], [0.821, 0.42, 1.75], [0.869, 0.385, 1.56], [0.901, 0.34, 1.38], [0.933, 0.27, 1.18], [0.965, 0.175, 0.92], [0.982, 0.06, 0.67], [1, -0.12, 0.2]];
@@ -40,7 +45,7 @@ const cylinders = Array.from({ length: 18 }, (_, i) => `cylinder ${i + 1}`);
 export function p47(fuel = 0.6): Blueprint {
   const gear = 0.5, WATER = 56.8;
   return {
-    name: 'P-47D-10', spread: built,
+    name: 'P-47D-10', spread: built, takes: CRASH,
     shafts: [{ id: 'crank', inertia: 30 }],
     stores: [{ id: 'fuel', amount: 831 * fuel, unitMass: 1 }, { id: 'water', amount: WATER, unitMass: 1 }, ...(['R', 'L'] as const).map((s) => ({ id: `.50 ${s}`, label: '.50', amount: 1068, unitMass: 0.136 }))],
     actuators: [
@@ -119,8 +124,8 @@ export function p47(fuel = 0.6): Blueprint {
       }),
       ...wing({
         // 33 sq ft fixed and 22 moving (NACA), and the strip that runs through the body. Hinge line 22.6 ft behind the balance
-        name: 'tailplane', root: [-6.27, 0.37, 0], half: 2.44, strips: 3, area: 5.95, chord: (t) => 1.7 * Math.sqrt(1 - 0.85 * t * t), twist: () => 2.5 * DEG, dihedral: 0, sweep: (t) => -0.58 * t, section: () => plain,
-        hinges: () => [{ on: 'elevator', up: -30 * DEG, down: 20 * DEG, tau: 0.55, stallGain: 0.5, drag: 0.03, cm: -0.6, flutter: SHAKES * 1.05 }], mass: 90, hp: 100, parent: 'rear body', strength: TAIL, build: tailBuild,
+        name: 'tailplane', root: [-6.27, 0.37, 0], half: 2.44, strips: 3, area: 5.95, chord: (t) => 1.7 * Math.sqrt(1 - 0.85 * t * t), twist: () => (2.5 - 0.55 * TAB) * DEG, dihedral: 0, sweep: (t) => -0.58 * t, section: () => plain,
+        hinges: () => [{ on: 'elevator', up: (TAB - 30) * DEG, down: (20 + TAB) * DEG, tau: 0.55, stallGain: 0.5, drag: 0.03, cm: -0.6, flutter: SHAKES * 1.05 }], mass: 90, hp: 100, parent: 'rear body', strength: TAIL, build: tailBuild,
       }),
       // 13.3 sq ft fixed and 11.9 moving (NACA)
       ...[0, 1, 2].map((k) => strip({
@@ -131,13 +136,13 @@ export function p47(fuel = 0.6): Blueprint {
         parent: `wing ${side(s)}4`, by: ['current'], box: `.50 box ${side(s)}`, trigger: 'guns', store: `.50 ${side(s)}`, speed: 885, rate: 13.3, dir: [1, 0.0075, -s * z / 300] as V3, scatter: 0.0013, belt: belt50 }; })),
       ...([1, -1] as const).map((s) => ({ kind: 'contact' as const, id: s > 0 ? 'wheel R' : 'wheel L', at: [0.373, -2.15, s * 2.375] as V3, k: 215000, c: 16500, travel: 0.25, grip: 0.75, roll: 0.025,
         brake: { on: s > 0 ? 'brake R' : 'brake L', grip: 0.4 }, out: 'gear', hp: 95, limit: 150000, breaks: [s > 0 ? 'wheel R' : 'wheel L', s > 0 ? 'wing R3' : 'wing L3'] })),
-      { kind: 'contact', id: 'tail wheel', at: [-5.99, -0.78, 0], k: 90000, c: 5500, travel: 0.2, grip: 0.7, roll: 0.03, castor: true, out: 'gear', limit: 80000, breaks: ['rear body'] },
+      { kind: 'contact', id: 'tail wheel', parent: 'rear body', at: [-5.99, -0.78, 0], k: 90000, c: 5500, travel: 0.2, grip: 0.7, roll: 0.03, castor: true, out: 'gear', limit: 80000, breaks: ['rear body'] },
       { kind: 'contact', id: 'nose skid', at: [2.6, -0.8, 0], k: 290000, c: 16000, travel: 0.2, grip: 0.5, limit: 126000, breaks: ['airscrew', 'engine', 'pilot'] },
       { kind: 'contact', id: 'belly', at: [-0.4, -1.1, 0], k: 400000, c: 29000, travel: 0.2, grip: 0.45, limit: 270000, breaks: ['air duct below', 'main fuel tank', 'pilot', 'rear fuel tank'] },
-      { kind: 'contact', id: 'tail skid', at: [-7.4, 0.0, 0], k: 160000, c: 9000, travel: 0.2, grip: 0.5, limit: 90000, breaks: ['rear body', 'fin 3'] },
+      { kind: 'contact', id: 'tail skid', parent: 'rear body', at: [-7.4, 0.0, 0], k: 160000, c: 9000, travel: 0.2, grip: 0.5, limit: 90000, breaks: ['rear body', 'fin 3'] },
       { kind: 'contact', id: 'canopy', at: [-1.5, 1.3, 0], k: 270000, c: 16000, travel: 0.2, grip: 0.5, limit: 108000, breaks: ['pilot', 'fin 3'] },
-      { kind: 'contact', id: 'tip skid R', at: [-0.1, -0.08, 6.1], k: 108000, c: 7000, travel: 0.2, grip: 0.5, limit: 45000, breaks: ['wing R8', 'wing R6'] },
-      { kind: 'contact', id: 'tip skid L', at: [-0.1, -0.08, -6.1], k: 108000, c: 7000, travel: 0.2, grip: 0.5, limit: 45000, breaks: ['wing L8', 'wing L6'] },
+      { kind: 'contact', id: 'tip skid R', parent: 'wing R8', at: [-0.1, -0.08, 6.1], k: 108000, c: 7000, travel: 0.2, grip: 0.5, limit: 45000, breaks: ['wing R8', 'wing R6'] },
+      { kind: 'contact', id: 'tip skid L', parent: 'wing L8', at: [-0.1, -0.08, -6.1], k: 108000, c: 7000, travel: 0.2, grip: 0.5, limit: 45000, breaks: ['wing L8', 'wing L6'] },
     ],
   };
 }

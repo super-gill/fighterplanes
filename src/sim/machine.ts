@@ -17,6 +17,8 @@ export type SimEvent =
   /** `at` and `way` are in the plan's own axes */
   | { type: 'hit'; who: Machine; by: Machine; part: Part; pos: V3; at: V3; way: V3; bore: number; blast: number }
   | { type: 'scrape'; who: Machine; pos: V3; force: number }
+  /** a crash has left nothing of it. `burns` is how much it still carried of what feeds a fire, `vel` how fast it came in */
+  | { type: 'wreck'; who: Machine; pos: V3; vel: V3; burns: number }
   | { type: 'ground'; pos: V3; blast: number };
 export interface Surroundings { ground: Ground; wind(p: V3): V3; random(): number; shots: Shot[]; events: SimEvent[] }
 
@@ -30,7 +32,7 @@ interface RatingState { part: Rating; /** seconds used */ spent: number; over: b
 interface ShaftState { id: string; inertia: number; omega: number; torque: number; load: number }
 interface MotorState { part: Motor; /** the lever as the intake has caught up with it */ charge: number; /** intake pressure where each blower line gives its most */ peaks: number[]; /** the greatest power it can give, W */ most: number; power: number; temp: number; running: boolean; /** share of power lost for good */ wear: number; feeds: FeedState[]; ratings: RatingState[]; /** speed of the turbo's wheel, rad/s, how far its way past the turbine is shut, and the pressure it delivers */ wheel: number; gate: number; deck: number; /** push of the exhaust let past the turbine, N */ blast: number; /** what it injects is flowing */ wet: boolean }
 interface RotorState { part: Rotor; pitch: number; vi: number; swirl: number; thrust: number; torque: number; through: number; axis: V3; side: V3; top: V3 }
-interface ContactState { part: Contact; force: number; angle: number; wheel: number }
+interface ContactState { part: Contact; /** what it is part of has been crushed there: bare edges that dig in */ torn: boolean; force: number; angle: number; wheel: number }
 interface LauncherState { part: Launcher; wait: number; count: number }
 interface FoilState {
   part: Foil; span: number; side: V3;
@@ -55,6 +57,11 @@ const out3: V3 = [0, 0, 0];
  * than its chord can stall alone and stay so, held there by the upwash of the healthy ones beside it, and results hang on how finely the foil is cut.
  */
 const PATCH = 0.7;
+/**
+ * How much harder a crushed underside holds on soft ground than a whole one that slides over it. Two of NACA's transports came down alike, at 4 and 5 degrees
+ * (TN 4158, 1958): the one whose nose crushed back to the sharp edges of its floor ploughed in and was slowed by 6 g, the one with a smooth belly by 2.5.
+ */
+const PLOUGH = 2.4;
 
 export class Machine {
   pos: V3; vel: V3; q: Quat; omega: V3 = [0, 0, 0];
@@ -96,7 +103,7 @@ export class Machine {
   /** what load and wounds do to whoever is at the controls; null if nobody is, or to try the machine without that */
   body: Body | null = null; private beat = 0;
   /** readings */
-  speed = 0; ias = 0; alpha = 0; beta = 0; mach = 0; load: V3 = [0, 1, 0]; q̄ = 0; awake = true; touching = false; brainless = false;
+  speed = 0; ias = 0; alpha = 0; beta = 0; mach = 0; load: V3 = [0, 1, 0]; q̄ = 0; /** false: it is no longer there, and nothing moves it or meets it */ awake = true; /** a crash has left nothing of it */ wrecked = false; /** J per kg its structure has taken in by crushing */ crushed = 0; touching = false; brainless = false;
   private massAge = 1e9; private storeId: string[];
 
   constructor(readonly plan: Blueprint, pos: V3, q: Quat, vel: V3 = [0, 0, 0]) {
@@ -116,7 +123,7 @@ export class Machine {
     for (const p of plan.parts) {
       if (p.kind === 'lump') this.lumps.push(p);
       if (p.kind === 'motor') { this.motors.push({ part: p, charge: 0, peaks: p.power.map((l) => l.reduce((a, b) => (b[1] > a[1] ? b : a))[0]), most: Math.max(...p.power.flat().map((k) => k[1])) * Math.max(...p.lever.map((k) => k[1])), power: 0, temp: 15, running: false, wear: 0, feeds: (p.feeds ?? []).map((f) => ({ part: f, left: 1, dry: false })), ratings: (p.ratings ?? []).map((r) => ({ part: r, spent: 0, over: false })), wheel: 0, gate: 0, deck: 0, blast: 0, wet: false }); this.inputs[p.throttle] ??= 0; this.inputs[p.ignition] ??= 1; }
-      if (p.kind === 'contact') this.contacts.push({ part: p, force: 0, angle: 0, wheel: 0 });
+      if (p.kind === 'contact') this.contacts.push({ part: p, torn: false, force: 0, angle: 0, wheel: 0 });
       if (p.kind === 'launcher') { this.launchers.push({ part: p, wait: 0, count: 0 }); this.inputs[p.trigger] ??= 0; }
       if (p.kind === 'foil') this.foils.push(this.foilState(p, this.foils.length));
     }
@@ -296,7 +303,7 @@ export class Machine {
     const p = this.plan.parts[i]; this.gone[i] = this.dead[i] = 1; this.hp[i] = 0; this.fires[i] = 0; if (p.kind === 'foil') this.bare = true;
     if (p.kind === 'lump' && p.store) this.stores[p.store] = 0;
     if (p.kind === 'lump' && p.holds) { const s = p.holds.store, all = this.plan.stores.find((k) => k.id === s)!.amount; this.stores[s] = Math.min(this.stores[s], all * (p.holds.from + 1 - p.holds.to)); }
-    this.plan.parts.forEach((c, k) => { if (c.parent !== p.id || this.gone[k]) return; if (!this.dead[k]) env.events.push({ type: 'break', who: this, part: c, pos: this.place((c.zone ?? c).at), vel: this.motion(c.at), off: true }); if (c.kind === 'lump' && c.brain) this.brainless = true; this.remove(k, env); });
+    this.plan.parts.forEach((c, k) => { if (c.parent !== p.id || this.gone[k]) return; if (!this.dead[k] && !(c.kind === 'contact' && c.hp === undefined)) /* a bare point of touch is nothing to see */ env.events.push({ type: 'break', who: this, part: c, pos: this.place((c.zone ?? c).at), vel: this.motion(c.at), off: true }); if (c.kind === 'lump' && c.brain) this.brainless = true; this.remove(k, env); });
     this.massAge = 1e3; this.weigh1();
   }
   /** Tear a hinged surface off its foil. */
@@ -362,7 +369,7 @@ export class Machine {
     this.vb = toBody(this.R, sub(this.vel, env.wind(this.pos)));
     const F = this.F, T = this.T; F[0] = F[1] = F[2] = T[0] = T[1] = T[2] = 0;
     this.bodies(F, T); this.turnMotors(dt, F, T, env); this.turnRotors(dt, F, T); this.flow(dt, F, T, env);
-    this.touch(dt, F, T, env); this.launch(dt, F, T, env); this.turnShafts(dt);
+    this.touch(dt, F, T, env); if (this.wrecked) return; this.launch(dt, F, T, env); this.turnShafts(dt);
     this.readings(F);
     // rigid body: include the angular momentum of whatever is spinning inside
     const w = this.omega, I = this.inertia, V = this.inv; let hx = 0;
@@ -639,11 +646,27 @@ export class Machine {
     this.strain = worst;
   }
 
+  /**
+   * What a blow at a point has in it, J per kg: the speed into the ground there with as much of the weight as is behind that point, and the grip on
+   * the ground, which pushes in step with the blow for as long as it lasts, over the speed along it. So a shallow hit at high speed is a hard one too.
+   */
+  private behind(at: V3, N: V3, into: number, along: number, grip: number) {
+    const n = toBody(this.R, N), c = cross(sub(at, this.cg), n), V = this.inv, turn = c[0] * (V[0] * c[0] + V[1] * c[1] + V[2] * c[2]) + c[1] * (V[3] * c[0] + V[4] * c[1] + V[5] * c[2]) + c[2] * (V[6] * c[0] + V[7] * c[1] + V[8] * c[2]);
+    return into * (into / 2 + grip * Math.max(0, along - grip * into / 2)) / (1 + this.mass * turn);
+  }
+  /** Nothing is left of it. It stays where it hit, and no longer takes part. */
+  private wreck(env: Surroundings, pos: V3) {
+    let burns = 0; for (const k of this.supplies) if (k.part.burns) burns += k.part.store ? this.stores[k.part.store] : k.left;
+    env.events.push({ type: 'wreck', who: this, pos, vel: [...this.vel], burns });
+    this.wrecked = this.brainless = this.touching = true; this.awake = this.burning = false; this.vel = [0, 0, 0]; this.omega = [0, 0, 0]; this.fires.fill(0); this.readings([0, 0, 0]); this.speed = this.ias = this.mach = this.q̄ = 0;
+    for (const s of this.shafts) s.omega = 0; for (const m of this.motors) { m.running = false; m.power = 0; } for (const k of this.supplies) k.out = 0;
+  }
+
   private touch(dt: number, F: V3, T: V3, env: Surroundings) {
     this.touching = false;
     const floor = env.ground.height(this.pos[0], this.pos[2]);
     if (this.pos[1] - floor > this.reach + 30) { for (const c of this.contacts) { c.force = 0; c.wheel *= 1 - dt * 0.3; } return; }
-    const firm = env.ground.firm(this.pos[0], this.pos[2]);
+    const firm = env.ground.firm(this.pos[0], this.pos[2]), soft = Math.min(1, (1 - firm) / 0.4); // a runway has nothing to plough
     for (const c of this.contacts) {
       const p = c.part; c.force = 0;
       if (this.dead[this.index[p.id]] || (p.out && this.act[this.actIndex[p.out]] < 0.95)) continue;
@@ -651,10 +674,14 @@ export class Machine {
       if (pen <= 0) { c.wheel *= 1 - dt * 0.3; continue; }
       const e = 1.5, nx = (env.ground.height(P[0] - e, P[2]) - env.ground.height(P[0] + e, P[2])) / (2 * e), nz = (env.ground.height(P[0], P[2] - e) - env.ground.height(P[0], P[2] + e)) / (2 * e);
       const N = unit([nx, 1, nz]), v = this.motion(p.at), vn = dot(v, N);
-      const Fn = clamp(p.k * Math.min(pen, p.travel * 1.6) + (pen > p.travel ? p.k * 4 * (Math.min(pen, p.travel * 3) - p.travel) : 0) - p.c * vn, 0, (p.limit ?? 4e5) * 3);
+      const slide = sub(v, mul(N, vn)), sp = len(slide), grip = p.roll ?? p.grip * (c.torn ? 1 + (PLOUGH - 1) * soft : 1);
+      if (vn < 0 && this.crushed + this.behind(p.at, N, -vn, sp, grip) > this.plan.takes) return this.wreck(env, [P[0], h, P[2]]);
+      // what scrapes is sheet and frames: it crushes and stays crushed, and does not throw the machine back up as a sprung wheel does
+      const back = p.roll === undefined && vn > 0 ? Math.max(0.1, 1 - vn / 0.3) : 1;
+      const Fn = back * clamp(p.k * Math.min(pen, p.travel * 1.6) + (pen > p.travel ? p.k * 4 * (Math.min(pen, p.travel * 3) - p.travel) : 0) - p.c * vn, 0, (p.limit ?? 4e5) * 3);
       c.force = Fn; this.touching = true;
+      if (p.limit && Fn > p.limit) c.torn = true, this.crushed += Fn * (Math.max(0, -vn) + grip * sp) * dt / this.mass;
       let push: V3 = mul(N, Fn);
-      const slide = sub(v, mul(N, vn));
       if (p.roll !== undefined) {
         const steer = p.steer ? this.act[this.actIndex[p.steer.on]] * p.steer.angle : 0;
         c.angle = steer;
@@ -674,7 +701,7 @@ export class Machine {
         push = add(push, add(mul(ahead, along * k), mul(across, sideways * k)));
         c.wheel = va;
       } else {
-        const sp = len(slide); push = add(push, mul(slide, -p.grip * Fn / Math.max(sp, 0.4)));
+        push = add(push, mul(slide, -grip * Fn / Math.max(sp, 0.4)));
         if (Fn > 4000 && sp > 4) env.events.push({ type: 'scrape', who: this, pos: P, force: Fn });
       }
       const b = toBody(this.R, push); this.push(F, T, p.at, b[0], b[1], b[2]);
