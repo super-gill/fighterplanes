@@ -2,13 +2,13 @@
  * What the player did and saw, kept beside the engine's recording of the flight: every key, button and turn of the wheel, every movement of the mouse,
  * where the aim and the camera were in every picture, and what was on the screen. With it a report like "the view got stuck" can be gone through step by step.
  */
-import { Recorder, type Plain } from '../sim/recorder';
+import { Recorder, type Entry, type Plain } from '../sim/recorder';
 import type { Track } from '../sim/track';
 import type { Machine } from '../sim/machine';
 import type { World } from '../sim/world';
 import type { V3 } from '../sim/math';
 import type { Chase } from './chase';
-import type { Word } from './advice';
+import { line, type Word } from './advice';
 
 /** what holds the nose back, by number */
 export const LIMITS = ['', 'lift', 'g', 'heavy'];
@@ -28,8 +28,18 @@ export class Diary {
   /** everything the browser reports, with what the game did not believe marked as false (see mouse.ts) */
   moved(t: number, dx: number, dy: number, real = true) { if (!this.rec.flight.cut) this.mouse.add([this.at(t), dx, dy, real ? 0 : 1]); }
   mark(type: string, what: Record<string, Plain | Machine> = {}) { this.rec.mark(type, this.w.time, what); }
-  /** messages in the middle of the screen, when they change */
-  said(up: Word[]) { const s = up.map((k) => k.head).join(' | '); if (s === this.words) return; this.words = s; this.mark('screen', { heads: up.map((k) => k.head), whys: up.map((k) => k.why), bad: up.map((k) => k.bad) }); }
+  /** the line on the screen, when it changes. Lists, because there were once two lines with reasons */
+  said(up: Word | null) { const s = up ? line(up) : ''; if (s === this.words) return; this.words = s; this.mark('screen', { heads: up ? [s] : [], whys: up ? [''] : [], bad: up ? [up.bad] : [] }); }
+  /** Everything that was going on, shown or not, for the debrief: from when to when, and the words for its worst moment. */
+  warned(now: Word[]) {
+    const t = this.w.time; if (this.rec.flight.cut) return;
+    for (const k of now) {
+      const had = this.going.get(k.id); if (had && t - (had.to as number) < 1.2) { had.to = t; if ((k.much ?? 0) > (had.much as number)) Object.assign(had, this.told(k)); continue; }
+      this.mark('warning', { id: k.id, to: t, ...this.told(k) }); this.going.set(k.id, this.rec.flight.entries[this.rec.flight.entries.length - 1]);
+    }
+  }
+  private told(k: Word) { return { head: k.title ?? k.head, why: k.why, bad: k.bad, much: k.much ?? 0 }; }
+  private going = new Map<string, Entry>();
   frame(p: Picture) {
     if (this.rec.flight.cut) return; const c = p.chase, s = c.state(), o = p.me.pos;
     this.picture.add([p.t, p.dt, ...c.aim, ...c.look, ...c.up, p.eye[0] - o[0], p.eye[1] - o[1], p.eye[2] - o[2], c.fov, (c.free ? 1 : 0) + (p.near ? 2 : 0) + (p.full ? 4 : 0) + (p.zoom ? 8 : 0) + (s.back ? 16 : 0) + (s.through ? 32 : 0) + (s.aloft ? 64 : 0), Math.min(9, c.still), s.loose, LIMITS.indexOf(p.limit), p.keys.pitch, p.keys.roll, p.keys.yaw, ...p.stick, p.flap, p.ms]);

@@ -34,6 +34,10 @@ export const bf109Book: Book = {
   fails: { grade: 'borrowed', source: 'wiki.warthunder.com/unit/bf-109g-6, weight not stated, taken as 3,100 kg. The design load times the 1.8 a poster on secretprojects.co.uk remembers for German fighters would be 11.2', g: 13, kg: 3100 },
   failsDown: { grade: 'borrowed', source: 'wiki.warthunder.com/unit/bf-109g-6, weight not stated, taken as 3,100 kg', g: 6, kg: 3100 },
 };
+/** load it was built to carry at this weight, pushing (g below 0) or pulling, as a positive number. No design load for pushing was found: the failing one over the usual factor of 1.5 */
+export const safeLoad = (b: Book, g: number, kg: number) => (g < 0 ? b.failsDown.g / 1.5 * b.failsDown.kg / kg : b.safe.g * b.safe.kg / kg);
+/** the same for the load where it breaks */
+export const breakLoad = (b: Book, g: number, kg: number) => (g < 0 ? b.failsDown.g * b.failsDown.kg / kg : b.fails.g * b.fails.kg / kg);
 /** indicated km/h not to be passed with the flaps this far out */
 export const flapLimit = (b: Book, out: number) => (b.flaps.rows.find(([to]) => out <= to + 0.01) ?? b.flaps.rows[b.flaps.rows.length - 1])[1];
 /** indicated km/h not to be passed at a height */

@@ -10,6 +10,10 @@
  * Stores of 4 to 6 s and a reflex worth 1 g after 10 to 15 s, out for 12 s on average: US Air Force pamphlet 11-419.
  * Tensing: wartime trials gave 1 to 2 g for crouching (Stewart) and 3 for the full strain-and-grunt drill (Rushmer), both in DTIC ADA955241. 2 g is our choice between.
  * How fast tensing tires is an estimate.
+ *
+ * Breathing: 16 a minute of 0.5 l at rest, 40 of 2.5 l at hard work (Masaryk University, physiology reader, chapter 9; averages of ordinary people).
+ * Against load the breath is held and let out slowly, with a gasp of less than a second about every 3 s (US Air Force safety centre on the straining drill; a modern drill, wartime ones were looser).
+ * That breathing goes from the one to the other in step with strength spent is an estimate. It is there to be heard and seen: nothing else depends on it.
  */
 import { clamp } from './math';
 
@@ -30,6 +34,8 @@ export class Body {
   fresh = 1;
   /** unconscious for this many more seconds */
   asleep = 0;
+  /** air through the mouth now, litres a second: in is above 0, out below */
+  breath = 0; private lung = 0;
   private reflex = 0; private tense = 0; private eye = 1; private mind = 1;
   constructor(readonly trained = true) {}
   get out() { return this.asleep > 0; }
@@ -46,6 +52,9 @@ export class Body {
     this.holds = Math.max(1, (base + (this.trained ? strain : 0) - EYE.none - EYE.full) / COLUMN);
     const store = (now: number, of: typeof EYE, back: number) => { const short = 1 - (head - of.none) / of.full; return clamp(now + (short > 0 ? -Math.min(short, DRAWN) * dt / of.lasts : dt / back), 0, 1); };
     this.eye = store(this.eye, EYE, 1); this.mind = store(this.mind, BRAIN, 3); this.sight = Math.min(1, this.eye / 0.9);
+    const spent = 1 - this.fresh, hold = this.tense, takes = 60 / (16 + 24 * spent) * (1 - hold) + 3 * hold, gasp = 0.4 - 0.2 * hold, deep = 0.5 + 2 * spent;
+    this.lung = (this.lung + dt / takes) % 1; const inward = this.lung < gasp, part = inward ? gasp : 1 - gasp;
+    this.breath = (inward ? 1 : -1) * deep * Math.PI / (2 * part * takes) * Math.sin(Math.PI * (inward ? this.lung : this.lung - gasp) / part);
     this.red = toward(this.red, clamp((-g - 1.8) / 1.5, 0, 1), 2.5, 1);
     if (this.asleep > 0) { this.asleep = Math.max(0, this.asleep - dt); this.eye = 0; this.sight = 0; } else if (this.mind <= 0) { this.asleep = 12; this.mind = 0.5; }
   }
