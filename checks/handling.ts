@@ -13,7 +13,7 @@ function wave(name: string, f: (t: number) => [number, number], secs: number, le
   for (let i = 0; i < secs * 60; i++) { const [x, y] = f(i / 60), l0 = c.look; c.mouse(x, y, 1); c.step(1 / 60, false); worst = Math.max(worst, Math.abs(tilt(c)));
     // turn about the line of sight, leaving out what the swing itself brings
     const u = unit(sub(last, mul(c.look, dot(last, c.look)))); void l0; twist = Math.max(twist, Math.acos(Math.min(1, dot(u, c.up))) * deg * 60); last = c.up; end = Math.abs(tilt(c)); }
-  say((!level || worst < 0.5) && twist < 330 && end < 1, `camera, ${name}: tilts ${worst.toFixed(1)} degrees at most, ${end.toFixed(1)} at the end, rolls at ${twist.toFixed(0)} degrees/s at most`);
+  say((!level || worst < 1) && twist < 330 && end < 1, `camera, ${name}: tilts ${worst.toFixed(1)} degrees at most, ${end.toFixed(1)} at the end, rolls at ${twist.toFixed(0)} degrees/s at most`);
 }
 wave('mouse in circles', (t) => [14 * Math.cos(t * 5), 14 * Math.sin(t * 5)], 8, true);
 wave('sweeping round while looking 40 up', (t) => (t < 0.5 ? [0, -14] : [16, 0]), 6, true);

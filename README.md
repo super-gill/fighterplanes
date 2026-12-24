@@ -18,7 +18,7 @@ WW2 air combat prototype. A flight simulation that does not know what it is flyi
 - `src/vehicles/` vehicles as data: Spitfire LF Mk IX, Bf 109 G-6, and a truck to keep the engine honest.
 - `src/pilot/` `instructor.ts` turns an aim direction into stick and rudder. `pilot.ts` is the AI, which only picks an aim point, a throttle and a trigger.
 
-How it feels to fly has checks of its own: `limits` compares the instructor with the best the airframe can do, `wobble` lowers the nose, `handover` goes from a held key to the mouse, `smooth` replays hand movements. In the game, F3 shows frame rate, controls and what limits the aircraft.
+How it feels to fly has checks of its own: `limits` compares the instructor with the best the airframe can do, `wobble` lowers the nose, `handover` goes from a held key to the mouse, `camera` watches the view through loops, scissors and looking around, `smooth` replays hand movements. In the game, F3 shows frame rate, controls and what limits the aircraft.
 - `src/render/` three.js. The eye stays at the origin and the world moves past it.
 - `src/game/`, `src/main.ts` ground, camera, figures on screen, sound, menu.
 
