@@ -5,9 +5,10 @@
 import { writeFileSync } from 'fs';
 import { fly } from './_trials';
 import { spitfire9 } from './trials/spitfire9';
+import { bf109g6 } from './trials/bf109g6';
 
 let bad = 0; const all = [];
-for (const set of [spitfire9]) {
+for (const set of [spitfire9, bf109g6].filter((s) => !process.env.WHAT || s.what.includes(process.env.WHAT))) {
   console.log(set.what);
   for (const t of set.trials.filter((t) => !process.env.ONLY || t.kind === process.env.ONLY)) {
     const r = fly(set.plan, t), judged = t.allow !== undefined, ok = !judged || r.miss <= t.allow!; if (!ok) bad++;

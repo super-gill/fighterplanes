@@ -14,15 +14,17 @@ interface Common {
   differs?: string;
   /** biggest typical miss allowed, in percent; left out: shown but not judged */
   allow?: number;
+  /** throttle lever, 1.1 (everything it has) if left out */
+  lever?: number;
   /** changes to the vehicle for this trial only, such as another engine rating */
   fit?(plan: Blueprint): Blueprint;
 }
 /** Climb on a speed schedule. [height ft, true speed mph, rate ft/min] */
-export interface ClimbTrial extends Common { kind: 'climb'; lb: number; vents: 1 | -1; rows: [number, number, number][] }
+export interface ClimbTrial extends Common { kind: 'climb'; lb: number; /** cooling flaps: -1 shut, up to 1 full open; or [height ft, opening], each held up to the next */ vents: number | [number, number][]; rows: [number, number, number][] }
 /** Steady rate of climb at one height and speed */
-export interface SpotTrial extends Common { kind: 'spot'; lb: number; rows: { ft: number; mph: number; vents: 1 | -1; rate: number }[] }
+export interface SpotTrial extends Common { kind: 'spot'; lb: number; rows: { ft: number; mph: number; vents: number; rate: number }[] }
 /** All-out level speed. [height ft, true speed mph] */
-export interface LevelTrial extends Common { kind: 'level'; lb: number; rows: [number, number][] }
+export interface LevelTrial extends Common { kind: 'level'; lb: number; /** cooling flaps, shut if left out */ vents?: number; rows: [number, number][] }
 /** Rate of roll, stick as far as the pilot can pull it. [indicated mph, degrees a second] */
 export interface RollTrial extends Common { kind: 'roll'; ft: number; rows: [number, number][] }
 /** Highest lift coefficient on the whole wing area, power off, at a speed in mph and height */
@@ -35,5 +37,9 @@ export interface DragTrial extends Common { kind: 'drag'; area: number; value: n
 export interface TurnTrial extends Common { kind: 'turn'; lb: number; ft: number; seconds: number; radius?: number }
 /** Long dive: [height ft, Mach number] passed on the way */
 export interface DiveTrial extends Common { kind: 'dive'; lb: number; ft: number; mach: number; angle: number; rows: [number, number][] }
-export type Trial = ClimbTrial | SpotTrial | LevelTrial | RollTrial | LiftTrial | WaveTrial | DragTrial | TurnTrial | DiveTrial;
+/** Level at one height, from one indicated speed to another in mph: [from, to, lever, seconds] */
+export interface PaceTrial extends Common { kind: 'pace'; lb: number; ft: number; rows: [number, number, number, number][] }
+/** Level turn through some degrees at full power in a given time: [indicated mph going in, degrees, seconds, indicated mph coming out] */
+export interface HardTurnTrial extends Common { kind: 'hard turn'; lb: number; ft: number; rows: [number, number, number, number][] }
+export type Trial = PaceTrial | HardTurnTrial | ClimbTrial | SpotTrial | LevelTrial | RollTrial | LiftTrial | WaveTrial | DragTrial | TurnTrial | DiveTrial;
 export interface TrialSet { what: string; plan(): Blueprint; trials: Trial[] }

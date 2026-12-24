@@ -225,7 +225,7 @@ export class Machine {
       const a: Actuator = list[i];
       if (a.via && this.gone[this.index[a.via]]) continue;
       let want = this.brainless ? 0 : clamp(this.inputs[a.input] ?? 0, -1, 1);
-      if (a.warm && want === 0) { const t = this.motors.find((m) => m.part.id === a.warm!.motor)!.temp; want = t > a.warm.opens ? 1 : t < a.warm.shuts ? 0 : this.act[i] > 0.5 ? 1 : 0; } else if (a.warm) want = Math.max(0, want);
+      if (a.warm && want === 0) { const t = this.motors.find((m) => m.part.id === a.warm!.motor)!.temp; want = a.warm.even ? clamp((t - a.warm.shuts) / (a.warm.opens - a.warm.shuts), 0, 1) : t > a.warm.opens ? 1 : t < a.warm.shuts ? 0 : this.act[i] > 0.5 ? 1 : 0; } else if (a.warm) want = Math.max(0, want);
       if (a.holdQ && this.q̄ > a.holdQ) { const most = a.holdQ / this.q̄; want = clamp(want, -most, most); }
       this.act[i] += clamp(want - this.act[i], -a.rate * dt, a.rate * dt);
       if (a.maxQ && this.act[i] > 0.05 && this.q̄ * this.act[i] > a.maxQ) this.act[i] = Math.max(0, this.act[i] - 2 * dt);

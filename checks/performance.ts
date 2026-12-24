@@ -24,13 +24,9 @@ row('best sustained circle at 1,000 m', turn(s(), 1000).time, 17.5, 18.5, 's', '
 row('stall, clean, power off', stall(s()) * kmh, 143, 163, 'km/h', '[I]');
 row('stall, wheels and flaps down', stall(s(), 1) * kmh, 135, 154, 'km/h', '[I]');
 row('rate of roll, 370 km/h, 60% stick, 3,048 m', roll(s(), 3048, 230 * 0.44704, 0.59) * deg, 63, 63, 'deg/s', '[N] 30 lb on the stick, pb/2V 0.050 of 0.085');
+// speeds, climbs and turns of the 109 are held to wartime trials in trials/bf109g6.ts
 console.log('Bf 109 G-6, full fuel, 1.42 ata');
 const b = () => bf109(1);
-row('top speed at sea level', levelSpeed(b(), 0, 145) * kmh, 529, 529, 'km/h', '[I]');
-row('top speed at 7,000 m, combat power', levelSpeed(b(), 7000, 175, 1) * kmh, 632, 632, 'km/h', '[I]');
-row('climb near sea level, combat power', climb(b(), 250, 1).rate, 20.1, 20.1, 'm/s', '[I]');
-row('climb at 3,000 m, combat power', climb(b(), 3000, 1).rate, 18.8, 18.8, 'm/s', '[I]');
-row('best sustained circle near sea level', turn(b(), 100).time, 21.5, 21.5, 's', '[I]');
 row('stall, clean, power off', stall(b()) * kmh, 160, 177, 'km/h', '[I]');
 row('stall, wheels and flaps down', stall(b(), 1) * kmh, 153, 169, 'km/h', '[I]');
 console.log(bad ? `${bad} outside 8%` : 'all within 8%'); process.exit(bad ? 1 : 0);
