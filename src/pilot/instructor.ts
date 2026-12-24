@@ -46,13 +46,18 @@ export class Instructor {
   private eye: V3 | null = null; private pace: V3 = [0, 0, 0];
   /** how far each key has moved its control */
   readonly hand: Keys = { pitch: 0, roll: 0, yaw: 0 };
+  /**
+   * How much of the roll belongs to the player's keys, 0 to 1. While the stick is pulled or pushed by key, all of it: the bank stays where A and D
+   * put it, and the mouse is free to look about and steers nothing. When the key is let go the mouse gets the roll back smoothly.
+   */
+  private mine = 0;
   /** the rate of roll being asked for, and how fast that is changing */
   private p = 0; private dp = 0;
   private over = false; private skid = false; private yawing = false;
   /** what each loop has learnt to hold: stick, aileron and rudder */
   private iq = 0; private ip = 0; private ir = 0;
   constructor(readonly m: Machine) { this.touch = learn(m.plan); }
-  reset() { this.eye = null; this.pace = [0, 0, 0]; this.iq = this.ip = this.ir = 0; this.p = this.m.omega[0]; this.dp = 0; }
+  reset() { this.eye = null; this.pace = [0, 0, 0]; this.iq = this.ip = this.ir = 0; this.p = this.m.omega[0]; this.dp = 0; this.mine = 0; }
 
   /**
    * While the stick is pulled by hand the nose leaves the aim behind. Bring the aim along, ahead of the nose by just the
@@ -65,7 +70,7 @@ export class Instructor {
     if (gap <= 0 || e[0] <= 0) return aim;
     // the nose takes along what lies ahead of it, and lets go smoothly of what is out to the side or behind
     const ahead = ease(e[0] / 0.4), rest = ease(still / 0.3), near = 1 - ease(gap / 0.6), a = Math.min(gap, (Math.max(0, rate) + gap * (2 + 28 * rest) * near) * dt) * ahead * way, c = Math.cos(a), s = Math.sin(a);
-    const z = e[2] * (1 - 1.8 * dt * rest * ahead * (1 - ease(Math.abs(e[2]) / 0.6))), f = Math.sqrt((1 - z * z) / Math.max(1e-9, 1 - e[2] * e[2]));
+    const z = e[2] * (1 - 1.8 * dt * rest * ahead * (1 - ease(Math.abs(e[2]) / 0.3))), f = Math.sqrt((1 - z * z) / Math.max(1e-9, 1 - e[2] * e[2]));
     return unit(toWorld(m.R, [(e[0] * c - e[1] * s) * f, (e[0] * s + e[1] * c) * f, z]));
   }
 
@@ -110,18 +115,19 @@ export class Instructor {
     const dip = clamp(1.6 - Math.abs(az + G * up[2]) / G, 0, 1); if (!this.over) az *= clamp(m.load[1] * 1.6 - 0.3, 0, 1);
     ay += G * up[1]; az += G * up[2]; if (!this.over) ay = Math.max(ay, 0.9 * G + 0.4 * shove);
     const size = Math.hypot(ay, az), much = Math.abs(hand.pitch);
-    // with the stick pulled by hand the turn is the player's: hold the bank, and roll only to bring an aim off to the side into the plane of the pull
-    const lean = Math.atan2(az, ay) * (1 - much) + Math.atan2(ez - clamp(ez, -0.035, 0.035), Math.max(0.25, Math.abs(ey))) * much * (hand.pitch < 0 ? 0 : 1), turn = Math.abs(lean);
+    this.mine = clamp(this.mine + (keys.pitch ? 12 : -5) * dt, 0, 1); const mine = ease(this.mine);
+    // with the stick moved by hand the turn is the player's: hold the bank
+    const whole = Math.atan2(az, ay), lean = whole * (1 - mine), turn = Math.abs(lean);
     // roll in quickly and ease out: the rate that can still be stopped in the angle that is left
     const quick = 7, k = 2.5, knee = quick / (k * k), pWant = ground ? up[2] * 3 : Math.sign(lean) * Math.min(3.2, turn < knee ? k * turn : Math.sqrt(2 * quick * (turn - knee / 2))) * Math.min(1, size / 4);
     // a turn that climbs or dives needs a steady roll to keep its bank: the part of the turning that lies along the nose
-    const flat = up[1] * up[1] + up[2] * up[2], along = up[0] / Math.max(0.15, flat), about = (sweep[1] * up[1] + sweep[2] * up[2]) * along * close * (1 - much) + (w[1] * up[1] + w[2] * up[2]) * along * much * clamp(flat * 4 - 0.6, 0, 1);
+    const flat = up[1] * up[1] + up[2] * up[2], along = up[0] / Math.max(0.15, flat), about = (sweep[1] * up[1] + sweep[2] * up[2]) * along * close * (1 - mine) + (w[1] * up[1] + w[2] * up[2]) * along * mine * clamp(flat * 4 - 0.6, 0, 1);
     const push = clamp((pWant + (ground ? 0 : about) - this.p) * 14, -9, 9); this.dp += (push - this.dp) * Math.min(1, dt * 26); this.p += this.dp * dt;
     if (hand.roll) { this.p = w[0]; this.dp = 0; }
 
     // path rates already being flown
     const path = (m.load[1] * G - G * up[1]) / V, drift = (m.load[2] * G - G * up[2]) / V;
-    let qWant = 3.4 * ey * (off > 0.35 ? Math.pow(Math.max(0, Math.cos(lean)), 3) : 1) + sweep[2] * close;
+    let qWant = 3.4 * ey * (off > 0.35 ? Math.pow(Math.max(0, Math.cos(whole)), 3) : 1) + sweep[2] * close;
     const wing = path + 5 * (t.most * this.edge - m.alpha), body = (this.gMost * G - G * up[1]) / V;
     const hi = Math.min(wing, body), lo = Math.max(path + 5 * (t.least * 0.85 - m.alpha), ((hand.pitch < 0 ? this.gLeast : Math.max(this.gLeast, this.over ? -1 : 0.6 - 1.7 * dip)) * G - G * up[1]) / V);
     if (hand.pitch) qWant = clamp(qWant, lo, hi) * (1 - Math.abs(hand.pitch)) + (hand.pitch > 0 ? hi : lo) * Math.abs(hand.pitch);
