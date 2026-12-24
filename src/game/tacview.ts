@@ -33,6 +33,7 @@ export function tacview(f: Flight, stamp = '') {
   }
   for (const e of f.entries) {
     if (e.type === 'down') put(e.t, `0,Event=Destroyed|${id(e.who!)}|${clean(ended(String(e.end)))}`);
+    else if (e.type === 'clash') put(e.t, `0,Event=Message|${id(e.who!)}|${id(e.by!)}|${clean(`${nameOf(f.crafts[e.who!])} collided with ${nameOf(f.crafts[e.by!])}`)}`);
     else if (e.type === 'break' && e.off) put(e.t, `0,Event=Message|${id(e.who!)}|${clean(`${nameOf(f.crafts[e.who!])} lost ${e.part}`)}`);
     else if (e.type === 'bookmark') put(e.t, `0,Event=Bookmark|Mark ${e.n}`);
   }

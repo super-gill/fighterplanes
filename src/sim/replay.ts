@@ -36,7 +36,7 @@ export class Replay {
     for (const k of m.supplies) { line(`left.${k.part.id}`, (v) => { k.left = v * k.part.full; k.on = v > k.part.least; }); line(`out.${k.part.id}`, (v) => { k.out = v; }); }
     m.shafts.forEach((s, j) => line(`shaft.${j}`, (v) => { s.omega = v; }));
     m.motors.forEach((e, j) => { line(`power.${j}`, (v) => { e.power = v; e.running = v > 0; }); line(`temp.${j}`, (v) => { e.temp = v; }); line(`wear.${j}`, (v) => { e.wear = v; }); e.ratings.forEach((r, n) => line(`spent.${j}.${n}`, (v) => { r.spent = v; })); });
-    line('strong', (v) => { m.strong = v; }); line('strain', (v) => { m.strain = v; });
+    line('strong', (v) => { m.strong = v; }); line('strain', (v) => { m.strain = v; }); line('shake', (v) => { m.shake = v; });
     const b = m.body; if (b) { line('sight', (v) => { b.sight = v; }); line('red', (v) => { b.red = v; }); line('fresh', (v) => { b.fresh = v; }); line('asleep', (v) => { b.asleep = v; }); }
     return out;
   }
@@ -77,10 +77,13 @@ export class Replay {
   }
   /** An entry of the recording as the event it was, for whoever draws or sounds it; undefined for what only the user of the sim put there. */
   revive(e: Entry): SimEvent | undefined {
-    const u = e.who === undefined ? undefined : this.puppets[e.who]; if (!u || !['hit', 'break', 'shed', 'scrape', 'wreck'].includes(e.type)) return; const m = u.m, i = m.index[e.part ?? ''], part = m.plan.parts[i];
+    const u = e.who === undefined ? undefined : this.puppets[e.who]; if (!u || !['hit', 'break', 'shed', 'scrape', 'wreck', 'clash', 'nick'].includes(e.type)) return; const m = u.m, i = m.index[e.part ?? ''], part = m.plan.parts[i];
     if (e.type === 'scrape') return { ...e, type: 'scrape', who: m, pos: e.pos as V3, force: e.force as number };
-    if (e.type === 'wreck') return { ...e, type: 'wreck', who: m, pos: e.pos as V3, vel: e.vel as V3, burns: e.burns as number };
+    const by = e.by === undefined ? undefined : this.puppets[e.by]?.m;
+    if (e.type === 'wreck') return { ...e, type: 'wreck', who: m, pos: e.pos as V3, vel: e.vel as V3, burns: e.burns as number, by };
     if (!part) return;
+    if (e.type === 'clash') return by && { ...e, type: 'clash', who: m, by, part, pos: e.pos as V3, fast: e.fast as number };
+    if (e.type === 'nick') return { ...e, type: 'nick', who: m, part, pos: e.pos as V3, vel: e.vel as V3, lost: e.lost as number, by };
     if (e.type === 'hit') return { ...e, type: 'hit', who: m, by: this.puppets[e.by!].m, part, pos: m.place(e.at as V3) } as unknown as SimEvent;
     if (e.type === 'break') { m.dead[i] = 1; if (e.off) m.gone[i] = 1; } else for (const f of m.foils) if (f.part === part) for (const h of f.hinges) if (h.hinge.on === e.on) h.off = true;
     return { ...e, who: m, part } as unknown as SimEvent;

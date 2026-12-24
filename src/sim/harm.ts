@@ -32,9 +32,11 @@ function through(p: Part, a: V3, d: V3, from: number, to: number) {
 }
 /** How far things stray, as standard deviations of the usual: what a round gets through (tests of one steel by several laboratories differ by 10% in speed; a third of that here), damage done by one that gets there, size of splinters. Failing fuses: estimate */
 const PLATE = 0.05, HARM = 0.35, PIECE = 0.7, CHARGE = 0.1, DUD = 0.03;
+/** a factor for how much harm something does, no two times alike */
+export const grain = (random: () => number) => rough(random, HARM);
 const NONE: V3 = [0.4, 0.4, 0.4];
-/** can it be hit where it is now? Points that touch the ground are only there when they are out */
-const there = (m: Machine, i: number) => { const p = m.plan.parts[i]; return !m.gone[i] && (p.hp !== undefined || p.skin !== undefined || p.dense !== undefined) && !(p.kind === 'contact' && p.out && m.actuator(p.out) < 0.95); };
+/** can it be hit where it is now? */
+const there = (m: Machine, i: number) => { const p = m.plan.parts[i]; return (p.hp !== undefined || p.skin !== undefined || p.dense !== undefined) && m.there(i); };
 
 /** hard plate between two points, mm, counting only what was put there to stop things */
 function cover(m: Machine, a: V3, b: V3, but: number) {
