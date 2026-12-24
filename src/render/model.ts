@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import type { Machine } from '../sim/machine';
 import type { Foil } from '../sim/parts';
-import { add, mul, type V3 } from '../sim/math';
+import { add, mul, spin, type Quat, type V3 } from '../sim/math';
 
 type Ring = [x: number, y: number, halfWidth: number, up: number, down: number];
 interface Look {
@@ -38,6 +38,9 @@ class Shape {
   mesh(m: THREE.Material = skin) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3)); g.computeVertexNormals(); const o = new THREE.Mesh(g, m); o.castShadow = true; return o; }
 }
 const patch = (x: number, z: number) => Math.sin(x * 1.25 + 1.7 * Math.sin(z * 0.8)) + Math.sin(z * 1.1 - x * 0.6 + 2) > 0.15 ? 0 : 1;
+
+/** Attitude a moment after the last tick. Without this a picture that falls between ticks shows a turn in uneven steps. */
+export const turned = (m: Machine, ahead: number): Quat => { const q: Quat = [m.q[0], m.q[1], m.q[2], m.q[3]]; spin(q, m.omega as V3, ahead); return q; };
 
 interface Moving { mesh: THREE.Object3D; axis: THREE.Vector3; act: number; up: number; down: number }
 export class Model {
@@ -127,7 +130,7 @@ export class Model {
 
   update(eye: V3, dt: number, ahead: number, m = this.m) {
     const p = m.pos, v = m.vel; this.root.position.set(p[0] + v[0] * ahead - eye[0], p[1] + v[1] * ahead - eye[1], p[2] + v[2] * ahead - eye[2]);
-    this.root.quaternion.set(m.q[0], m.q[1], m.q[2], m.q[3]); this.body.position.set(-m.cg[0], -m.cg[1], -m.cg[2]);
+    const q = turned(m, ahead); this.root.quaternion.set(q[0], q[1], q[2], q[3]); this.body.position.set(-m.cg[0], -m.cg[1], -m.cg[2]);
     const d = Math.hypot(this.root.position.x, this.root.position.y, this.root.position.z); this.root.visible = d < 14000 && m.awake; if (!this.root.visible) return;
     for (const q of this.pieces) q.object.visible = !m.gone[q.index];
     if (d > 1500) return;
