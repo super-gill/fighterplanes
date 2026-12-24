@@ -74,11 +74,14 @@ Each supply is drawn from the bottom of a vessel. When load stops holding the li
 
 | Limit | Figures | State |
 |---|---|---|
-| Greying, blackout, passing out | relaxed, load rising 1 g/s: 4.1, 4.7 and 5.4 g on average over 1,000 people. Published [10] | in: 4.0, 4.8, 6.0 for a relaxed person |
-| Trained and tensed, tiring | gain and time are estimates | in: 5 g is held for about a minute, 7 g darkens in a second and puts you out in 3 to 4 |
-| Out cold | 12 s. Estimated | in |
+| Greying, blackout, passing out | relaxed: 4.1, 4.7 and 5.4 g on average over 1,000 people. Published [10]. Read as loads put on at 1 g/s and then held; the source does not say which | in: 4.2, 4.6, 5.2 |
+| How fast it comes | dark to unconscious: 2.8 s when load rises 2.5 g/s, 1.0 s at 7 g/s. Published [11]. 6 g in a second or two: symptoms after 2 to 3 s, out in 5 to 8. Quoted (IL-2, after Stoll) [17] | in: 2.2 s, 1.3 s; dark at 1.9 s, out at 7.2 |
+| A few free seconds | eyes and brain hold 4 to 6 s of oxygen; a reflex adds about 1 g after 10 to 15 s. Published [18] | in |
+| Trained and tensed | crouching adds 1 to 2 g, the full strain-and-grunt drill 3. Published, wartime trials [19] | in as 2 g, a choice between them. 6 g goes dark in 3 s and is held about 30; 7 g blinds in 4 s and puts you out in 10 |
+| Tiring | an estimate | in |
+| Out cold | 12 s on average, then about 12 more confused. Published [18] | in: 12 s, without the confusion |
+| AI pilots | plan their pull by what they can hold | in 6 hours of simulated fighting only 6 passed out, all from heavy blood loss |
 | Red out | -3 g for 5 s is the usual limit. Published [10] | in |
-| Known gap | from grey to out at 2.5 g/s takes 2.8 s on average. Published [11] | 1.4 s |
 
 ## Agreed, not built yet
 
@@ -102,3 +105,6 @@ Guns jamming under G or freezing; gyro gunsight and instruments toppling; canopy
 14. forum.il2sturmovik.com topic 31969, page 8, reading the charts
 15. The same topic, page 4, and ww2aircraft.net, "Wing breakage: 109 or Spitfire?"
 16. old-wiki.warthunder.com/Bf_109_G-6
+17. il2sturmovik.com, dev blog 228
+18. US Air Force pamphlet 11-419, 1.3.5 and 1.4.1
+19. Bibliography of wartime acceleration research, DTIC ADA955241: Stewart (FPRC 176) and Rushmer (CAM 234)
