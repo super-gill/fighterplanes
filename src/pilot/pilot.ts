@@ -4,6 +4,7 @@ import { Machine } from '../sim/machine';
 import type { World } from '../sim/world';
 import { Instructor, nose } from './instructor';
 import { Body } from './body';
+import { hopeless } from './fate';
 
 const idle = { pitch: 0, roll: 0, yaw: 0 };
 /** Where to point so that a round and the target arrive together. */
@@ -22,14 +23,18 @@ export class Pilot {
     this.hands = new Instructor(m); this.hands.gMost = this.bold = 5.5 + 2 * skill; this.hands.edge = 0.8 + 0.12 * skill; this.aim = nose(m); this.seed = (Math.abs(m.pos[0] * 13 + m.pos[2] * 7) % 100) / 10;
   }
   get alive() { return !this.m.brainless && this.m.awake; }
+  /** why he jumped, if he did */
+  left = ''; private dread = 0;
 
   fly(dt: number, w: World, everyone: Pilot[]) {
     const m = this.m; if (!this.alive) return;
     this.clock += dt; this.think -= dt;
     if (this.think <= 0) { this.think = 0.35 - 0.2 * this.skill + 0.1 * w.random(); this.decide(w, everyone); }
-    const i = m.inputs; let want = this.aim, b = this.body; b.step(dt, m.load[1]);
+    const i = m.inputs; let want = this.aim, b = this.body; b.step(dt, m.load[1], (m.supply('blood')?.left ?? 5) / 5);
+    // shut off what leaks, and get out a few seconds after there is nothing left to save
+    i.cut = 1; const end = hopeless(m); this.dread = end ? this.dread + dt : 0; if (this.dread > 3) { this.left = end; m.brainless = true; return; }
     if (b.out) { i.pitch = i.roll = i.yaw = i.guns = i.cannon = 0; this.hands.reset(); return; }
-    this.hands.gMost = this.bold - Math.max(0, this.bold - 4) * clamp((0.75 - b.sight) * 2.5, 0, 1); // ease the pull as the edges go dark
+    this.hands.gMost = (this.bold - Math.max(0, this.bold - 4) * clamp((0.75 - b.sight) * 2.5, 0, 1)) * Math.max(0.3, m.strong); // ease the pull as the edges go dark
     // full power is rationed: rest the engine once its time is nearly up, until half of it is back
     const r = m.motors[0]?.ratings.find((k) => k.part.by === 'power'); if (r) this.saving = r.spent > r.part.for * (this.saving ? 0.5 : 0.95);
     i.throttle = this.saving ? 1 : 1.1; i.gear = 0; i.flaps = 0; i.guns = i.cannon = 0;

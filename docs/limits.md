@@ -3,21 +3,21 @@
 Spitfire LF Mk IX (full span, Merlin 66, +18 lb) and Bf 109 G-6 (spring 1943, DB 605 A, no gun pods).
 
 **Grade:** *published* was read in the document itself, or in a transcription or tables taken straight from it. *Quoted* is second hand, usually a forum post naming a document. *Estimated* has no source, or a different aircraft's.
-**State:** *in* works in the game, *data* is stored in `src/vehicles/book.ts` and warned about but breaks nothing, *partly* and *not yet* say what they say.
+**State:** *in* works in the game, *data* is stored in `src/vehicles/book.ts` and warned about, and breaks nothing by itself, *partly* and *not yet* say what they say.
 
-## Airframe (what bends and breaks belongs to the damage model)
+## Airframe (what bends and breaks is in [damage.md](damage.md))
 
 | Limit | Spitfire | Bf 109 | State |
 |---|---|---|---|
 | Safe diving speed, indicated | 450 mph to 20,000 ft, 430 to 25,000, 390 to 30,000, 340 to 35,000, then 310. Published [1] | 750 km/h to 3 km, 700 at 5, 575 at 7, 450 at 9, 400 at 11. Quoted [2] | data |
 | Design load | about 8.2 g at 2,812 kg, 6.9 at 3,359 kg. Estimated from the failing load over 1.5 | 6.2 g at 3,100 kg, early G-6; 7 once strengthened. Quoted [3] | data |
-| Load where the wing fails | 12.3 and 13 g in two tests of early wings, about 10.3 g at our weight. Quoted [4] | about 11 g. Estimated: design load times a remembered 1.8 | partly: the sim breaks wings by bending load, at 10.4 to 10.8 g (Spitfire) and 10.2 g (109) at full weight |
-| Flaps, wheels down | 160 mph, both. Published [1] | 300 and 350 km/h. Estimated, no document found | data; flaps are also blown back |
-| Yaw and aileron in a dive | not found | both named as overstressing the wing. Quoted [2] | not yet: only bending counts, no twist |
-| Flutter, parts torn off | not found | F W.Nr. 9228: aileron overbalance at about 850 to 890 km/h true. Quoted | not yet |
+| Load where the wing fails | 12.3 and 13 g in two tests of early wings, about 10.3 g at our weight. Quoted [4] | about 11 g. Estimated: design load times a remembered 1.8 | in: 10 to 10.5 g for both, and it bends for good from 80% of that |
+| Flaps, wheels down | 160 mph, both. Published [1] | 300 and 350 km/h. Estimated, no document found | in for the wheels: torn off at about 1.5 times that speed (estimated). Flaps are blown back |
+| Yaw and aileron in a dive | not found | both named as overstressing the wing. Quoted [2] | in: strips twist the wing, ailerons add to it |
+| Flutter, parts torn off | not found | F W.Nr. 9228: aileron overbalance at about 850 to 890 km/h true. Quoted | in, from War Thunder's speeds: see [damage.md](damage.md) |
 | Undercarriage at touchdown | not found | not found | partly: legs give way at about 6 m/s of sink (Spitfire), 5 (109) |
 
-In the sim a full power dive from 9 km reaches Mach 0.83 (Spitfire) and 0.81 (109), and passes both safe speeds with nothing breaking. That is for the damage model.
+In the sim a full power dive from 9 km reaches Mach 0.83 (Spitfire) and 0.81 (109). Past the safe speeds the ailerons flutter off, at about 810 and 830 km/h indicated: see [damage.md](damage.md).
 
 ## High speed
 
@@ -67,7 +67,7 @@ Each supply is drawn from the bottom of a vessel. When load stops holding the li
 
 ## Agreed, not built yet
 
-Guns jamming under G or freezing; gyro gunsight and instruments toppling; canopy misting after a dive; carburettor and wing icing; tank order and drop tanks; warm-up; battery, hydraulic and air pressure loss (on the Mk IX air works flaps, radiator flaps, blower gear, brakes and guns [1]); fuel and ammunition already change weight and balance.
+Guns jamming under G or freezing; gyro gunsight and instruments toppling; canopy misting after a dive; carburettor and wing icing; tank order and drop tanks; warm-up; fuel and ammunition already change weight and balance.
 
 ## Sources
 

@@ -28,12 +28,23 @@ export interface Hinge {
   cm: number;
   /** dynamic pressure at which the structure twists away all the effect */
   twistQ?: number;
+  /** its own piece of the control run: once that is cut it trails in the wind */
+  via?: string;
+  /** speed at sea level density, m/s, past which it starts to shake itself off */
+  flutter?: number;
 }
 export interface Common {
   id: string; at: V3;
   mass?: number; size?: V3;
-  /** hit points; a part at 0 has come off. Omitted: cannot be damaged */
+  /** hit points; at 0 a part has come off, or is wrecked where it is if it `stays`. Omitted: cannot be damaged */
   hp?: number;
+  stays?: boolean;
+  /** where it can be hit, when that is not the box its weight fills */
+  zone?: { at: V3; size: V3 };
+  /** what a round has to get through, in mm of hard steel plate: on each face, and for every metre inside */
+  skin?: number; dense?: number;
+  /** the largest hole, mm2, that closes itself */
+  seals?: number;
   /** comes off when this one does */
   parent?: string;
 }
@@ -49,6 +60,10 @@ export interface Lump extends Common {
   dragOn?: { on: string; area: number };
   /** without this part control inputs go nowhere */
   brain?: boolean;
+  /** which part of a store is in here, as shares of what it holds when full: a hole only drains what is above it */
+  holds?: { store: string; from: number; to: number };
+  /** bending moment at its front end that breaks it, N m, from the foils that hang on it */
+  strength?: number;
 }
 export interface Foil extends Common {
   kind: 'foil';
@@ -61,8 +76,49 @@ export interface Foil extends Common {
   fwd: V3; up: V3;
   section: Section;
   hinges?: Hinge[];
-  /** bending moment at the inner edge that breaks it, N m */
+  /** bending moment at the inner edge that breaks it, N m, when the load is along `up` */
   strength?: number;
+  /** twisting moment at the inner edge that breaks it, N m */
+  twist?: number;
+  build: Build;
+}
+/** How a foil is put together. Two booms, one near each face, joined by a web, with a skin over it that shares the bending and carries the twisting. */
+export interface Build {
+  /** thickness over chord */
+  thick: number;
+  /** each face, in mm of hard plate */
+  skin: number;
+  /** where the web stands, as a share of the chord from the front, how wide the booms are and how deep, m */
+  web: number; wide: number; deep: number;
+  /** share of the bending carried by the booms; the rest is in the skin */
+  share: number;
+  /** strength against load the other way, over strength along `up` */
+  down: number;
+  /** share of the breaking load where it starts to stay bent */
+  yields: number;
+}
+/**
+ * Something kept in a vessel or made on the way, that has to reach a place to do its work: a liquid or a gas in pipes, or current in wires.
+ * Holes in whatever it runs through let it out.
+ */
+export interface Supply {
+  id: string;
+  /** what there is when full; with `store` the amount is that store's */
+  full: number; store?: string;
+  /** below this share it does no more work */
+  least: number;
+  /** lost per second through every mm2 of hole, and for a gas in proportion to what is left */
+  leak: number; gas?: boolean;
+  /** what it runs through; `share` is how much of a hole there opens into it. A branch with a valve can be shut off. `cools` is the part of a motor's heat that branch gets rid of */
+  through: { part: string; share?: number; valve?: boolean; cools?: number }[];
+  /** made by a part driven by a motor, per second at rated speed. `direct`: reaches its users even with nothing in store */
+  made?: { motor: string; by: string; rate: number; direct?: boolean };
+  /** used per second when none is being made */
+  drain?: number;
+  /** feeds a fire */
+  burns?: boolean;
+  /** a part that dies when less than this share is left */
+  vital?: { part: string; below: number };
 }
 /**
  * Something a motor needs a steady supply of, drawn from the bottom of a vessel. When the load no longer holds the liquid
@@ -98,11 +154,14 @@ export interface Motor extends Common {
   power: readonly (readonly (readonly [number, number])[])[];
   /** outside pressures in Pa below which the blower moves on to its next line; left out, it always runs the better one */
   change?: readonly number[];
+  /** supplies that move it on; without them it stays on the first */
+  changeBy?: string[];
   /** share of dynamic pressure recovered at the intake */
   ram: number;
   /** lever position to share of full power, for levers 0 to 1 and beyond */
   lever: readonly (readonly [number, number])[];
   throttle: string; ignition: string; fuel: string;
+  /** `what` is also the name of a supply, if the machine has one: when that runs out the motor goes without */
   feeds?: Feed[]; ratings?: Rating[];
   /** kg per joule */
   burn: number;
@@ -127,6 +186,8 @@ export interface Rotor extends Common {
   lever: string;
   /** blade angle is held by this motor's oil: without it the blades slide to their flattest at this rate, rad/s */
   oil?: { motor: string; slide: number };
+  /** supply that moves the blades: without it they stay at the angle they have */
+  by?: string;
 }
 export interface Contact extends Common {
   kind: 'contact';
@@ -149,8 +210,30 @@ export interface Contact extends Common {
 export interface Launcher extends Common {
   kind: 'launcher';
   trigger: string; store: string;
+  /** muzzle speed used for aiming; a round may have its own */
   speed: number; rate: number; dir: V3; scatter: number;
-  round: { mass: number; drag: number; damage: number; blast: number; life: number; tracer: number; size: number };
+  /** what is in the belt, over and over */
+  belt: Round[];
+  /** supplies it cannot fire without, and the part its rounds come through */
+  by?: string[]; box?: string;
+}
+export interface Round {
+  name: string;
+  mass: number; drag: number; life: number;
+  /** m/s, if not the launcher's own */
+  speed?: number;
+  /** calibre, mm */
+  bore: number;
+  /** mm of hard plate it goes through square on at muzzle speed */
+  pierce: number;
+  /** explosive, grams: goes off just inside the first thing it meets */
+  blast?: number;
+  /** pieces of the case thrown out, and what each goes through */
+  shards?: { n: number; pierce: number };
+  /** chance of setting light to what leaks where it strikes */
+  fire?: number;
+  /** can be seen, and how large that looks */
+  tracer?: boolean; size: number;
 }
 export type Part = Lump | Foil | Motor | Rotor | Contact | Launcher;
 
@@ -167,9 +250,15 @@ export interface Actuator {
   warm?: { motor: string; opens: number; shuts: number; /** moves smoothly between the two instead of snapping */ even?: boolean };
   /** lives in this part */
   via?: string;
+  /** supply that moves it, and what happens without: it stays put, goes back in, or can still be let out once */
+  by?: string[]; without?: 'hold' | 'in' | 'out';
+  /** the part that does the pushing: the worse its state the less it can hold */
+  hand?: string;
+  /** dynamic pressure at which these are torn off when it is out */
+  tears?: { q: number; parts: string[] };
 }
-export interface Store { id: string; amount: number; unitMass: number }
+export interface Store { id: string; amount: number; unitMass: number; /** what to call it, when several belong together */ label?: string }
 export interface Blueprint {
   name: string;
-  parts: Part[]; shafts: Shaft[]; actuators: Actuator[]; stores: Store[];
+  parts: Part[]; shafts: Shaft[]; actuators: Actuator[]; stores: Store[]; supplies?: Supply[];
 }

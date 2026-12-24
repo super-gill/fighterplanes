@@ -4,7 +4,7 @@ import { Terrain } from './terrain';
 import { Effects } from './effects';
 import { Model } from './model';
 import type { World } from '../sim/world';
-import type { Machine } from '../sim/machine';
+import type { Machine, SimEvent } from '../sim/machine';
 import { type V3, cross, unit } from '../sim/math';
 
 export class View {
@@ -21,6 +21,8 @@ export class View {
   /** name of the graphics card, for the readout */
   readonly gpu: string;
   size(w: number, h: number, ratio: number) { this.gl.setPixelRatio(ratio); this.gl.setSize(w, h, false); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); }
+  /** something happened: flashes and smoke, and holes in whoever was hit if anybody could see them */
+  see(e: SimEvent) { this.effects.see(e); if (e.type === 'hit') this.models.get(e.who)?.hole(e.at, e.way, e.bore, e.blast); }
   clear() { for (const m of this.models.values()) this.scene.remove(m.root); this.models.clear(); this.effects.clear(); }
 
   draw(w: World, eye: V3, look: V3, up: V3, fov: number, centre: V3, dt: number, ahead: number, budget: number) {

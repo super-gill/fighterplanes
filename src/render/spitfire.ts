@@ -160,7 +160,7 @@ function wing(plan: Blueprint, side: 1 | -1): Piece[] {
   const fore = sect(-0.42, -1.075); box.tube([fore, sect(-0.62, -1.1), sect(-1.1, -1.1), sect(-1.36, -1.06)], belly); box.fan(sect(-0.5, -1.06, 0.06), core); box.fan(sect(-1.34, -1.055), black);
   for (const z of [0.7, 0.85, 1.0]) box.quad([-0.44, -1.06, side * z], [-0.49, -1.06, side * z], [-0.49, -0.86, side * z], [-0.44, -0.86, side * z], steel);
   lid.quad([0, 0, side * (Z[0] + 0.04)], [0, 0, side * (Z[1] - 0.04)], [-0.34, 0.1, side * (Z[1] - 0.04)], [-0.34, 0.1, side * (Z[0] + 0.04)], belly); for (const z of [Z[0] + 0.04, Z[1] - 0.04]) lid.tri([0, 0, side * z], [0, 0.12, side * z], [-0.34, 0.1, side * z], belly);
-  out.push({ id: 'radiators', skin: box }, { id: 'radiators', skin: lid, hinge: { act: 'vents', at: [-1.36, -1.06, 0], axis: [0, 0, 1], up: 32 * RAD, down: 0, lift: [0, 1, 0] } });
+  out.push({ id: `radiator ${tag}`, skin: box }, { id: `radiator ${tag}`, skin: lid, hinge: { act: 'vents', at: [-1.36, -1.06, 0], axis: [0, 0, 1], up: 32 * RAD, down: 0, lift: [0, 1, 0] } });
   return out;
 }
 

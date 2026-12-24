@@ -46,7 +46,11 @@ For the Bf 109 G-6, pinned to W.Nr. 16 476 as Messerschmitt tested it in spring 
 
 ## Limits
 
-[docs/limits.md](docs/limits.md) lists what limits each aircraft, with real figures, how good each source is and what is built. Fuel, oil and coolant stop in negative G, full power has a clock, and the pilot blacks out, all from per-aircraft data; `src/game/advice.ts` tells the player what is going on and why. Speeds and loads not to be exceeded are in `src/vehicles/book.ts` for the damage model. `strain` checks it.
+[docs/limits.md](docs/limits.md) lists what limits each aircraft, with real figures, how good each source is and what is built. Fuel, oil and coolant stop in negative G, full power has a clock, and the pilot blacks out, all from per-aircraft data; `src/game/advice.ts` tells the player what is going on and why. Speeds and loads not to be exceeded are in `src/vehicles/book.ts`. `strain` checks it.
+
+## Damage
+
+[docs/damage.md](docs/damage.md) says how each aircraft is built, what its systems do, where the armour is and how good each figure is. A round goes through what is really in its way: skin, spar, tanks, pipes, pumps, cables, armour, the pilot. Liquids leak at the speed their pressure gives, what runs on them stops, and wings bend, twist, flutter and break under the air loads. `damage` checks it. To give a new aircraft a damage model, list its parts, `supplies` and wing `build` in its file in `src/vehicles/`.
 
 ## Known gaps
 
@@ -55,5 +59,5 @@ For the Bf 109 G-6, pinned to W.Nr. 16 476 as Messerschmitt tested it in spring 
 - The Spitfire still climbs up to 9% too well between 14,000 and 22,000 ft, and about 7% too well at +25 lb.
 - No measured dive, zoom, acceleration or turning figures were found for this exact Spitfire. `energy` prints what the sim does but cannot judge it.
 - The Spitfire tailplane, weight distribution, blade shape and some drag areas are estimates, and drag and stalling angles were fitted to match trials. Some targets are figures published for another sim (IL-2), not original trial reports.
-- Not modelled: buffeting loads, wing twist in detail, trim wheels, mixture, fuel by tank, wind and gusts, flutter, or wing failure from anything but bending.
-- Damage is simple hit points per part. The vortex wake is fixed to the body, so deep stalls and spins are plausible, not validated.
+- Not modelled: buffeting loads, wing twist in detail, trim wheels, mixture, wind and gusts.
+- Damage places are good to 10 or 20 cm and many strengths are estimates; [docs/damage.md](docs/damage.md) lists them and what is left out. The vortex wake is fixed to the body, so deep stalls and spins are plausible, not validated.
