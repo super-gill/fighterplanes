@@ -2,7 +2,7 @@
  * One machine: a rigid body made of parts. Every force comes from a part meeting air, ground or a shaft.
  * There is no lookup for how the whole thing should fly, turn or stall.
  */
-import { type V3, type Quat, matFrom, toWorld, toBody, spin, add, sub, mul, dot, cross, len, unit, clamp, table } from './math';
+import { type V3, type Quat, matFrom, toWorld, toBody, spin, add, sub, mul, dot, cross, len, unit, clamp, table, bell, rough } from './math';
 import { type Air, airAt, RHO0, G } from './air';
 import { Body } from './body';
 import type { Blueprint, Feed, Rating, Part, Foil, Lump, Motor, Rotor, Contact, Launcher, Round, Section, Actuator, Supply } from './parts';
@@ -37,13 +37,16 @@ interface FoilState {
   attached: number; gamma: number; alpha: number; mach: number; force: number; moment: number;
   /** [rotor index, share inside the wash, offset across the wash] */
   wash: { rotor: number; share: number; off: V3 }[];
-  hinges: { act: number; hinge: NonNullable<Foil['hinges']>[number]; via: number; off: boolean; /** 0 to 1: how close it is to shaking itself off */ shake: number }[];
+  hinges: { act: number; hinge: NonNullable<Foil['hinges']>[number]; via: number; off: boolean; /** 0 to 1: how close it is to shaking itself off */ shake: number; /** how fast it gets there, and its own share of the planned speed */ rate: number; loose: number }[];
   parent: number; shear: number; bend: number; twist: number;
   /** what is left of the boom near each face and of the skin, 0 to 1; how far it has been bent for good */
-  top: number; low: number; sheet: number; set: number;
+  top: number; low: number; sheet: number; set: number; /** which way: 1 towards its `up` */ bent: 1 | -1;
   /** lump it hangs on, if not on another foil */
   root: number;
 }
+
+/** Where something broke in two: what lies on the `way` side of `at` has gone, in the plan's axes. The edge is ragged, and `seed` says how. */
+export interface Cut { i: number; at: V3; way: V3; seed: number }
 
 const out3: V3 = [0, 0, 0];
 
@@ -55,6 +58,12 @@ export class Machine {
   readonly actIndex: Record<string, number> = {};
   readonly stores: Record<string, number> = {};
   readonly hp: Float64Array;
+  /** hit points when new, and the breaking load as a share of the planned one: no two are built quite alike, see `vary` */
+  private full: Float64Array; private tough: Float64Array;
+  /** where each part has been hurt worst, and by how much */
+  private scars: ({ at: V3; much: number } | undefined)[] = [];
+  /** every place where it has broken in two */
+  readonly cuts: Cut[] = [];
   /** come off */
   readonly gone: Uint8Array;
   /** does nothing any more, whether or not it is still there */
@@ -91,9 +100,9 @@ export class Machine {
     this.act = plan.actuators.map(() => 0);
     this.storeId = plan.stores.map((s) => s.id);
     for (const s of plan.stores) this.stores[s.id] = s.amount;
-    this.hp = new Float64Array(plan.parts.length); this.gone = new Uint8Array(plan.parts.length); this.dead = new Uint8Array(plan.parts.length); this.holes = new Float64Array(plan.parts.length); this.fires = new Float64Array(plan.parts.length);
+    this.hp = new Float64Array(plan.parts.length); this.full = new Float64Array(plan.parts.length); this.tough = new Float64Array(plan.parts.length).fill(1); this.gone = new Uint8Array(plan.parts.length); this.dead = new Uint8Array(plan.parts.length); this.holes = new Float64Array(plan.parts.length); this.fires = new Float64Array(plan.parts.length);
     this.shafts = plan.shafts.map((s) => ({ id: s.id, inertia: s.inertia, omega: s.start ?? 0, torque: 0, load: 0 }));
-    plan.parts.forEach((p, i) => { this.index[p.id] = i; this.hp[i] = p.hp ?? Infinity; });
+    plan.parts.forEach((p, i) => { this.index[p.id] = i; this.hp[i] = this.full[i] = p.hp ?? Infinity; });
     for (const p of plan.parts) if (p.kind === 'rotor') {
       const axis: V3 = [1, 0, 0];
       this.rotors.push({ part: p, pitch: p.pitch[0], vi: 0, swirl: 0, thrust: 0, torque: 0, through: 0, axis, side: [0, 0, 1], top: [0, 1, 0] });
@@ -103,7 +112,7 @@ export class Machine {
       if (p.kind === 'motor') { this.motors.push({ part: p, charge: 0, peaks: p.power.map((l) => l.reduce((a, b) => (b[1] > a[1] ? b : a))[0]), power: 0, temp: 15, running: false, wear: 0, feeds: (p.feeds ?? []).map((f) => ({ part: f, left: 1, dry: false })), ratings: (p.ratings ?? []).map((r) => ({ part: r, spent: 0, over: false })) }); this.inputs[p.throttle] ??= 0; this.inputs[p.ignition] ??= 1; }
       if (p.kind === 'contact') this.contacts.push({ part: p, force: 0, angle: 0, wheel: 0 });
       if (p.kind === 'launcher') { this.launchers.push({ part: p, wait: 0, count: 0 }); this.inputs[p.trigger] ??= 0; }
-      if (p.kind === 'foil') this.foils.push(this.foilState(p));
+      if (p.kind === 'foil') this.foils.push(this.foilState(p, this.foils.length));
     }
     this.bathed = this.lumps.map((p) => this.rotors.map((r) => this.inWash(p, r.part)));
     for (const f of this.foils) f.parent = this.foils.findIndex((g) => g.part.id === f.part.parent);
@@ -119,6 +128,14 @@ export class Machine {
     if (plan.crew) { this.body = new Body(); this.live(0); }
   }
 
+  /** Make this one its own: strengths strayed from the plan as far as they do between examples of the same thing. Nothing here changes how it moves while whole. */
+  vary(random: () => number) {
+    // the plan has the load where the weakest of them gives, so each on its own is made that much better: 1.1 deviations, measured over 60 of them
+    const s = this.plan.spread; if (!s) return this; const whole = 1 + s.whole * bell(random);
+    this.plan.parts.forEach((p, i) => { this.tough[i] = whole * (1 + s.part * (bell(random) + 1.1)); if (p.hp) this.hp[i] = this.full[i] = p.hp * rough(random, s.hp); });
+    for (const f of this.foils) for (const h of f.hinges) { h.loose = 1 + s.shake * bell(random); h.rate = 10 * rough(random, 0.35); }
+    return this;
+  }
   /** As if it had been running for a while: shafts at a share of rated speed, motors warm, blades set for it. */
   running(share: number, temp: number) {
     for (const m of this.motors) { this.shaft(m.part.shaft).omega = share * m.part.rated / m.part.gear; m.temp = temp; }
@@ -144,7 +161,7 @@ export class Machine {
     return inside / (N * N);
   }
 
-  private foilState(p: Foil): FoilState {
+  private foilState(p: Foil, n: number): FoilState {
     const wash: FoilState['wash'] = [];
     this.rotors.forEach((r, k) => {
       if (p.at[0] > r.part.at[0]) return;
@@ -158,7 +175,7 @@ export class Machine {
     });
     return {
       part: p, span: 2 * len(p.half), side: cross(p.fwd, p.up), attached: 1, gamma: 0, alpha: 0, mach: 0, force: 0, moment: 0, wash,
-      hinges: (p.hinges ?? []).map((h) => ({ act: this.actIndex[h.on], hinge: h, via: -1, off: false, shake: 0 })), parent: -1, shear: 0, bend: 0, twist: 0, top: 1, low: 1, sheet: 1, set: 0, root: -1,
+      hinges: (p.hinges ?? []).map((h) => ({ act: this.actIndex[h.on], hinge: h, via: -1, off: false, shake: 0, rate: 7 + 3 * (n % 3), loose: 1 })), parent: -1, shear: 0, bend: 0, twist: 0, top: 1, low: 1, sheet: 1, set: 0, bent: 1, root: -1,
     };
   }
 
@@ -218,24 +235,27 @@ export class Machine {
   motion(at: V3): V3 { return add(this.vel, toWorld(this.R, cross(this.omega, sub(at, this.cg)))); }
   health(id: string) { const i = this.index[id]; return i === undefined ? 0 : this.sound(i); }
   /** state of a part, 0 to 1 */
-  sound(i: number) { const h = this.plan.parts[i].hp; return this.dead[i] ? 0 : h ? clamp(this.hp[i] / h, 0, 1) : 1; }
+  sound(i: number) { return this.dead[i] ? 0 : this.full[i] < Infinity ? clamp(this.hp[i] / this.full[i], 0, 1) : 1; }
   /** whether something that runs in pipes or wires still reaches its users. A machine without it has no need of it */
   has(id: string) { const k = this.supplyBy[id]; return !k || k.on; }
   supply(id: string) { return this.supplyBy[id]; }
   actuator(id: string) { return this.act[this.actIndex[id]] ?? 0; }
 
-  hurt(i: number, amount: number, env: Surroundings) {
+  private scar(i: number, at: V3 | undefined, much: number) { if (at && much > (this.scars[i]?.much ?? 0)) this.scars[i] = { at: [...at], much }; }
+  /** `at`, in the plan's axes, is where; it decides where it breaks if it does */
+  hurt(i: number, amount: number, env: Surroundings, at?: V3) {
     if (this.dead[i] || this.hp[i] === Infinity || !(amount > 0)) return;
     const p = this.plan.parts[i], f = p.kind === 'foil' ? this.foils.find((k) => k.part === p) : undefined;
-    if (f) { const k = amount / p.hp!; this.weaken(f, k, k, k, env); return; }
+    if (f) { const k = amount / this.full[i]; this.weaken(f, k, k, k, env, at); return; }
+    this.scar(i, at, amount);
     this.hp[i] -= amount;
     if (this.hp[i] <= 0) this.lose(i, env);
   }
   /** Take away from the booms and skin of a foil, as shares of what it had when new. */
-  weaken(f: FoilState, top: number, low: number, sheet: number, env: Surroundings) {
-    const i = this.index[f.part.id]; if (this.gone[i]) return;
+  weaken(f: FoilState, top: number, low: number, sheet: number, env: Surroundings, at?: V3) {
+    const i = this.index[f.part.id]; if (this.gone[i]) return; this.scar(i, at, top + low + sheet);
     f.top = Math.max(0, f.top - top); f.low = Math.max(0, f.low - low); f.sheet = Math.max(0, f.sheet - sheet);
-    this.hp[i] = (f.part.hp ?? 1) * Math.max(0, Math.min(this.bears(f, 1), f.sheet)); this.weigh1();
+    this.hp[i] = this.full[i] * Math.max(0, Math.min(this.bears(f, 1), f.sheet)); this.weigh1();
     if (this.bears(f, 1) < 0.08 || f.sheet < 0.12) this.lose(i, env);
   }
   /** share of its bending strength a foil has left for a load along `up` (1) or the other way (-1). Either boom failing is enough, and the skin helps */
@@ -253,7 +273,16 @@ export class Machine {
     this.dead[i] = 1; this.hp[i] = 0;
     if (p.kind === 'lump' && p.brain) this.brainless = true;
     if (p.kind === 'lump' && p.holds && this.supplies.some((k) => k.part.burns && k.part.store === p.holds!.store)) this.holes[i] += 4e4; // split open
-    if (off) this.remove(i, env);
+    if (off) { this.part(i, env); this.remove(i, env); }
+  }
+  /** Note where it parted: at the worst hole in it if it was hit, otherwise somewhere near the end that carries the load. */
+  private part(i: number, env: Surroundings) {
+    const p = this.plan.parts[i]; let end: V3, along: V3;
+    if (p.kind === 'foil') { const r = this.plan.parts[this.index[p.parent ?? '']], s = r && dot(p.half, sub(p.at, r.at)) < 0 ? -1 : 1; along = mul(p.half, 2 * s); end = sub(p.at, mul(p.half, s)); }
+    else if (p.kind === 'lump' && p.strength) { const z = p.zone ?? { at: p.at, size: p.size! }; along = [-z.size[0], 0, 0]; end = [z.at[0] + z.size[0] / 2, z.at[1], z.at[2]]; }
+    else return;
+    const hole = this.scars[i], u = env.random(), k = hole ? dot(sub(hole.at, end), along) / dot(along, along) + 0.1 * (u - 0.5) : 0.75 * u * u;
+    this.cuts.push({ i, at: add(end, mul(along, clamp(k, 0.04, 0.8))), way: unit(along), seed: Math.floor(env.random() * 1e6) });
   }
   /** It comes away, and everything that hangs on it goes too, wrecked or not. */
   private remove(i: number, env: Surroundings) {
@@ -527,7 +556,7 @@ export class Machine {
       for (const h of f.hinges) {
         if (h.off) { dcd += 0.012; continue; }
         const g = h.hinge, d = h.via >= 0 && this.dead[h.via] ? 0 : act[h.act];
-        if (g.flutter && real) { const past = eas / (g.flutter * (0.7 + 0.3 * f.sheet)) - 1; if (past > 0) { h.shake += past * dt * (7 + 3 * (i % 3)); if (h.shake >= 1) this.shed(f, h, env); } else if (h.shake) h.shake = Math.max(0, h.shake - dt); }
+        if (g.flutter && real) { const past = eas / (g.flutter * h.loose * (0.7 + 0.3 * f.sheet)) - 1; if (past > 0) { h.shake += past * dt * h.rate; if (h.shake >= 1) this.shed(f, h, env); } else if (h.shake) h.shake = Math.max(0, h.shake - dt); }
         const ang = (d > 0 ? d * g.up : -d * g.down) * (g.twistQ ? Math.max(-0.2, 1 - qd / g.twistQ) : 1);
         const e = ang * g.tau * (1 - 0.35 * Math.min(1, Math.abs(ang)));
         shift += e; gain += e * g.stallGain; dcd += g.drag * d * d; dcm += g.cm * ang;
@@ -555,10 +584,10 @@ export class Machine {
     if (!real) return; let worst = 0;
     for (let i = 0; i < n; i++) {
       const f = fs[i], p = f.part, at = this.index[p.id]; if (this.gone[at] || (!p.strength && !p.twist)) continue;
-      const bears = this.bears(f, 1), most = (p.strength ?? Infinity) * (f.bend < 0 ? p.build.down : 1) * bears, used = Math.abs(f.bend) / most, wrung = p.twist ? Math.abs(f.twist) / (p.twist * f.sheet) : 0; worst = Math.max(worst, used, wrung);
-      if (used > 1 || wrung > 1) this.lose(at, env); else if (used > p.build.yields) { const to = Math.min(1, used - p.build.yields); if (to > f.set) { f.set += (to - f.set) * Math.min(1, dt * 20); this.weigh1(); } }
+      const bears = this.bears(f, 1) * this.tough[at], most = (p.strength ?? Infinity) * (f.bend < 0 ? p.build.down : 1) * bears, used = Math.abs(f.bend) / most, wrung = p.twist ? Math.abs(f.twist) / (p.twist * f.sheet * this.tough[at]) : 0; worst = Math.max(worst, used, wrung);
+      if (used > 1 || wrung > 1) this.lose(at, env); else if (used > p.build.yields) { const to = Math.min(1, used - p.build.yields); if (to > f.set) { f.bent = f.bend < 0 ? -1 : 1; f.set += (to - f.set) * Math.min(1, dt * 20); this.weigh1(); } }
     }
-    for (const j of this.joints) { if (this.gone[j.i]) continue; const p = this.plan.parts[j.i] as Lump, used = Math.hypot(j.my, j.mz) / (p.strength! * (0.15 + 0.85 * this.sound(j.i))); worst = Math.max(worst, used); if (used > 1) this.lose(j.i, env); }
+    for (const j of this.joints) { if (this.gone[j.i]) continue; const p = this.plan.parts[j.i] as Lump, used = Math.hypot(j.my, j.mz) / (p.strength! * this.tough[j.i] * (0.15 + 0.85 * this.sound(j.i))); worst = Math.max(worst, used); if (used > 1) this.lose(j.i, env); }
     this.strain = worst;
   }
 

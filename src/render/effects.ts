@@ -12,13 +12,19 @@ const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3
 const LEAKS: Record<string, { c: [number, number, number]; much: number; life: number; size: number }> = { coolant: { c: [0.93, 0.94, 0.95], much: 0.5, life: 1.8, size: 1.4 }, fuel: { c: [0.86, 0.88, 0.9], much: 0.4, life: 1.1, size: 0.7 }, oil: { c: [0.3, 0.24, 0.17], much: 0.15, life: 1.5, size: 0.9 } };
 const MOST = 1400, CLOUDS = 900;
 
+/** a torn off bit of sheet: ragged outline, bent across the middle */
+function scrap() {
+  const p = [[-0.5, 0.2, -0.1], [-0.22, 0, -0.42], [0.1, -0.15, -0.3], [0.5, 0.35, -0.45], [0.36, 0.2, 0.05], [0.48, 0.5, 0.36], [0, -0.1, 0.5], [-0.14, 0, 0.22], [-0.42, 0.5, 0.4]], g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(p.flatMap((v, i) => [[0.02, -0.2, 0.02], v, p[(i + 1) % p.length]]).flat(), 3)); g.computeVertexNormals(); return g;
+}
+
 export class Effects {
   readonly group = new THREE.Group();
   private puffs: Puff[] = []; private chips: Chip[] = []; private trail = new Map<Machine, number>();
   private solid = this.many(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshLambertMaterial({ flatShading: true }), MOST);
   private glow = this.many(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshBasicMaterial({ fog: false }), 500);
   private streaks = this.many(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ fog: false }), 600);
-  private bits = this.many(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial({ flatShading: true }), 200);
+  private bits = this.many(scrap(), new THREE.MeshLambertMaterial({ flatShading: true, side: THREE.DoubleSide }), 200);
   private clouds = this.many(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0x6d7a88, flatShading: true }), CLOUDS);
 
   private many(g: THREE.BufferGeometry, m: THREE.Material, n: number) { const o = new THREE.InstancedMesh(g, m, n); o.frustumCulled = false; o.count = 0; o.setColorAt(0, C.set(1, 1, 1)); this.group.add(o); return o; }
@@ -30,10 +36,10 @@ export class Effects {
     if (e.type === 'hit') {
       const v: V3 = [e.who.vel[0] * 0.8, e.who.vel[1] * 0.8, e.who.vel[2] * 0.8];
       this.puff(e.pos, v, 0.09, e.blast ? 0.5 : 0.2, e.blast ? 1.1 : 0.35, [1, 0.85, 0.5], true); if (e.blast) this.puff(e.pos, v, 0.7, 0.3, 1.1, [0.45, 0.44, 0.42]);
-      this.chips.push({ p: [...e.pos], v: [v[0] + j(20), v[1] + j(20), v[2] + j(20)], spin: [j(20), j(20), j(20)], age: 0, s: [0.25, 0.04, 0.18], c: 0x8b9094 });
+      this.chips.push({ p: [...e.pos], v: [v[0] + j(20), v[1] + j(20), v[2] + j(20)], spin: [j(20), j(20), j(20)], age: 0, s: [0.12 + 0.25 * Math.random(), 0.1, 0.1 + 0.2 * Math.random()], c: 0x8b9094 });
     } else if (e.type === 'break' || e.type === 'shed') {
-      const p = e.part, off = e.type === 'shed' || e.off, size = p.kind === 'foil' ? ([p.chord * (e.type === 'shed' ? 0.25 : 1), 0.12, Math.hypot(...p.half) * 2] as V3) : ([0.5, 0.3, 0.3] as V3);
-      if (off) this.chips.push({ p: [...e.pos], v: [e.vel[0] * 0.9 + j(12), e.vel[1] * 0.9 + j(12), e.vel[2] * 0.9 + j(12)], spin: [j(9), j(9), j(9)], age: 0, s: size, c: 0x66706a });
+      const p = e.part, off = e.type === 'shed' || e.off; // the piece itself falls away as it was drawn (torn.ts); these are the splinters
+      if (off) for (let i = p.kind === 'foil' ? 4 : 2; i > 0; i--) this.chips.push({ p: [e.pos[0] + j(0.8), e.pos[1] + j(0.4), e.pos[2] + j(0.8)], v: [e.vel[0] * 0.9 + j(14), e.vel[1] * 0.9 + j(14), e.vel[2] * 0.9 + j(14)], spin: [j(16), j(16), j(16)], age: 0, s: [0.1 + 0.45 * Math.random(), 0.12, 0.1 + 0.3 * Math.random()], c: Math.random() < 0.5 ? 0x66706a : 0x9aa0a3 });
       if (off || p.kind === 'motor') for (let i = 0; i < 2; i++) this.puff(e.pos, [e.vel[0] * 0.6 + j(8), e.vel[1] * 0.6 + j(8), e.vel[2] * 0.6 + j(8)], 0.9, 0.5, 1.8, [0.3, 0.29, 0.28]);
       // a tank that has burst while it burned, or anything that hits the ground with fuel in it
       const slow = e.who.touching ? 0.1 : 0.7; if (p.kind === 'lump' && p.holds && e.type === 'break' && (e.who.touching || e.who.burning)) for (let i = 0; i < 10; i++) { this.puff(e.pos, [e.vel[0] * slow + j(14), e.vel[1] * slow + 4 + j(14), e.vel[2] * slow + j(14)], 0.5 + Math.random() * 0.6, 1, 3.4, [1, 0.55 + j(0.3), 0.16], true); this.puff(e.pos, [e.vel[0] * slow * 0.6 + j(9), 5 + j(6), e.vel[2] * slow * 0.6 + j(9)], 3 + Math.random() * 3, 1.4, 6, [0.16, 0.155, 0.15]); }

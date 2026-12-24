@@ -7,7 +7,7 @@
  */
 import type { Blueprint, Build, Section } from '../sim/parts';
 import { DEG, HP, strip, wing } from './shape';
-import { belt131, belt151, blood, box, CORE, crew, DURAL, ENGINE, FLESH, FUEL, GLASS, needs, pilot, plate, pours } from './materials';
+import { belt131, belt151, blood, box, built, CORE, crew, DURAL, ENGINE, FLESH, FUEL, GLASS, needs, pilot, plate, pours } from './materials';
 
 const root: Section = { slope: 5.85, zero: -1.8 * DEG, stall: 18.5 * DEG, stallNeg: 13 * DEG, soft: 2 * DEG, cd0: 0.0078, cdLift: 0.016, cm: -0.035, mach: 0.7, machLift: 0.16 };
 const slat: Section = { ...root, stall: 20.5 * DEG, soft: 1.6 * DEG, mach: 0.73 };
@@ -28,7 +28,7 @@ const WRING = 55000, REAR = 85000, TAIL = 10000;
 export function bf109(fuel = 0.6): Blueprint {
   const gear = 0.5934;
   return {
-    name: 'Bf 109 G-6',
+    name: 'Bf 109 G-6', spread: built,
     shafts: [{ id: 'crank', inertia: 17 }],
     stores: [{ id: 'fuel', amount: 304 * fuel, unitMass: 1 }, { id: '20 mm', amount: 200, unitMass: 0.2 }, { id: '13 mm', amount: 600, unitMass: 0.076 }],
     actuators: [

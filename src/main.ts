@@ -50,13 +50,13 @@ function setUp() {
   w = new World(land, (Math.random() * 1e9) | 0); pilots = []; names = new Map(); lastHit = new Map(); downed = new Set(); notes = []; advice.reset(); cause = ''; over = 0; banner = undefined; tick = 0; flap = 0; stick = [0, 0]; trail = null; stall = 0; view.clear();
   const wheels = craft.id === 'truck', side = craft.side, skill = +$<HTMLInputElement>('skill').value;
   const put = (make: () => Blueprint, pos: V3, heading: number, speed: number, s: number, name: string) => {
-    const m = new Machine(make(), pos, attitude(heading), [Math.cos(heading) * speed, 0, Math.sin(heading) * speed]);
+    const m = new Machine(make(), pos, attitude(heading), [Math.cos(heading) * speed, 0, Math.sin(heading) * speed]).vary(w.random);
     if (speed > 5) m.running(0.92, 85);
     w.machines.push(m); names.set(m, { m, friend: s === side, name }); return m;
   };
   if (scene.ground || wheels) {
     const f = FIELDS[side], c = Math.cos(f.heading), s = Math.sin(f.heading), back = f.length / 2 - 60, pos: V3 = [f.x - c * back, f.h + (wheels ? 0.75 : 1.72), f.z - s * back];
-    me = new Machine(craft.make(), pos, attitude(f.heading, wheels ? 0 : 0.21)); if (!wheels) me.preset('gear', 1); w.machines.push(me); names.set(me, { m: me, friend: true, name: 'You' });
+    me = new Machine(craft.make(), pos, attitude(f.heading, wheels ? 0 : 0.21)).vary(w.random); if (!wheels) me.preset('gear', 1); w.machines.push(me); names.set(me, { m: me, friend: true, name: 'You' });
     chase.reset([c, 0.06, s]);
   } else { me = put(craft.make, [0, scene.alt, 0], 0, 125, side, 'You'); chase.reset([1, 0, 0]); me.inputs.throttle = 1; }
   hands = new Instructor(me); hands.gMost = 8; seat = new Pilot(me, side, 1); pilots.push(seat);
