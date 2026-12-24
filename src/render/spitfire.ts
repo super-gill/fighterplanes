@@ -13,10 +13,9 @@
  *   rudder          rounded outline and hinge from side photographs of MH434, a 1943 LF Mk IX; areas agree with NACA's fin and rudder
  *   small details   the same photographs. Sizes of these are by eye.
  */
-import { Matrix4, Quaternion, Vector3 } from 'three';
 import { cross, sub, unit, type V3 } from '../sim/math';
 import type { Blueprint, Foil, Rotor } from '../sim/parts';
-import { along, camber, drape, ink, naca, roundel, Shape, type Kit, type Leg, type P2, type Piece, type Tri } from './kit';
+import { along, camber, disc, drape, fold, ink, naca, propeller, roundel, Shape, type Kit, type Leg, type P2, type Piece, type Tri } from './kit';
 
 const RAD = Math.PI / 180;
 const green = ink(0x4b5740), grey = ink(0x747e84), belly = ink(0xa3b1c0), sky = ink(0xb9c4ae), yellow = ink(0xd9b03c), black = ink(0x1c1d1f), dark = ink(0x2a2c2a), well = ink(0x33372f), steel = ink(0x8b9094), burnt = ink(0x4d3d33), blue = ink(0x25365f), red = ink(0x9c2c28), white = ink(0xe6e4da), leather = ink(0x4a3524), core = ink(0x3d4038);
@@ -71,11 +70,6 @@ function body(): Piece {
   const paint = new Shape(), ringed = roundel([-3.17, -0.08], [[0.457, yellow], [0.405, blue], [0.205, white], [0.155, red]]);
   drape(paint, ringed, sides[0], [0, 1], [0, 0, 0.012]); drape(paint, ringed, sides[1], [0, 1], [0, 0, -0.012]);
   return { skin: s, paint };
-}
-/** a wheel lying across z */
-function disc(s: Shape, at: V3, r: number, w: number, tyre = black, hub = steel) {
-  const ring = (z: number, q: number): V3[] => Array.from({ length: 14 }, (_, i) => [at[0] + q * Math.cos(i / 7 * Math.PI), at[1] + q * Math.sin(i / 7 * Math.PI), at[2] + z]);
-  s.tube([ring(-w * 0.52, r * 0.52), ring(-w / 2, r * 0.86), ring(-w * 0.25, r), ring(w * 0.25, r), ring(w / 2, r * 0.86), ring(w * 0.52, r * 0.52)], tyre, hub, hub);
 }
 
 // ---- hood: outlines across the body, right half from the sill to the top
@@ -224,14 +218,12 @@ function leg(side: 1 | -1, foot: V3): Leg {
   const hub: V3 = [foot[0] - top[0], foot[1] + r - top[1], 0], L = Math.hypot(...hub), m = (p: V3): V3 => [p[0], p[1], p[2] * side];
   const across = (f: number, a: number, b: number): V3[] => [[hub[0] * f + a, hub[1] * f, 0.03], [hub[0] * f, hub[1] * f, 0.03 + b], [hub[0] * f - a, hub[1] * f, 0.03], [hub[0] * f, hub[1] * f, 0.03 - b]];
   s.tube([across(0, 0.055, 0.055), across(0.55, 0.055, 0.055), across(1, 0.035, 0.035)].map((q) => q.map(m)), steel);
-  disc(s, hub, r, wide);
+  disc(s, hub, r, wide, black, steel);
   // fairing plate: on the inner side of the leg when it is down, level with the wing when it is up
   const p = (f: number, x: number): V3 => m([hub[0] * f + x, hub[1] * f, -face - 0.004]); s.fan([p(0.02, 0.08), p(0.02, -0.08), p(0.6, -0.12), p(0.8, -0.24), p(1.12, -0.23), p(1.16, 0), p(1.12, 0.2), p(0.8, 0.22), p(0.6, 0.12)], belly);
   // folding turns the wheel's inner side to the wing's normal and the leg towards the well
   const to = sub(mid, top), flat = to.map((v, i) => v - normal[i] * (to[0] * normal[0] + to[1] * normal[1] + to[2] * normal[2])) as V3, down = [hub.map((v) => v / L) as V3, [0, 0, -1] as V3], up = [unit(flat), normal];
-  const [x0, y0, x1, y1] = [m(down[0]), m(down[1]), m(up[0]), m(up[1])].map((v) => new Vector3(...v)), q = new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(x1, y1, x1.clone().cross(y1)).multiply(new Matrix4().makeBasis(x0, y0, x0.clone().cross(y0)).transpose()));
-  if (q.w < 0) q.set(-q.x, -q.y, -q.z, -q.w); const n = Math.sqrt(1 - q.w * q.w);
-  return { id: side > 0 ? 'wheel R' : 'wheel L', at: m(top), skin: s, axis: [q.x / n, q.y / n, q.z / n], angle: 2 * Math.acos(q.w) };
+  return { id: side > 0 ? 'wheel R' : 'wheel L', at: m(top), skin: s, ...fold([m(down[0]), m(down[1])], [m(up[0]), m(up[1])]) };
 }
 
 function pilot(): Piece {
@@ -244,12 +236,7 @@ function airscrew(plan: Blueprint): Kit['airscrew'] {
   const r = plan.parts.find((p): p is Rotor => p.kind === 'rotor')!, at: V3 = [2.28, 0, 0], spinner = new Shape(), blades = new Shape();
   const ring = ([x, q]: P2): V3[] => Array.from({ length: 14 }, (_, i): V3 => [x - at[0], q * Math.cos(i / 7 * Math.PI), q * Math.sin(i / 7 * Math.PI)]);
   spinner.tube(([[2.085, 0.29], [2.25, 0.27], [2.4, 0.217], [2.53, 0.145], [2.62, 0.075], [2.665, 0.012]] as P2[]).map(ring), sky, dark, sky);
-  // blades with the chord and twist the sim flies them with, at a cruising pitch
-  const rows: [number, number, number][] = [[0.14, 0.11, 24 * RAD], ...r.blade.map(([f, c, t]): [number, number, number] => [f, c, t]), [1, 0.05, r.blade[r.blade.length - 1][2]]];
-  for (let n = 0; n < r.blades; n++) {
-    const turn = n / r.blades * Math.PI * 2, c = Math.cos(turn), s = Math.sin(turn), sect = ([f, ch, t]: [number, number, number]): V3[] => { const p = 34 * RAD + t, y = f * r.radius, thick = 0.02 * (1.3 - f); return ([[0.45, 0], [0, thick], [-0.55, 0], [0, -thick]] as P2[]).map(([u, v]): V3 => { const x = u * ch * Math.sin(p) + v * Math.cos(p), z = u * ch * Math.cos(p) - v * Math.sin(p); return [x, y * c - z * s, y * s + z * c]; }); };
-    blades.tube(rows.map(sect), (i) => (i >= rows.length - 2 ? yellow : black));
-  }
+  propeller(blades, r, 34 * RAD, black, yellow);
   return { id: r.id, at, spinner, blades, radius: r.radius };
 }
 
