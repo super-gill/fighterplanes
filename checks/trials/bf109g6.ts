@@ -20,6 +20,9 @@ const smooth = (plan: Blueprint): Blueprint => ({ ...plan, parts: plan.parts.map
 /** Gun pods and sand filter fitted, wheel covers on: 492 km/h at sea level against 502 clean */
 const laden = (plan: Blueprint): Blueprint => ({ ...plan, parts: plan.parts.map((p) => p.kind === 'lump' && p.id === 'body' ? { ...p, drag: [p.drag![0] + 0.03, p.drag![1], p.drag![2]] } : p) });
 
+/** 30 kg on the stick instead of the 50 lb (22.7 kg) allowed for on every aircraft here. The same chart has full aileron up to 480 km/h with 20 kg, which is 511 with 50 lb and where `holdQ` puts it */
+const strong = (plan: Blueprint): Blueprint => ({ ...plan, actuators: plan.actuators.map((a) => a.id === 'ailerons' ? { ...a, holdQ: a.holdQ! * 30 / 22.7 } : a) });
+
 /** Gap behind the radiators on that climb: 45 mm is shut and pushed open by the wind, 360 mm the widest that report 8-18-205-001 names. [height ft, opening] */
 const opened = ([[0, 80], [2000, 110], [4600, 170], [5300, 100], [6500, 275], [7000, 122], [8000, 94], [8750, 75], [9100, 142]] as const).map(([m, mm]): [number, number] => [Math.round(m * FT), +((mm - 45) / 315).toFixed(2)]);
 
@@ -42,8 +45,8 @@ export const bf109g6: TrialSet = {
       rows: [[450 * KMH * AT1000, 180, 10, 380 * KMH * AT1000], [450 * KMH * AT1000, 360, 18, 330 * KMH * AT1000], [360 * KMH * AT1000, 360, 22, 360 * KMH * AT1000]] },
     { kind: 'turn', name: 'quickest level circle at 1,000 m, G-2', source: 'Soviet trials of a captured G-2, as quoted on forum.il2sturmovik.com', role: 'kept', standing: 'quoted', lever: 1, fit: smooth, lb: 6724, ft: 3281, differs: 'no bulges, allowed for', seconds: 20 },
     { kind: 'lift', name: 'highest lift coefficient, gliding, slats out', source: 'RAE report BA 1640 on a Bf 109 E, 1940 (kurfurst.org/Tactical_trials/109E_UKtrials)', role: 'tuned', standing: 'measured', allow: 10, differs: 'an E: squarer wing tips, other slats', ft: 6000, mph: 110, area: 16.05, value: 1.4 },
-    { kind: 'roll', name: 'rate of roll, 30 kg on the stick', source: 'DVL trial of an F-2, as read off its chart on bbs.hitechcreations.com', role: 'tuned', standing: 'quoted', allow: 12, ft: 9843, differs: 'an F-2: same wing outline and ailerons. Faster than this 30 kg is more than the 23 kg allowed for here and on the Spitfire',
-      rows: ([[300, 68], [400, 83], [500, 88]] as const).map(([kmh, w]) => [+(kmh * KMH * Math.pow(1 - 3000 / 44331, 2.12795)).toFixed(0), w]) },
+    { kind: 'roll', name: 'rate of roll, 30 kg on the stick', source: 'DVL trial of an F-2 (FB 1951), as read off its chart on bbs.hitechcreations.com, topic 160997', role: 'tuned', standing: 'quoted', allow: 12, ft: 9843, fit: strong, steady: true, differs: 'an F-2: same wing outline and ailerons, and a wing said to be a little less stiff than a G\'s. The chart mixes measured and converted values; which speeds are which is not known',
+      rows: ([[200, 45], [300, 68], [400, 83], [500, 88], [600, 91], [700, 56], [800, 23]] as const).map(([kmh, w]) => [+(kmh * KMH * Math.pow(1 - 3000 / 44331, 2.12795)).toFixed(0), w]) },
     { kind: 'dive', name: 'steep dive from 10.7 km', source: 'Messerschmitt report 109 05 E 43, 15 April 1943', role: 'tuned', standing: 'measured', allow: 4, lever: 1, lb: 6393, ft: 35105, mach: 0.41, angle: 75, differs: 'lightened test aircraft; angle is what the pilot reported', rows: [[22966, 0.805], [19029, 0.793]] },
   ],
 };

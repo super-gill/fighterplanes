@@ -58,7 +58,7 @@ For the Spitfire:
 
 For the Bf 109 G-6, pinned to W.Nr. 16 476 as Messerschmitt tested it in spring 1943 at 1.3 ata, without gun pods. Full throttle in the game is 1.42 ata, which was cleared later that year. Some trials are of a G-1 or G-2, with the drag of the later gun bulges taken off.
 - **Published:** wing area and span, weights, airscrew size, engine ratings. Positions and outline are measured off a drawing.
-- **Fitted:** body drag (speed at sea level), radiator flap drag, aileron stiffness (roll of an F-2), wing Mach numbers (the 1943 dives), stalling angles (the lift of an E in a glide, and speed left after a G-2's hard turns), engine power within about 1%.
+- **Fitted:** body drag (speed at sea level), radiator flap drag, aileron effect and stiffness (roll of an F-2 from 200 to 800 km/h, speed held), wing Mach numbers (the 1943 dives), stalling angles (the lift of an E in a glide, and speed left after a G-2's hard turns), engine power within about 1%.
 - **Estimated:** where the weight sits, blade shape, heat flow.
 - **Never adjusted to:** speed at height (within about 2%), and Finnish times for speeding up and slowing down (14%), the first outside check on how energy is kept, though quoted second hand.
 
@@ -97,6 +97,10 @@ What is left after hitting the ground follows from the blow: the speed into the 
 - The Fw 190 at emergency power is about 1.5% slow at sea level and 7% slow at 10 km. The British A-3 climbed far worse than ours at 3,250 ft and 11% worse at 16,000, which does not fit its own level speed or the maker's climb; they are shown, not judged. Its circle takes 24 s against 22 to 23 quoted from Soviet trials.
 - The P-47's tail wheel turns freely; the real one could be locked with a lever for take-off and landing. Its trim tab is fixed for cruising at about 300 mph, so the stick has to do the rest.
 - The P-47 climbs about 6% better than the earlier machine without water, rolls 16% too fast at 260 mph and is right at the other speeds, and no measured turning or acceleration figures were found for it. Its cylinder head temperatures were set to land between normal and the red line, not matched to a trial.
+- How fast the 109 has to go before its ailerons work backwards is not settled. Ours, about 745 km/h indicated at 1 km, follows the roll measured on an F-2 up to 680. A forum estimate from the same German report is 611 mph, disputed there as to whether indicated or true, and a US study of 1944 is quoted at 850 mph. No document was seen.
+- Wing twist grows with wind pressure alone; the real thing also grows near the speed of sound. NACA report 868 works out reversal at 545 mph indicated for the P-47C, with 31% of the aileron lost at 400 mph. Ours loses 33% at 400 but reverses only above 620 mph. The Fw 190 reverses at about 850 km/h indicated, and no source was found to check that.
+- The roll trials of the Spitfire, Fw 190 and P-47 let the speed drift during the roll, which flatters them by 10% or so at the ends. The 109's holds it (`steady`).
+- The Spitfire's ailerons go 24 degrees both ways rolling right and 21 rolling left. The real ones go further up than down whichever way it rolls.
 - The Spitfire still climbs up to 9% too well between 14,000 and 22,000 ft, and about 7% too well at +25 lb.
 - No measured dive, zoom, acceleration or turning figures were found for this exact Spitfire. `energy` prints what the sim does but cannot judge it.
 - The Spitfire tailplane, weight distribution, blade shape and some drag areas are estimates, and drag and stalling angles were fitted to match trials. Some targets are figures published for another sim (IL-2), not original trial reports.
