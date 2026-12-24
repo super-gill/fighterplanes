@@ -28,7 +28,7 @@ export class Pilot {
     if (this.think <= 0) { this.think = 0.35 - 0.2 * this.skill + 0.1 * w.random(); this.decide(w, everyone); }
     const i = m.inputs; let want = this.aim;
     i.throttle = 1.1; i.gear = 0; i.flaps = 0; i.guns = i.cannon = 0;
-    if (m.motors[0] && m.motors[0].temp > 112) i.throttle = 0.95;
+    if (m.motors[0] && m.motors[0].temp > m.motors[0].part.heat.limit - 5) i.throttle = 0.95;
     const t = this.target;
     if (this.mood === 'hunt' && t) {
       const gun = m.launchers[m.launchers.length - 1], d = len(sub(t.m.pos, m.pos)), pure = unit(sub(t.m.pos, m.pos));

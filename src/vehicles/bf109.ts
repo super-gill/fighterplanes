@@ -8,7 +8,7 @@ import { DEG, HP, strip, wing } from './shape';
 const root: Section = { slope: 5.85, zero: -1.8 * DEG, stall: 17 * DEG, stallNeg: 13 * DEG, soft: 1.4 * DEG, cd0: 0.0078, cdLift: 0.03, cm: -0.035, mach: 0.72, machLift: 0.16 };
 const slat: Section = { ...root, stall: 20.5 * DEG, soft: 1.6 * DEG, mach: 0.75 };
 const plain: Section = { slope: 5.7, zero: 0, stall: 14 * DEG, stallNeg: 14 * DEG, soft: 1.2 * DEG, cd0: 0.008, cdLift: 0.008, cm: 0, mach: 0.77, machLift: 0.15 };
-const blade: Section = { slope: 5.8, zero: -3.2 * DEG, stall: 15 * DEG, stallNeg: 11 * DEG, soft: 1.5 * DEG, cd0: 0.02, cdLift: 0.013, cm: 0, mach: 0.87, machLift: 0.14 };
+const blade: Section = { slope: 5.8, zero: -3.2 * DEG, stall: 18 * DEG, stallNeg: 11 * DEG, soft: 2.5 * DEG, cd0: 0.02, cdLift: 0.013, cm: 0, mach: 0.87, machLift: 0.14 };
 
 export function bf109(fuel = 0.6): Blueprint {
   const gear = 0.5934;
@@ -22,7 +22,7 @@ export function bf109(fuel = 0.6): Blueprint {
       { id: 'flaps', input: 'flaps', rate: 0.12, maxQ: 4300 }, { id: 'gear', input: 'gear', rate: 0.16 }, { id: 'brake R', input: 'brakeR', rate: 5 }, { id: 'brake L', input: 'brakeL', rate: 5 },
     ],
     parts: [
-      { kind: 'lump', id: 'body', at: [-1.6, -0.1, 0], mass: 531, size: [6.0, 1.0, 0.7], drag: [0.222, 4.6, 4.2], volume: 2.7 },
+      { kind: 'lump', id: 'body', at: [-1.6, -0.1, 0], mass: 531, size: [6.0, 1.0, 0.7], drag: [0.195, 4.6, 4.2], volume: 2.7 },
       { kind: 'lump', id: 'radiators', at: [-0.4, -0.7, 0], mass: 130, size: [0.8, 0.25, 3], drag: [0.075, 0, 0], hp: 60 },
       { kind: 'motor', id: 'engine', at: [1.5, 0, 0], mass: 790, size: [1.9, 0.75, 0.65], hp: 130, shaft: 'crank', gear: 1 / gear, rated: 293.2,
         power: [[[15000, 360 * HP], [26500, 690 * HP], [50500, 1355 * HP], [79500, 1480 * HP], [101325, 1475 * HP], [120000, 1420 * HP]]],
