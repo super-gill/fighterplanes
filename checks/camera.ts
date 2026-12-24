@@ -51,4 +51,16 @@ for (const look of [true, false]) for (const [name, x, y] of [['over the top', 0
   if (process.env.T) s.forEach((v, i) => { if (i % 12 === 0) console.log(`     t${v.t.toFixed(1)} looks up ${v.high.toFixed(0)} tilt ${v.tilt.toFixed(0)} rolls ${v.roll.toFixed(0)}/s turns ${v.turn.toFixed(0)}/s`); });
   say(steep.length > 5 && slow > 0.6 && roll < 165 && snap < 1500 && end < 4, `${look ? 'C held' : 'mouse  '}, ${name}: gets to ${high.toFixed(0)} degrees, moves at ${(slow * 100).toFixed(0)}% of the mouse at the slowest, rolls at ${roll.toFixed(0)} deg/s at most, changing at ${snap.toFixed(0)} deg/s2, biggest step in speed ${jump.toFixed(0)}, ${end.toFixed(1)} off level at the end`);
 }
+// looking straight up or down and going round and round: every time round is like the last, with no tug once a turn
+for (const free of [true, false]) for (const end of [1, -1]) for (const size of [5, 10, 15]) {
+  const c = new Chase(), k = 0.0016 * (free ? 1.6 : 1); c.reset([1, 0, 0]); c.free = free; let [l0, u0] = c.eye(); const turns: number[] = [], rolls: number[] = [];
+  for (let i = 0; i < 60; i++) { if (i < 40) c.mouse(0, -end * Math.PI / 2 / k / 40, 1); c.step(1 / FPS, false); }
+  for (let i = 0; i < 360; i++) {
+    [l0, u0] = c.eye(); c.mouse(size * Math.cos(i * Math.PI / 30), size * Math.sin(i * Math.PI / 30), 1); c.step(1 / FPS, false);
+    const [l, u] = c.eye(), x = cross(l0, l), s = Math.hypot(...x), a = Math.atan2(s, dot(l0, l)), n = mul(x, 1 / Math.max(s, 1e-12)), q = cross(n, u0), e = dot(n, u0) * (1 - Math.cos(a)), was = [0, 1, 2].map((j) => u0[j] * Math.cos(a) + q[j] * Math.sin(a) + n[j] * e) as V3;
+    if (i >= 60) { turns.push(a * deg * FPS); rolls.push(Math.abs(Math.atan2(dot(cross(was, u), l), dot(was, u))) * deg * FPS); }
+  }
+  const low = Math.min(...turns), high = Math.max(...turns), roll = Math.max(...rolls);
+  say(high - low < high * 0.05 && roll < 5, `${free ? 'C held' : 'mouse  '}, straight ${end > 0 ? 'up' : 'down'}, five times round in circles of ${size}: turns at ${low.toFixed(0)} to ${high.toFixed(0)} deg/s, rolls at ${roll.toFixed(1)} at most`);
+}
 process.exit(bad ? 1 : 0);
