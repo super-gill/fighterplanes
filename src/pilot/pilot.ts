@@ -34,7 +34,8 @@ export class Pilot {
     // shut off what leaks, and get out a few seconds after there is nothing left to save
     i.cut = 1; const end = hopeless(m); this.dread = end ? this.dread + dt : 0; if (this.dread > 3) { this.left = end; m.brainless = true; return; }
     if (b.out) { i.pitch = i.roll = i.yaw = i.guns = i.cannon = 0; this.hands.reset(); return; }
-    this.hands.gMost = (this.bold - Math.max(0, this.bold - 4) * clamp((0.75 - b.sight) * 2.5, 0, 1)) * Math.max(0.3, m.strong); // ease the pull as the edges go dark
+    this.hands.gMost = Math.min(this.bold, this.mood === 'home' ? 3 : 9, b.holds + (this.bold - b.holds) * clamp((b.sight - 0.7) / 0.3, 0, 1)) * Math.max(0.3, m.strong);
+    // a hard pull while the eyes still have something in store, and back to what can be held before they run dry; nobody hauls round when there is nobody to fight
     // full power is rationed: rest the engine once its time is nearly up, until half of it is back
     const r = m.motors[0]?.ratings.find((k) => k.part.by === 'power'); if (r) this.saving = r.spent > r.part.for * (this.saving ? 0.5 : 0.95);
     i.throttle = this.saving ? 1 : 1.1; i.gear = 0; i.flaps = 0; i.guns = i.cannon = 0;
