@@ -1,0 +1,90 @@
+/** Damage: what a hit stops and what it leaves alone, on each aircraft, and how many hits it takes. */
+import { World, RATE } from '../src/sim/world';
+import { Machine } from '../src/sim/machine';
+import { attitude, unit, type V3 } from '../src/sim/math';
+import type { Blueprint, Round } from '../src/sim/parts';
+import { spitfire } from '../src/vehicles/spitfire';
+import { bf109 } from '../src/vehicles/bf109';
+import { belt131, belt151, belt303, beltHispano } from '../src/vehicles/materials';
+import { spitfireBook, bf109Book } from '../src/vehicles/book';
+import { words, damage } from '../src/game/advice';
+import { Body } from '../src/pilot/body';
+import { hopeless } from '../src/pilot/fate';
+import { rig, sky } from './_lab';
+
+let bad = 0; const say = (ok: boolean, t: string) => { console.log(`  ${ok ? 'ok ' : 'BAD'} ${t}`); if (!ok) bad++; };
+const up = (plan: Blueprint, alt = 3000, speed = 130, seed = 1) => { const w = new World(sky, seed), m = new Machine(plan, [0, alt, 0], attitude(0, 0.02), [speed, 0, 0]); w.machines.push(m); m.shafts[0].omega = 0.92 * m.motors[0].part.rated / m.motors[0].part.gear; m.motors[0].temp = 90; m.rotors[0].pitch = 0.64; m.inputs.throttle = 1; return { w, m }; };
+/** one round along a line through a point of the plan */
+const shoot = (w: World, m: Machine, kind: Round, v0: number, at: V3, way: V3) => { const d = unit(way), p = m.place([at[0] - d[0] * 9, at[1] - d[1] * 9, at[2] - d[2] * 9]), u = [0, 1, 2].map((i) => m.R[i * 3] * d[0] + m.R[i * 3 + 1] * d[1] + m.R[i * 3 + 2] * d[2]), v = (kind.speed ?? v0) * 0.85; w.rounds.push({ from: null as never, kind, speed: kind.speed ?? v0, pos: p, was: [...p], vel: [0, 1, 2].map((i) => u[i] * v + m.vel[i]) as V3, age: 0 }); for (let i = 0; i < 6; i++) w.step(); };
+const kill = (w: World, m: Machine, ...ids: string[]) => { for (const id of ids) { if (m.index[id] === undefined) throw new Error('no ' + id); m.hurt(m.index[id], 1e4, w); } };
+const both = [['Spitfire', spitfire, spitfireBook], ['Bf 109', bf109, bf109Book]] as const;
+
+// 1. every name in the plans leads somewhere
+for (const [name, make] of both) {
+  const p = make(), ids = new Set(p.parts.map((k) => k.id)), sup = new Set(p.supplies!.map((k) => k.id)), miss: string[] = [], want = (id: string | undefined, of: Set<string>) => { if (id !== undefined && !of.has(id)) miss.push(id); };
+  for (const k of p.parts) { want(k.parent, ids); if (k.kind === 'launcher') { want(k.box, ids); k.by?.forEach((b) => want(b, sup)); want(k.store, new Set(p.stores.map((s) => s.id))); } if (k.kind === 'contact') k.breaks?.forEach((b) => want(b, ids)); if (k.kind === 'foil') k.hinges?.forEach((h) => want(h.via, ids)); if (k.kind === 'rotor') want(k.by, sup); if (k.kind === 'motor') k.changeBy?.forEach((b) => want(b, sup)); }
+  for (const a of p.actuators) { want(a.via, ids); want(a.hand, ids); a.by?.forEach((b) => want(b, sup)); a.tears?.parts.forEach((b) => want(b, ids)); }
+  for (const s of p.supplies!) { s.through.forEach((t) => want(t.part, ids)); want(s.made?.by, ids); want(s.vital?.part, ids); }
+  say(p.parts.length === ids.size && !miss.length, `${name}: ${p.parts.length} parts, ${sup.size} supplies, every name leads to a part${miss.length ? `: not ${miss}` : ''}`);
+}
+// 2. flown hard but within reason nothing gives; too fast, too much and pushed too far, it does
+for (const [name, make] of both) {
+  const { w, m, run } = rig(make(0.6), 3000, 170, 1.1); let g = 0; run(12, (t) => unit([Math.cos(t), 0.2, Math.sin(t)]), () => { g = Math.max(g, m.load[1]); }, { pitch: 1, roll: 0, yaw: 0 });
+  say(!m.gone.some((k) => k) && m.strong === 1 && !m.foils.some((f) => f.set), `${name}: full elevator at 600 km/h with the instructor on, up to ${g.toFixed(1)} g: nothing bends`); void w;
+  const d = rig(make(0.6), 8000, 170, 1.1); let first = 0, what = ''; d.run(45, () => unit([0.5, -0.86, 0]), () => { for (const e of d.w.events) if (!first && (e.type === 'shed' || e.type === 'break')) { first = d.m.ias * 3.6; what = e.type === 'shed' ? e.on : e.part.id; } d.w.events.length = 0; });
+  say(first > 770 && first < 920, `${name}: in a full power dive the ${what} go first, at ${first.toFixed(0)} km/h`);
+}
+{
+  const { m, run, w } = rig(spitfire(), 1500, 142, 1); run(1, () => unit([1, 0, 0])); m.plan.actuators[0].holdQ = 1e9; let most = 0; m.inputs.pitch = 1; // a pull no pilot could hold, as fast as the wing can still take
+  for (let i = 0; i < RATE * 2; i++) { w.step(); most = Math.max(most, m.load[1]); } const bent = Math.max(...m.foils.map((f) => f.set));
+  say(!m.gone.some((g) => g) && bent > 0.02 && m.strong < 1, `Spitfire: snatched to ${most.toFixed(1)} g with full tanks the wing stays on but bends for good, down to ${(m.strong * 100).toFixed(0)}% of its strength`);
+}
+// 3. what each supply stops
+{
+  const s = up(spitfire()), b = up(bf109()); kill(s.w, s.m, 'air bottles'); s.m.pierce(s.m.index['air bottles'], 50); kill(b.w, b.m, 'battery', 'generator'); b.m.pierce(b.m.index.battery, 200);
+  for (const x of [s, b]) { x.m.inputs.flaps = 1; x.m.inputs.guns = x.m.inputs.cannon = 1; for (let i = 0; i < RATE * 3; i++) x.w.step(); x.m.inputs.guns = x.m.inputs.cannon = 0; }
+  let sf = 0, bf = 0; for (const x of [s, b]) { x.w.rounds.length = 0; x.m.inputs.guns = x.m.inputs.cannon = 1; x.w.step(); x.w.step(); if (x === s) sf = x.w.rounds.length; else bf = x.w.rounds.length; }
+  say(!s.m.has('air') && sf === 0 && s.m.actuator('flaps') < 0.01 && s.m.motors[0].running, 'Spitfire without air: guns silent, flaps stay up, engine runs');
+  const pitch = b.m.rotors[0].pitch; b.m.inputs.throttle = 0.3; for (let i = 0; i < RATE * 3; i++) b.w.step();
+  say(!b.m.has('current') && bf === 0 && b.m.actuator('flaps') > 0.1 && b.m.rotors[0].pitch === pitch && b.m.motors[0].running, 'Bf 109 without current: guns silent and the airscrew stuck at one pitch, but the hand wound flaps still move and the engine runs');
+  const high = (hit: boolean) => { const { w, m } = up(spitfire(), 7500, 150); if (hit) { kill(w, m, 'battery', 'generator'); m.pierce(m.index.battery, 5000); } m.inputs.throttle = 1.1; for (let i = 0; i < RATE * 8; i++) w.step(); return m.motors[0].power / 745.7; }, a = high(false), z = high(true);
+  say(z < a * 0.8, `Spitfire at 7,500 m without current: the blower stays in low gear, ${z.toFixed(0)} hp instead of ${a.toFixed(0)}`);
+  for (const [name, make] of both) { const { w, m } = up(make(), 2000, 80); m.inputs.gear = 1; m.pierce(m.index['hydraulic pipes'], 60); for (let i = 0; i < RATE * 15; i++) w.step(); const out = m.actuator('gear'); m.inputs.gear = 0; for (let i = 0; i < RATE * 8; i++) w.step(); say(!m.has('hydraulics') && out > 0.95 && m.actuator('gear') > 0.95, `${name} without hydraulic oil: wheels come down and cannot be raised again`); }
+}
+// 4. coolant and oil
+for (const [name, make] of both) {
+  const time = (what: string, cut: boolean) => { const { w, m, run } = rig(make(0.6), 2000, 140, 1), t0 = m.motors[0]; void run; void t0; m.motors[0].temp = 95; m.inputs.cut = cut ? 1 : 0; m.pierce(m.index[what], 75); let dry = 0, dead = 0; for (let i = 0; i < RATE * 900 && !dead; i++) { m.vel = [140, 0, 0]; m.q = attitude(0, 0.02); m.omega = [0, 0, 0]; w.step(); if (!dry && !m.has(what === 'oil tank' ? 'oil' : 'coolant')) dry = i / RATE; if (m.dead[m.index.engine]) dead = i / RATE; } return { dry, dead }; };
+  const a = time('radiator R', false), o = time('oil tank', false); say(a.dry > 30 && a.dead > a.dry && a.dead < 600, `${name}: one rifle bullet through a radiator: dry after ${a.dry.toFixed(0)} s, engine seized after ${a.dead.toFixed(0)} s (pilots remembered anything from one to fifteen minutes)`);
+  say(o.dead > 60 && o.dead < 900, `${name}: one through the oil tank: dry after ${o.dry.toFixed(0)} s, seized after ${o.dead.toFixed(0)} s`);
+  if (name === 'Bf 109') { const c = time('radiator R', true); say(!c.dry && !c.dead, 'Bf 109 with the valve of that radiator shut: still running after 15 minutes at 100% throttle'); }
+}
+// 5. armour
+{
+  const run = (make: () => Blueprint, kind: Round, v0: number, strip: string[]) => { let hurt = 0; for (let k = 0; k < 40; k++) { const p = make(); p.parts = p.parts.filter((q) => !strip.includes(q.id)); const { w, m } = up(p, 3000, 130, k + 1), z = p.parts.find((q) => q.id === 'pilot') as { zone: { at: V3 } }; shoot(w, m, kind, v0, [z.zone.at[0], z.zone.at[1] + (w.random() - 0.5) * 0.3, (w.random() - 0.5) * 0.25], [1, 0.02 * (w.random() - 0.5), 0]); if (m.health('pilot') < 1) hurt++; } return hurt / 40 * 100; };
+  const plates = ['back armour', 'tank armour'], a = run(bf109, belt303[1], 744, []), b = run(bf109, belt303[1], 744, plates), c = run(bf109, belt303[0], 744, []), d = run(spitfire, belt131[0], 730, []);
+  say(a === 0 && c === 0 && d > 30, `from dead astern the pilot is hit by ${c}% of .303 piercing rounds in the 109 (fuel and two plates in the way; incendiary ${a}%, ${b}% without the plates), and by ${d}% of 13 mm piercing in the Spitfire`);
+}
+// 6. wounds
+{
+  const { w, m } = up(spitfire()), b = new Body(); m.pierce(m.index['pilot'], 47); let out = 0, dead = 0, t = 0; for (; t < 900 && !dead; t += 1 / RATE) { m.vel = [130, 0, 0]; m.q = attitude(0, 0.02); m.omega = [0, 0, 0]; w.step(); b.step(1 / RATE, 1, m.supply('blood')!.left / 5); if (!out && b.out) out = t; if (m.brainless) dead = t; }
+  say(out > 40 && dead > out && dead < 600, `a rifle wound in the chest: faint after ${out.toFixed(0)} s, dead after ${dead.toFixed(0)} s`);
+  const hard = (hit: boolean) => { const { m } = up(spitfire(), 3000, 200); if (hit) m.hurt(m.index["pilot's right arm"], 8, { events: [], shots: [], random: () => 0, wind: () => [0, 0, 0], ground: sky }); return m.holds(m.actIndex.elevator); };
+  say(hard(true) < hard(false) * 0.6, `hit in the arm the pilot moves the elevator against ${(hard(true) / hard(false) * 100).toFixed(0)}% of the air load`);
+}
+// 7. hits to finish it: rounds spread over the middle of the aircraft. No wartime count for these types was found, so this is watched, not judged against a source
+for (const [name, make, guns] of [['Bf 109', bf109, [['.303', belt303, 744], ['20 mm Hispano', beltHispano, 860]]], ['Spitfire', spitfire, [['13 mm', belt131, 730], ['20 mm MG 151', belt151, 760]]]] as const) for (const [gun, belt, v0] of guns) {
+  const row: string[] = []; let middle = 0;
+  for (const [from, way] of [['astern', [1, -0.08, 0.05]], ['the side', [0.1, -0.15, 1]]] as [string, V3][]) {
+    const n: number[] = [], why = new Map<string, number>();
+    for (let k = 0; k < 40; k++) { const { w, m } = up(make(), 3000, 130, k * 7 + 1); let hits = 0, end = '', j = 0; while (!end && hits < 300 && j < 3000) { const q = () => w.random() + w.random() - 1; shoot(w, m, belt[j++ % belt.length], v0, [-0.8 + 2.2 * q(), 1.1 * q(), 2.4 * q()], way); for (const e of w.events) if (e.type === 'hit') hits++; w.events.length = 0; m.q = attitude(0); m.vel = [130, 0, 0]; m.omega = [0, 0, 0]; end = hopeless(m); } n.push(hits); why.set(end, (why.get(end) ?? 0) + 1); }
+    n.sort((a, b) => a - b); middle = n[20]; row.push(`from ${from} ${n[20]} (${n[4]} to ${n[36]}; ${[...why].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([a, b]) => `${a} ${b}`).join(', ')})`);
+  }
+  say(gun.startsWith('20') ? middle >= 2 && middle <= 12 : middle >= 10 && middle <= 120, `${name} hit by ${gun}: ${row.join('; ')}`);
+}
+// 8. the player is told
+{
+  const { w, m } = up(bf109()), b = new Body(); m.pierce(m.index['radiator R'], 200); m.pierce(m.index["pilot's right arm"], 40); m.hurt(m.index["pilot's right arm"], 5, w); kill(w, m, 'battery', 'generator', 'rudder cables'); m.pierce(m.index.battery, 4000); m.foils[2].top = 0.5; m.weaken(m.foils[2], 0.01, 0, 0, w); m.pierce(m.index['fuel tank'], 300); m.ignite(m.index['fuel tank']); for (let i = 0; i < RATE; i++) w.step();
+  const all = words(m, b, bf109Book), ids = all.map((k) => k.id); for (const k of all) console.log(`      ${k.head}. ${k.why}`); console.log(`      list: ${damage(m).map((d) => `${d.what} ${d.state}`).join(', ')}`);
+  say(['fire', 'wound', 'coolant leak', 'fuel leak', 'current gone', 'rudder cables'].every((k) => ids.includes(k)) && ids.some((k) => k.startsWith('weak')) && !all.some((k) => /undefined|NaN|—/.test(k.head + k.why)), 'the player is told about each of them');
+}
+process.exit(bad ? 1 : 0);

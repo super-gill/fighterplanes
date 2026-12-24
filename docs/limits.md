@@ -2,30 +2,45 @@
 
 Spitfire LF Mk IX (full span, Merlin 66, +18 lb) and Bf 109 G-6 (spring 1943, DB 605 A, no gun pods).
 
-**Grade:** *published* was read in the document itself, or in a transcription or tables taken straight from it. *Quoted* is second hand, usually a forum post naming a document. *Estimated* has no source, or a different aircraft's.
-**State:** *in* works in the game, *data* is stored in `src/vehicles/book.ts` and warned about but breaks nothing, *partly* and *not yet* say what they say.
+**Grade:** *published* was read in the document itself, or in a transcription or tables taken straight from it. *Quoted* is second hand, usually a forum post naming a document. *War Thunder* is that game's own figure for the same aircraft, used where no real one was found (Jason's choice). *Estimated* has no source, or a different aircraft's.
+**State:** *in* works in the game, *data* is stored in `src/vehicles/book.ts` and warned about, and breaks nothing by itself, *partly* and *not yet* say what they say.
 
-## Airframe (what bends and breaks belongs to the damage model)
+## Airframe (what bends and breaks is in [damage.md](damage.md))
 
 | Limit | Spitfire | Bf 109 | State |
 |---|---|---|---|
 | Safe diving speed, indicated | 450 mph to 20,000 ft, 430 to 25,000, 390 to 30,000, 340 to 35,000, then 310. Published [1] | 750 km/h to 3 km, 700 at 5, 575 at 7, 450 at 9, 400 at 11. Quoted [2] | data |
 | Design load | about 8.2 g at 2,812 kg, 6.9 at 3,359 kg. Estimated from the failing load over 1.5 | 6.2 g at 3,100 kg, early G-6; 7 once strengthened. Quoted [3] | data |
-| Load where the wing fails | 12.3 and 13 g in two tests of early wings, about 10.3 g at our weight. Quoted [4] | about 11 g. Estimated: design load times a remembered 1.8 | partly: the sim breaks wings by bending load, at 10.4 to 10.8 g (Spitfire) and 10.2 g (109) at full weight |
-| Flaps, wheels down | 160 mph, both. Published [1] | 300 and 350 km/h. Estimated, no document found | data; flaps are also blown back |
-| Yaw and aileron in a dive | not found | both named as overstressing the wing. Quoted [2] | not yet: only bending counts, no twist |
-| Flutter, parts torn off | not found | F W.Nr. 9228: aileron overbalance at about 850 to 890 km/h true. Quoted | not yet |
+| Load where the wing fails | 12.3 and 13 g in two tests of early wings, about 10.3 g at our weight. Quoted [4]. War Thunder agrees: about 10 [12] | about 13 g. War Thunder [12] | in, and the wing bends for good from 80% of it |
+| The same, pushing | about -5 g. War Thunder [12] | about -6 g. War Thunder [12] | in |
+| Flaps | 160 mph. Published [1] | combat 438, take-off 409, landing 260 km/h. War Thunder [12] | warned about, and flaps are blown back |
+| Wheels down | 160 mph. Published [1] | 360 km/h. War Thunder [12] | in: torn off at about 1.5 times that speed (estimated) |
+| Yaw and aileron in a dive | not found | both named as overstressing the wing. Quoted [2] | in: strips twist the wing, ailerons add to it |
+| Flutter, parts torn off | not found | F W.Nr. 9228: aileron overbalance at about 850 to 890 km/h true. Quoted | in, from War Thunder's speeds: see [damage.md](damage.md) |
 | Undercarriage at touchdown | not found | not found | partly: legs give way at about 6 m/s of sink (Spitfire), 5 (109) |
 
-In the sim a full power dive from 9 km reaches Mach 0.83 (Spitfire) and 0.81 (109), and passes both safe speeds with nothing breaking. That is for the damage model.
+In the sim a full power dive from 9 km reaches Mach 0.83 (Spitfire) and 0.81 (109). Past the safe speeds the ailerons flutter off, at about 810 and 830 km/h indicated: see [damage.md](damage.md).
 
 ## High speed
 
 | Limit | Figures | State |
 |---|---|---|
 | Drag near the speed of sound | see `checks/trials/`: dives of a PR XI and of a 109 F | in |
-| Stiff controls | the sim gives each control a wind pressure where the pilot's strength runs out. 109: about 4 g at 500 km/h for an ordinary pilot, quoted [3]; the sim allows 6.2, so the 109's elevator is probably too light | in, figure open |
+| Stiff controls | the sim gives each control a wind pressure where the pilot's strength runs out. See the 109's elevator below | in |
 | Wing twist against aileron | Spitfire: roll reverses at 580 mph, quoted from Quill | in |
+
+### The 109's elevator
+
+Everybody agrees it was heavy: a US test of a captured G calls the force "extremely high at the higher speeds" [13]. How heavy is less settled. All of these are second hand:
+
+| Source | Pull per g | g for a 34 kg pull |
+|---|---|---|
+| German dive tests of spring 1943, F-2 brought to G standard, balance at 21% [14] | about 6 kg at 3 km and 7 km, 9 kg at 4 km | 6.7, or 4.8 at 4 km |
+| Raunio, *Lentäjän näkökulma II* [15] | 8 to 9 kg; "4 g at 500 km/h" for a pilot of normal strength, 32 to 36 kg | 4 to 5 |
+| Soviet trial of a G-2, balance at 25% [14] | 3 to 4 kg | 10 or so |
+| **The sim** | | 6.2 at 470 km/h, 6.7 from 650 |
+
+War Thunder has the 109's elevator at its best up to 450 km/h [16]; ours starts to stiffen at 385, so it is no lighter there. The sim sits with the German measurements and has been left alone.
 
 ## Engine
 
@@ -37,7 +52,7 @@ In the sim a full power dive from 9 km reaches Mach 0.83 (Spitfire) and 0.81 (10
 | Coolant | 135 C. Published [1][5] | 115 C. Quoted (IL-2); the sim uses 125 | in |
 | Cold engine | 60 C coolant and 15 C oil before take-off. Published [1] | not found | not yet |
 
-What running past a time limit costs is an estimate: 3% of power a minute, for good. The clock counts power, not lever, because BS.543 climbed to 36,000 ft at full throttle in its trial without tiring.
+War Thunder publishes no wear rates or inverted times that could be found, so ours stay estimates. What running past a time limit costs: 3% of power a minute, for good. The clock counts power, not lever, because BS.543 climbed to 36,000 ft at full throttle in its trial without tiring.
 
 ## Negative G
 
@@ -67,7 +82,7 @@ Each supply is drawn from the bottom of a vessel. When load stops holding the li
 
 ## Agreed, not built yet
 
-Guns jamming under G or freezing; gyro gunsight and instruments toppling; canopy misting after a dive; carburettor and wing icing; tank order and drop tanks; warm-up; battery, hydraulic and air pressure loss (on the Mk IX air works flaps, radiator flaps, blower gear, brakes and guns [1]); fuel and ammunition already change weight and balance.
+Guns jamming under G or freezing; gyro gunsight and instruments toppling; canopy misting after a dive; carburettor and wing icing; tank order and drop tanks; warm-up; fuel and ammunition already change weight and balance.
 
 ## Sources
 
@@ -82,3 +97,8 @@ Guns jamming under G or freezing; gyro gunsight and instruments toppling; canopy
 9. Test of a Zero at Kunming, 6 February 1943, page 8: wwiiaircraftperformance.org/japan/p5016.pdf
 10. NASA compendium 19690003258, table 7-19a
 11. Stoll, 1956: spacemedicineassociation.org, 27004.pdf
+12. wiki.warthunder.com, pages for the Spitfire LF Mk IX and Bf 109 G-6. Weights are not stated
+13. Wright Field, EB-102, 1 March 1944: kurfurst.org/Tactical_trials/Bf109G-6_US_EB102
+14. forum.il2sturmovik.com topic 31969, page 8, reading the charts
+15. The same topic, page 4, and ww2aircraft.net, "Wing breakage: 109 or Spitfire?"
+16. old-wiki.warthunder.com/Bf_109_G-6

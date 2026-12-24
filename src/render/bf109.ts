@@ -166,7 +166,7 @@ function wing(plan: Blueprint, side: 1 | -1): Piece[] {
   const box = new Shape(), Z = [0.54, 1.18], sect = (x: number, deep: number, inset = 0.02): V3[] => Z.flatMap((z, i): V3[] => { const y = onWing(z, (wingEdges(z)[0] - x) / chord(z), -1)[1], at: V3 = [x, y + 0.02, side * z], foot: V3 = [x, y - deep, side * (z + (i ? -inset : inset))]; return i ? [foot, at] : [at, foot]; });
   box.tube([sect(-0.5, 0.075), sect(-0.62, 0.085), sect(-0.85, 0.08), sect(-1.0, 0.045)], pale); box.fan(sect(-0.55, 0.07, 0.03), core); box.fan(sect(-0.99, 0.04), black);
   const strut = (sect(-0.51, 0.07)[1][2] + sect(-0.51, 0.07)[2][2]) / 2, [hi, lo] = [sect(-0.51, 0.07)[0][1], sect(-0.51, 0.07)[1][1]]; box.quad([-0.505, hi, strut - 0.01], [-0.505, hi, strut + 0.01], [-0.505, lo, strut + 0.01], [-0.505, lo, strut - 0.01], steel);
-  out.push({ id: 'radiators', skin: box });
+  out.push({ id: `radiator ${tag}`, skin: box });
   return out;
 }
 

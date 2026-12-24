@@ -10,6 +10,7 @@ import type { Blueprint } from '../sim/parts';
 import { Shape, type Kit, type Hinged, type Slide } from './kit';
 import { spitfire } from './spitfire';
 import { bf109 } from './bf109';
+import { Holes } from './holes';
 
 const KITS: Record<string, (plan: Blueprint) => Kit> = { 'Spitfire LF Mk IX': spitfire, 'Bf 109 G-6': bf109 };
 
@@ -42,7 +43,7 @@ function prepare(plan: Blueprint): Ready {
 const FAR = 700;
 export class Model {
   readonly root = new THREE.Group();
-  private pieces: { index: number; object: THREE.Object3D }[] = []; readonly moving: Moving[] = []; private disc?: THREE.Object3D; private blades?: THREE.Object3D; readonly slides: { o: THREE.Object3D; foil: number; s: Slide }[] = []; private wheels: { o: THREE.Object3D; i: number; y: number }[] = [];
+  private pieces: { index: number; object: THREE.Object3D; /** torn off on its own */ hinge?: { off: boolean } }[] = []; private holes?: Holes; readonly moving: Moving[] = []; private disc?: THREE.Object3D; private blades?: THREE.Object3D; readonly slides: { o: THREE.Object3D; foil: number; s: Slide }[] = []; private wheels: { o: THREE.Object3D; i: number; y: number }[] = [];
   private body = new THREE.Group(); private turn = 0;
   private sets?: { whole: THREE.Object3D; still: THREE.Object3D; hinged: THREE.Object3D; parts: THREE.Object3D; near: THREE.Object3D }; private folds: { o: THREE.Object3D; axis: THREE.Vector3; angle: number }[] = []; private broken = false;
 
@@ -54,9 +55,9 @@ export class Model {
     const put = (to: THREE.Object3D, g: THREE.BufferGeometry, m: THREE.Material, shade = true) => { const o = new THREE.Mesh(g, m); o.castShadow = shade; to.add(o); return o; }, set = () => { const g = new THREE.Group(); this.body.add(g); return g; };
     const s = this.sets = { whole: set(), still: set(), hinged: set(), parts: set(), near: set() };
     put(s.whole, r.whole, skin); put(s.whole, r.paint, paint, false); put(s.still, r.still, skin); put(s.still, r.paint, paint, false); put(s.near, r.glass, glass, false);
-    const follow = (id: string | undefined, object: THREE.Object3D) => { const index = id === undefined ? undefined : this.m.index[id]; if (index !== undefined) this.pieces.push({ index, object }); };
+    const follow = (id: string | undefined, object: THREE.Object3D, hinge?: { off: boolean }) => { const index = id === undefined ? undefined : this.m.index[id]; if (index !== undefined) this.pieces.push({ index, object, hinge }); };
     for (const p of r.pieces) {
-      const o = put(p.hinge || p.slide ? s.hinged : s.parts, p.skin, skin); if (p.paint) put(o, p.paint, paint, false); follow(p.id, o);
+      const o = put(p.hinge || p.slide ? s.hinged : s.parts, p.skin, skin); if (p.paint) put(o, p.paint, paint, false); follow(p.id, o, p.hinge && this.m.foils.find((f) => f.part.id === p.id)?.hinges.find((h) => h.hinge.on === p.hinge!.act));
       if (p.hinge) { const h = p.hinge; o.position.set(...h.at); this.moving.push({ mesh: o, axis: new THREE.Vector3(...h.axis), act: this.m.actIndex[h.act], up: h.up, down: h.down, lift: h.lift, also: h.also && h.also.act in this.m.actIndex ? { act: this.m.actIndex[h.also.act], angle: h.also.angle } : undefined }); }
       if (p.slide) { const s = p.slide; this.slides.push({ o, foil: this.m.foils.findIndex((f) => f.part.id === s.foil), s }); }
     }
@@ -70,13 +71,16 @@ export class Model {
     for (const c of this.m.contacts) if (c.part.drive) { const w = new THREE.Mesh(new THREE.CylinderGeometry(0.37, 0.37, 0.22, 12), black), g = new THREE.Group(); w.rotation.x = Math.PI / 2; g.add(w); g.position.set(c.part.at[0], c.part.at[1] + 0.37, c.part.at[2]); this.piece(c.part.id, g); this.wheels.push({ o: g, i: this.m.contacts.indexOf(c), y: 0 }); }
   }
 
+  /** A round has struck: find where its path meets the skin as drawn, and mark it. */
+  hole(at: V3, way: V3, bore: number, blast: number) { const p = this.root.position; if (!KITS[this.m.plan.name] || Math.hypot(p.x, p.y, p.z) > 1200) return; this.holes ??= new Holes(this.body, prepare(this.m.plan).kit, this.m); this.holes.add(at, way, bore, blast); }
+
   update(eye: V3, dt: number, ahead: number, m = this.m) {
     const p = m.pos, v = m.vel; this.root.position.set(p[0] + v[0] * ahead - eye[0], p[1] + v[1] * ahead - eye[1], p[2] + v[2] * ahead - eye[2]);
     const q = turned(m, ahead); this.root.quaternion.set(q[0], q[1], q[2], q[3]); this.body.position.set(-m.cg[0], -m.cg[1], -m.cg[2]);
     const d = Math.hypot(this.root.position.x, this.root.position.y, this.root.position.z); this.root.visible = d < 14000 && m.awake; if (!this.root.visible) return;
-    for (const q of this.pieces) q.object.visible = !m.gone[q.index];
+    const lost = (q: Model['pieces'][number]) => !!m.gone[q.index] || !!q.hinge?.off; for (const q of this.pieces) q.object.visible = !lost(q); this.holes?.update(m, d < FAR);
     if (this.sets) { // one mesh far away, few while whole, one for every part once something has come off
-      const s = this.sets, far = d > FAR; this.broken ||= this.pieces.some((q) => m.gone[q.index]);
+      const s = this.sets, far = d > FAR; this.broken ||= this.pieces.some(lost);
       s.whole.visible = far && !this.broken; s.still.visible = !far && !this.broken; s.parts.visible = this.broken; s.hinged.visible = !far || this.broken; s.near.visible = !far;
     }
     const g = m.actuator('gear'); for (const f of this.folds) f.o.quaternion.setFromAxisAngle(f.axis, (1 - g) * f.angle);

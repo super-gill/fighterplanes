@@ -1,9 +1,9 @@
 /** Says in plain words what is holding the player back or about to go wrong, why, and what to do about it. */
 import type { Machine } from '../sim/machine';
 import type { Body } from '../pilot/body';
-import { diveLimit, type Book } from '../vehicles/book';
+import { diveLimit, flapLimit, type Book } from '../vehicles/book';
 
-export interface Word { id: string; head: string; why: string; bad: boolean }
+export interface Word { id: string; head: string; why: string; bad: boolean; /** news, not a warning: shown for a while when it happens and then left to the list of damage */ once?: boolean }
 const mins = (s: number) => (s >= 60 ? `${Math.round(s / 60)} minutes` : `${Math.round(s)} seconds`);
 
 /** Everything worth saying now, most urgent first. */
@@ -35,27 +35,93 @@ export function words(m: Machine, body: Body, book: Book | undefined, miles = fa
     }
   }
   if (book && !m.touching) {
-    const most = diveLimit(book, m.pos[1]), safe = book.safe.g * book.safe.kg / m.mass;
+    const most = diveLimit(book, m.pos[1]), safe = g < 0 ? book.failsDown.g / 1.5 * book.failsDown.kg / m.mass : book.safe.g * book.safe.kg / m.mass, slow = flapLimit(book, m.inputs.flaps);
     if (ias > most) say('dive', true, 'Past the safe diving speed', `The limit at this height is ${fast(most)}. The controls are very stiff here and the airframe is at risk. Throttle back and ease out gently.`);
     else if (ias > most * 0.96) say('dive', false, 'Near the safe diving speed', `The limit at this height is ${fast(most)}. Throttle back and ease out gently.`);
-    if (Math.abs(g) > safe) say('load', true, 'More G than the aircraft was built for', `It was designed to carry about ${safe.toFixed(1)} g at this weight. Ease off.`);
-    if (m.inputs.flaps > 0.05 && ias > book.flaps.kmh) say('flaps', false, 'Too fast for flaps', `They are for less than ${fast(book.flaps.kmh)}. Above that the air pushes them back up. F to raise them.`);
+    if (Math.abs(g) > safe) say('load', true, 'More G than the aircraft was built for', `It was designed to carry about ${g < 0 ? '-' : ''}${safe.toFixed(1)} g at this weight. Ease off.`);
+    if (m.inputs.flaps > 0.05 && ias > slow) say('flaps', false, 'Too fast for flaps', `This setting is for less than ${fast(slow)}. Above that the air pushes them back up. F to raise them.`);
     if (m.actuator('gear') > 0.05 && ias > book.wheels.kmh) say('wheels', false, 'Too fast for wheels down', `They are for less than ${fast(book.wheels.kmh)}. G to raise them.`);
   }
   for (const e of m.motors) if (e.wear > 0.04) say('worn', false, `Engine worn: ${Math.round(e.wear * 100)}% of its power is gone`, 'Running it without oil, too hot, too fast or too long did this. It will not come back this flight.');
+  out.push(...harm(m, book, body));
   return out.sort((a, b) => +b.bad - +a.bad);
+}
+
+const and = (l: string[]) => (l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} and ${l[l.length - 1]}`), sideOf = (id: string) => (/\bR\d?$/.test(id) ? 'right' : /\bL\d?$/.test(id) ? 'left' : ''), plainly = (id: string) => { const s = sideOf(id); return s ? `${s} ${id.replace(/ [RL]\d?$/, '')}` : id; };
+/** what a supply works on this aircraft, read off its plan */
+function users(m: Machine, id: string) {
+  const out = m.plan.actuators.filter((a) => a.by?.includes(id)).map((a) => ({ vents: 'radiator flaps', gear: 'raising the wheels', 'brake R': 'brakes', 'brake L': '' }[a.id] ?? a.id)).filter(Boolean);
+  if (m.launchers.some((l) => l.part.by?.includes(id))) out.unshift('guns');
+  if (m.motors.some((e) => e.part.changeBy?.includes(id))) out.push('the high gear of the supercharger');
+  if (m.rotors.some((r) => r.part.by === id)) out.push('changing the airscrew pitch');
+  return out;
+}
+const spell = (s: number) => (s < 90 ? `${Math.max(5, Math.round(s / 5) * 5)} seconds` : `${Math.round(s / 60)} minutes`);
+/** What has been damaged, what that stops, and what can still be done about it. */
+function harm(m: Machine, book: Book | undefined, body: Body): Word[] {
+  const out: Word[] = [], say = (id: string, bad: boolean, head: string, why: string, once = true) => { out.push({ id, bad, head, why, once }); }, dead = (id: string) => { const i = m.index[id]; return i !== undefined && !!m.dead[i]; };
+  const fire = m.fires.reduce((a, f, i) => (f > m.fires[a] ? i : a), 0);
+  if (m.fires[fire] > 0) say('fire', true, `Fire in the ${m.plan.parts[fire].id}`, 'It burns on what is leaking there and eats into everything near it. A fast dive may blow it out.', false);
+  const shaking = m.foils.some((f) => f.hinges.some((h) => h.shake > 0.03));
+  if (shaking) say('flutter', true, 'Controls shaking: slow down now', 'At this speed the air makes the control surfaces beat back and forth until they tear off. Throttle back and ease out gently.', false);
+  else if (m.strain > 0.8) say('strain', true, 'The airframe is bending', 'This is close to what breaks it. Metal bent this far does not spring back, and it is weaker afterwards. Ease off.', false);
+  // the person flying
+  const blood = m.supply('blood');
+  if (blood && blood.left < blood.part.full) {
+    const where = ["pilot's head", 'pilot', "pilot's right arm", "pilot's left arm", "pilot's legs"].filter((id) => m.holes[m.index[id]] > 0).map((id) => (id === 'pilot' ? 'chest' : id.replace("pilot's ", ''))), lost = 1 - blood.left / blood.part.full;
+    say('wound', true, `You are hit in the ${and(where)}`, `${m.health("pilot's right arm") < 0.9 ? 'The stick is harder to move. ' : m.health("pilot's legs") < 0.9 ? 'The rudder is harder to push. ' : ''}You are losing blood, so you will stand less and less G. Get down before you faint.`);
+    if (lost > 0.25 && !body.out) say('blood', true, 'You are close to fainting', `You have lost ${Math.round(lost * 100)}% of your blood. At about 40% you pass out for good. Fly gently and land.`, false);
+  }
+  // what runs in pipes and wires
+  for (const k of m.supplies) {
+    const id = k.part.id, name = { air: 'Compressed air', hydraulics: 'Hydraulic oil', current: 'Electricity', oil: 'Oil', coolant: 'Coolant', fuel: 'Fuel' }[id]; if (!name) continue;
+    const from = k.through.filter((t) => t.i >= 0 && !t.shut && m.holes[t.i] > 0).map((t) => plainly(m.plan.parts[t.i].id)), rest = k.out > 0 ? (k.left - k.part.least * k.part.full) / k.out : Infinity;
+    if (['oil', 'coolant', 'fuel'].includes(id)) {
+      const end = { fuel: 'Then the engine stops.', oil: 'Without oil the engine grinds itself to pieces in a few minutes.', coolant: 'Without coolant the engine boils and seizes. Low power and high speed make it last longer.' }[id]!;
+      if (k.on && k.out > k.part.full * 2e-5) { const valve = k.through.some((t) => t.valve && !t.shut && m.holes[t.i] > 0); say(`${id} leak`, true, `${name} leaking from the ${and(from)}`, `${rest < 1500 ? `It is gone in about ${spell(rest)}. ` : 'It is a slow leak. '}${valve ? 'Press X to shut the valve and cool with the other radiator. ' : ''}${end}`); }
+      else if (!k.on && k.left < k.part.full * 0.2 && !m.motors.every((e) => m.dead[m.index[e.part.id]])) say(`${id} gone`, true, `${name} is gone`, end);
+      if (id === 'coolant' && k.through.some((t) => t.shut)) say('valve', false, 'Radiator shut off', 'The leak has stopped, but the engine now has less to cool it. Throttle back if it gets hot. X opens it again.');
+    } else if (!k.on) { const u = users(m, id); if (u.length) say(`${id} gone`, true, `${name} lost`, `On this aircraft it works the ${and(u).replace(/^the /, '')}. ${id === 'hydraulics' ? 'The wheels will still come down once.' : 'The engine does not need it.'}`); }
+  }
+  // the frame
+  const weak = m.foils.filter((f) => f.part.strength && f.part.group !== 'tailplane' && !m.gone[m.index[f.part.id]]).sort((a, b) => Math.min(a.top, a.low, a.sheet) - (a.set) * 0.5 - Math.min(b.top, b.low, b.sheet) + b.set * 0.5)[0];
+  if (weak && (m.strong < 0.85 || weak.set > 0.03) && book) { const bent = weak.set > 0.03 && Math.min(weak.top, weak.low) > 0.9, g = book.fails.g * book.fails.kg / m.mass * m.strong; say(`weak ${Math.round(m.strong * 4)}`, true, bent ? `Your ${sideOf(weak.part.id)} wing is bent` : `Your ${sideOf(weak.part.id)} wing is badly weakened`, `${bent ? 'Too much G has stretched the spar for good.' : 'The spar and skin that carry the load are holed.'} It may break at about ${g.toFixed(0)} g now, so pull gently.`); }
+  if (m.health('rear body') < 0.5 && !dead('rear body')) say('rear', true, 'The rear body is badly holed', 'It is a thin shell and carries the tail. Hard turns, or full rudder at speed, may break it off.');
+  for (const [act, name, why] of [['ailerons', 'aileron', 'It rolls slowly and unevenly now.'], ['elevator', 'elevator', 'Pitch control is weaker.'], ['rudder', 'rudder', 'Yaw control is weaker.'], ['flaps', 'flap', '']]) { const gone = m.foils.filter((f) => !m.gone[m.index[f.part.id]] && f.hinges.some((h) => h.off && h.hinge.on === act)); if (gone.length) say(`off ${act}`, true, `${act === 'rudder' ? 'Rudder' : `Part of your ${sideOf(gone[0].part.id)} ${name}`} torn off`, why); }
+  const cut = m.plan.parts.filter((p) => /cables|rods/.test(p.id) && dead(p.id) && !m.gone[m.index[p.id]]).map((p) => p.id);
+  for (const id of cut) { const what = id.replace(/ (cables|rods).*/, ''); say(id, true, `${sideOf(id) ? `${sideOf(id) === 'left' ? 'Left' : 'Right'} ` : ''}${sideOf(id) ? what : what[0].toUpperCase() + what.slice(1)} control cut`, { elevator: 'You cannot pull or push any more. Only throttle and flaps still move the nose a little.', rudder: 'The rudder swings free. Turn with bank alone.', aileron: 'It trails in the wind. You still have the other one, so rolling is at half strength.' }[what] ?? ''); }
+  const mute = m.launchers.filter((l) => !m.gone[m.index[l.part.id]] && (dead(l.part.id) || (l.part.box && dead(l.part.box)))); if (mute.length) say(`guns ${mute.length}`, false, `${mute.length === 1 ? 'A gun is' : `${mute.length} guns are`} out`, `Hit in the gun or in its ammunition box: ${and([...new Set(mute.map((l) => plainly(l.part.id)))])}.`);
+  for (const e of m.motors) if (dead(e.part.id) && !m.gone[m.index[e.part.id]]) say('engine dead', true, 'Engine dead', 'It has seized or been shot through. Lower the nose to keep about 200 km/h and glide to a landing.');
+  if (dead('airscrew')) say('airscrew gone', true, 'Airscrew gone', 'Lower the nose to keep about 200 km/h and glide to a landing.');
+  return out;
+}
+/** The standing list: what is damaged now, shortest form, and how bad. */
+export function damage(m: Machine): { what: string; state: string; bad: boolean }[] {
+  const out: { what: string; state: string; bad: boolean }[] = [], add = (what: string, state: string, bad: boolean) => out.push({ what, state, bad });
+  if (m.fires.some((f) => f > 0)) add('FIRE', 'burning', true);
+  for (const k of m.supplies) {
+    const left = k.left / k.part.full, id = k.part.id, name = { blood: 'BLOOD', coolant: 'COOLANT', oil: 'OIL', fuel: '', air: 'AIR', hydraulics: 'HYDRAULICS', current: 'CURRENT' }[id]; if (!name) { if (id === 'fuel' && k.out > 0.005) add('FUEL', 'leaking', true); continue; }
+    if (['air', 'hydraulics', 'current'].includes(id)) { if (!k.on) add(name, 'lost', true); } else if (left < 0.99) add(name, `${Math.round(left * 100)}%${k.out > k.part.full * 2e-5 ? ' leaking' : ''}`, left < 0.6);
+    if (k.through.some((t) => t.shut)) add('RADIATOR', 'one shut', false);
+  }
+  if (m.strong < 0.97) add('WINGS', `${Math.round(m.strong * 100)}% strength`, m.strong < 0.7);
+  const engine = m.motors[0] && m.health(m.motors[0].part.id); if (engine !== undefined && engine < 0.97) add('ENGINE', engine > 0 ? `${Math.round(engine * 100)}%` : 'dead', engine < 0.5);
+  const rear = m.index['rear body']; if (rear !== undefined && m.sound(rear) < 0.9) add('REAR BODY', `${Math.round(m.sound(rear) * 100)}%`, m.sound(rear) < 0.5);
+  return out;
 }
 
 /** Keeps a message up long enough to be read, and shows two at most. */
 export class Advice {
-  private up: { word: Word; for: number }[] = [];
-  reset() { this.up = []; }
+  private up: { word: Word; for: number }[] = []; private told = new Set<string>();
+  reset() { this.up = []; this.told.clear(); }
   step(dt: number, now: Word[]): Word[] {
-    for (const u of this.up) { u.for -= dt; const w = now.find((k) => k.id === u.word.id); if (w) { u.word = w; u.for = Math.max(u.for, 1.2); } }
+    for (const u of this.up) { u.for -= dt; const w = now.find((k) => k.id === u.word.id); if (w) { u.word = w; if (!w.once) u.for = Math.max(u.for, 1.2); } }
     this.up = this.up.filter((u) => u.for > 0);
-    for (const w of now) if (!this.up.some((u) => u.word.id === w.id)) this.up.push({ word: w, for: 3 });
+    for (const w of now) if (!this.up.some((u) => u.word.id === w.id) && !(w.once && this.told.has(w.id))) this.up.push({ word: w, for: w.once ? 8 : 3 });
     const rank = (w: Word) => (now.some((k) => k.id === w.id) ? 0 : 2) + (w.bad ? 0 : 1);
     this.up.sort((a, b) => rank(a.word) - rank(b.word));
+    // news waits its turn: its time only runs while it can be read
+    this.up.slice(2).forEach((u) => { if (u.word.once) u.for += dt; }); for (const u of this.up.slice(0, 2)) if (u.word.once) this.told.add(u.word.id);
     return this.up.slice(0, 2).map((u) => u.word);
   }
 }

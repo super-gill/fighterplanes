@@ -127,7 +127,7 @@ export class Instructor {
     const rWant = (1 - point) * (-drift - 3.5 * m.beta) + point * (-slip + sweep[1] - 3.4 * clamp(ez, -0.12, 0.12));
 
     const i = m.inputs;
-    const reach = (input: string) => { const a = m.plan.actuators.find((x) => x.input === input); return a?.holdQ ? Math.min(1, a.holdQ / q) : 1; }; // as far as the pilot can move it against the air
+    const reach = (input: string) => { const a = m.plan.actuators.findIndex((x) => x.input === input); return a < 0 ? 1 : Math.min(1, m.holds(a) / q); }; // as far as the pilot can move it against the air
     const drive = (want: number, is: number, kp: number, ki: number, power: number, sum: number, most: number): [number, number] => {
       const err = want - is, raw = kp * err / power + sum, u = clamp(raw, -most, most);
       if (raw === u || raw * err * power < 0) sum = clamp(sum + ki * err * dt / power, -0.8, 0.8);

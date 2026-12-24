@@ -7,7 +7,7 @@ import { turned } from '../render/model';
 import type { Word } from './advice';
 
 export interface Tag { m: Machine; friend: boolean; name: string }
-export interface Frame { me: Machine; eye: V3; aim: V3 | null; stick: [number, number] | null; tags: Tag[]; notes: string[]; flaps: string; miles: boolean; banner?: [string, string]; status: string; ground: number; ahead: number; limit: string; probe: string[] | null; words: Word[]; /** how far sight has gone: 0 to 1 */ dark: number; red: number }
+export interface Frame { me: Machine; eye: V3; aim: V3 | null; stick: [number, number] | null; tags: Tag[]; notes: string[]; flaps: string; miles: boolean; banner?: [string, string]; status: string; ground: number; ahead: number; limit: string; probe: string[] | null; harm: { what: string; state: string; bad: boolean }[]; words: Word[]; /** how far sight has gone: 0 to 1 */ dark: number; red: number }
 const amber = '#ffcf6b', white = '#f2f4ee', red = '#ff6a55';
 export class Hud {
   private g: CanvasRenderingContext2D; private w = 0; private h = 0; private slow = document.createElement('canvas'); private sg = this.slow.getContext('2d')!; private at = -1; private R = new Float64Array(9);
@@ -54,7 +54,7 @@ export class Hud {
   private panel(f: Frame, flyer: boolean) {
     const m = f.me, g = this.sg; g.clearRect(0, 0, 330, this.h);
     const kmh = m.ias * 3.6, spd = f.miles ? `${(kmh / 1.609).toFixed(0)} mph` : `${kmh.toFixed(0)} km/h`, alt = f.miles ? `${(m.pos[1] * 3.281).toFixed(0)} ft` : `${m.pos[1].toFixed(0)} m`, climb = f.miles ? `${(m.vel[1] * 196.85).toFixed(0)} ft/min` : `${m.vel[1].toFixed(1)} m/s`;
-    const thr = m.inputs.throttle, motor = m.motors[0], hot = motor && motor.temp > motor.part.heat.limit - 3; let y = 34; const x = 24, col = 92;
+    const thr = m.inputs.throttle, motor = m.motors[0], hot = motor && motor.temp > motor.part.heat.limit - 3; let y = 34; const x = 24, col = 104;
     const row = (a: string, b: string, c = white) => { this.text(a, x, y, '#c4cfd2', 14, 'left', g); this.text(b, x + col, y, c, 16, 'left', g); y += 22; };
     row('THROTTLE', thr > 1.005 ? 'WEP' : `${Math.round(thr * 100)}%`, thr > 1.005 ? amber : white); row('SPEED', spd, flyer && m.ias < 45 && !m.touching ? red : white);
     if (flyer) {
@@ -63,16 +63,20 @@ export class Hud {
     }
     if (motor) { const r = motor.ratings.find((k) => k.part.by === 'power'), left = r ? Math.max(0, r.part.for - r.spent) : 0; if (r && r.spent > 1) row('WEP LEFT', `${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}`, left < 30 ? red : white); row('ENGINE', `${motor.temp.toFixed(0)}°C  ${(m.shafts[0].omega * motor.part.gear * 9.549).toFixed(0)} rpm`, hot ? red : white); row('POWER', `${(motor.power / 745.7).toFixed(0)} hp`); }
     row('FUEL', `${m.stores.fuel?.toFixed(0)} kg`, m.stores.fuel < 25 ? red : white); y += 6;
-    for (const s of m.plan.stores) if (s.id !== 'fuel') { row(s.id.toUpperCase(), String(Math.floor(m.stores[s.id])), m.stores[s.id] < 1 ? red : white); }
+    const kinds = new Map<string, number>(); for (const s of m.plan.stores) if (s.id !== 'fuel') kinds.set(s.label ?? s.id, (kinds.get(s.label ?? s.id) ?? 0) + m.stores[s.id]);
+    for (const [k, n] of kinds) row(k.toUpperCase(), String(Math.floor(n)), n < 1 ? red : white);
+    if (f.harm.length) { y += 6; for (const d of f.harm) row(d.what, d.state, d.bad ? red : amber); }
     if (f.limit) { y += 6; row('LIMIT', f.limit, amber); }
   }
-  /** Plan view of the machine, straight from its parts. */
+  /** Plan view of the machine, straight from its parts: the frame first, then what is inside it. */
   private damage(m: Machine, cx: number, cy: number) {
-    const g = this.g, s = 13, ink = (i: number) => { const h = m.gone[i] ? 0 : m.plan.parts[i].hp ? m.hp[i] / m.plan.parts[i].hp! : 1; return h <= 0 ? 'rgba(20,24,28,.35)' : h > 0.95 ? 'rgba(242,244,238,.55)' : h > 0.6 ? '#ffe08a' : h > 0.3 ? '#ff9f55' : red; };
+    const g = this.g, s = 13, ink = (i: number, whole: string) => { const h = m.sound(i); return m.gone[i] ? 'rgba(20,24,28,.35)' : m.fires[i] > 0 ? '#ff3b1f' : h > 0.95 ? whole : h > 0.6 ? '#ffe08a' : h > 0.3 ? '#ff9f55' : red; };
     m.plan.parts.forEach((p, i) => {
-      g.fillStyle = ink(i);
-      if (p.kind === 'foil' && Math.abs(p.up[2]) < 0.7) g.fillRect(cx + (p.at[2] - Math.abs(p.half[2])) * s, cy - (p.at[0] + p.chord * 0.25) * s, Math.abs(p.half[2]) * 2 * s - 1, p.chord * s);
-      else if ((p.kind === 'lump' || p.kind === 'motor' || p.kind === 'rotor') && p.hp && p.size && p.id !== 'radiators') g.fillRect(cx - p.size[2] / 2 * s, cy - (p.at[0] + p.size[0] / 2) * s, p.size[2] * s, p.size[0] * s - 1);
+      if (p.kind === 'foil' && Math.abs(p.up[2]) < 0.7) { g.fillStyle = ink(i, 'rgba(242,244,238,.55)'); g.fillRect(cx + (p.at[2] - Math.abs(p.half[2])) * s, cy - (p.at[0] + p.chord * 0.25) * s, Math.abs(p.half[2]) * 2 * s - 1, p.chord * s); }
+    });
+    m.plan.parts.forEach((p, i) => {
+      if (p.kind === 'foil' || p.kind === 'contact' || p.kind === 'launcher' || !p.hp) return; const z = p.zone ?? p, [a, , c] = z.size ?? [0, 0, 0]; if (a * c < 0.03 || (m.sound(i) > 0.95 && !(p.kind === 'motor' || p.kind === 'rotor' || a * c > 0.4))) return;
+      g.fillStyle = ink(i, 'rgba(200,208,205,.8)'); g.fillRect(cx + (z.at[2] - c / 2) * s, cy - (z.at[0] + a / 2) * s, Math.max(2, c * s), Math.max(2, a * s - 1));
     });
   }
 }
