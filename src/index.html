@@ -15,6 +15,17 @@ h2{font-size:15px;margin:14px 0 6px}.pick{display:flex;flex-direction:column;gap
 #go{margin-top:18px;border:0;background:#b8472f;color:#fff;font-weight:600;font-size:18px;padding:12px 26px;width:100%}#go:hover{background:#a33c26}#go:disabled{background:#8d978f}
 dl{display:grid;grid-template-columns:auto 1fr;gap:3px 14px;margin:0;font-size:14px}dt{font-weight:600;white-space:nowrap}dd{margin:0}
 .set{display:flex;align-items:center;gap:10px;margin-top:6px;font-size:14px}.set input{flex:1}
+[hidden]{display:none!important}
+.plain{border:0;background:#dde1d2;color:inherit;padding:8px 14px}.plain:hover{background:#d0d6c2}.plain:disabled{color:#8a948b;cursor:default}.main{background:#b8472f;color:#fff;font-weight:600}.main:hover{background:#a33c26}
+#more{display:flex;gap:8px;margin-top:8px}#more button{flex:1}
+#debrief{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(28,40,44,.35);padding:20px}#debrief .card{width:min(1080px,100%)}
+#debrief h2{margin:18px 0 6px}#debrief .bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0 0}#debrief .bar h2{margin:6px 8px 6px 0}#debrief table{border-collapse:collapse;width:100%;font-size:14px}#debrief th{text-align:left;font-weight:600;color:#56635c;padding:3px 12px 3px 0;white-space:nowrap}#debrief td{padding:4px 12px 4px 0;border-top:1px solid #d3d8c8;vertical-align:top}#debrief .n{text-align:right;font-variant-numeric:tabular-nums}
+#debrief .wide{overflow-x:auto}#debrief .story{display:flex;flex-direction:column;gap:2px}#debrief .story button{display:grid;grid-template-columns:52px 1fr;text-align:left;border:0;background:none;color:inherit;padding:4px 8px;font-size:14px}#debrief .story button:hover{background:#dde1d2}#debrief .story time{font-variant-numeric:tabular-nums;color:#56635c}#debrief .story .loss{font-weight:600}
+#debrief .chip{display:inline-block;width:9px;height:9px;margin-right:7px}#debrief .say{min-height:22px;margin:8px 0 0;font-size:14px}select{font:inherit;padding:6px 8px;border:1px solid #b9c0ae;background:#fff;color:inherit;max-width:100%}
+#replay{position:fixed;left:0;right:0;bottom:0;background:rgba(31,42,46,.97);color:#e9ede6;padding:8px 14px 20px;font-size:14px}#replay .bar{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}#replay button{border:0;background:#35444a;color:inherit;padding:6px 12px}#replay button:hover{background:#43555c}#replay button[aria-pressed=true]{background:#d8902f;color:#1b1c1e}#replay select{background:#35444a;color:inherit;border-color:#4a5c63}
+#replay .now{font-variant-numeric:tabular-nums;min-width:96px}#replay #line{position:static;height:34px;width:100%;display:block;cursor:pointer;margin:6px 0 2px}
+#figures{position:fixed;right:0;top:0;width:min(330px,45vw);background:rgba(31,42,46,.93);color:#e9ede6;padding:10px 14px;font-size:13px;max-height:calc(100% - 130px);overflow:auto}#figures table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}#figures td,#figures th{padding:1px 0;text-align:right;font-weight:600}#figures th{font-weight:400;color:#b8c3c2}#figures tr>:first-child{text-align:left;font-weight:400;color:#b8c3c2}
+#figures canvas{position:static;display:block;width:100%;height:300px;cursor:crosshair;margin-top:6px}#figures .key{display:inline-block;width:14px;height:3px;margin-right:5px;vertical-align:middle}#figures .hands{margin-top:6px;white-space:pre-line;color:#ffcf6b}
 #stamp{position:fixed;left:8px;bottom:2px;font-size:12px;line-height:16px;color:#f2f4ee;opacity:.75;text-shadow:0 0 3px #0c1218,0 0 3px #0c1218;pointer-events:none;white-space:nowrap}
 </style>
 </head>
@@ -30,7 +41,12 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:3px 14px;margin:0;font-size:1
 <div class="set"><label for="gain">Mouse</label><input id="gain" type="range" min="0.3" max="3" step="0.05" value="1"></div>
 <div class="set"><label for="skill">Enemy skill</label><input id="skill" type="range" min="0" max="1" step="0.05" value="0.45"></div>
 <button id="go">Fly</button>
+<div id="more"><button id="after" class="plain" disabled>After action</button><button id="open" class="plain">Open a saved flight</button></div>
+<input id="file" type="file" accept=".json,application/json" hidden>
 </div></div></div></div>
+<div id="debrief" hidden></div>
+<div id="figures" hidden></div>
+<div id="replay" hidden></div>
 <div id="stamp">__STAMP__</div>
 <script>__SCRIPT__</script>
 </body></html>

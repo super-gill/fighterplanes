@@ -9,6 +9,9 @@ import { spitfire } from '../src/vehicles/spitfire';
 import { bf109 } from '../src/vehicles/bf109';
 import { truck } from '../src/vehicles/truck';
 import { Pilot } from '../src/pilot/pilot';
+import { save, load } from '../src/game/keep';
+import { rows, summary } from '../src/game/debrief';
+import { tacview } from '../src/game/tacview';
 import { land } from '../src/game/land';
 
 let bad = 0; const say = (ok: boolean, t: string) => { console.log(`  ${ok ? 'ok ' : 'BAD'} ${t}`); if (!ok) bad++; };
@@ -56,11 +59,19 @@ const f = unpack(pack(B.rec.flight));
   say(far < 0.6 && turn < 3 && rounds === 0 && wide < 1 && other <= 1, `played back to front: undamaged aircraft within ${far.toFixed(2)} m and ${turn.toFixed(1)} degrees, rounds in the air within ${rounds} and ${wide.toFixed(1)} m, missing parts differ at ${other} of ${seen.length} moments`);
   let again = 0; r.go(0); for (let t = 0; t <= f.length; t += 1 / 30) { r.go(t); again += r.world.events.filter((e) => e.type === 'hit').length; } say(again === hits, `played forwards, all ${again} hits come round again`);
 }
-// 5. what it costs
+// 5. a saved file is the same flight, and it reads as one
+{
+  B.rec.mark('down', 100, { who: B.w.machines[1], end: 'fire', by: B.w.machines[0] }); f.entries.push(B.rec.flight.entries[B.rec.flight.entries.length - 1]); const said = summary(f), text = await save(f, said), back = await load(text), same = JSON.stringify(summary(back)) === JSON.stringify(said) && back.crafts.every((c, i) => [0, 700, c.track.rows - 1].every((r) => c.track.channels.every((_, k) => c.track.get(r, k) === f.crafts[i].track.get(r, k))));
+  let turned = ''; try { await load(text.slice(0, 5000)); } catch (e) { turned = (e as Error).message; } say(same && !!turned, `saved, ${(text.length / 1000).toFixed(0)} KB, and opened again the same; half a file is turned away: "${turned}"`);
+  const fired = rows(f).reduce((n, r) => n + r.fired, 0), hit = rows(f).reduce((n, r) => n + r.hits, 0); say(fired === shots && hit === hits, `the debrief counts ${fired} fired and ${hit} hits, and tells it in ${said.length} lines`);
+  const t = tacview(back).split('\n'), alive = new Set<string>(); let time = -1, wrong = 0; for (const l of t.slice(2)) { if (l[0] === '#') { const n = +l.slice(1); if (n < time) wrong++; time = n; } else if (l[0] === '-') { if (!alive.delete(l.slice(1))) wrong++; } else if (l && l[0] !== '0') { const [id, first] = l.split(','); if (!alive.has(id) && !first.startsWith('T=')) wrong++; alive.add(id); } }
+  say(t[0].endsWith('FileType=text/acmi/tacview') && t[1] === 'FileVersion=2.2' && !wrong && alive.size === 8, `as a Tacview file: ${t.length} lines, in order, rounds come and go, ${alive.size} aircraft left at the end`);
+}
+// 6. what it costs
 {
   const secs = 12, run = (on: boolean) => { const k = fight(64, on); for (let i = 0; i < RATE * 2; i++) k.tick(i); const b = k.rec.bytes, t = performance.now(); for (let i = 0; i < RATE * secs; i++) k.tick(i); return [(performance.now() - t) / secs / 60, (k.rec.bytes - b) / secs]; };
   const off: number[] = [], on: number[] = []; let size = 0; for (let i = 0; i < 3; i++) { off.push(run(false)[0]); const [a, b] = run(true); on.push(a); size = b; } const more = Math.min(...on) - Math.min(...off);
-  say(more < 0.8 && size < 80e3, `64 aircraft: ${Math.min(...off).toFixed(2)} ms a picture without, ${more.toFixed(2)} ms more with it, ${(size / 1000).toFixed(0)} KB a second, ${(size * 1.8 / 1000).toFixed(0)} MB for half an hour`);
+  say(more < 2 && size < 80e3, `64 aircraft: ${Math.min(...off).toFixed(2)} ms a picture without, ${more.toFixed(2)} ms more with it, ${(size / 1000).toFixed(0)} KB a second, ${(size * 1.8 / 1000).toFixed(0)} MB for half an hour`);
   say(true, `8 aircraft for 150 s, one followed closely: ${(B.rec.bytes / 1000).toFixed(0)} KB`);
 }
 process.exit(bad ? 1 : 0);

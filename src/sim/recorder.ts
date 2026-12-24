@@ -10,7 +10,7 @@ import { Track, type Channel, type Strip } from './track';
 
 export type Plain = string | number | boolean | null | undefined | Plain[] | { [k: string]: Plain };
 export interface Entry { /** seconds */ t: number; type: string; /** machines by number, parts by name */ who?: number; by?: number; part?: string; [k: string]: Plain }
-export interface Craft { plan: string; about: Record<string, Plain>; parts: string[]; launchers: { id: string; store: string; trigger: string; /** name and calibre in mm of what is in the belt */ belt: [string, number][] }[]; track: Track }
+export interface Craft { plan: string; about: Record<string, Plain>; parts: string[]; launchers: { id: string; store: string; /** what to call what it fires */ what: string; trigger: string; /** name and calibre in mm of what is in the belt */ belt: [string, number][] }[]; track: Track }
 /** Everything known about one flight. Tracks can be read while it is still being written. */
 export interface Flight {
   format: number; rate: number; /** seconds */ length: number; /** it ran out of room before the end */ cut: boolean; about: Record<string, Plain>;
@@ -26,6 +26,8 @@ export interface Flight {
 export const FORMAT = 1;
 const HOLE = (mm2: number) => Math.round(4 * Math.log2(1 + mm2));
 export const unhole = (k: number) => 2 ** (k / 4) - 1;
+/** m between two machines that must be touching: the world pushes them apart below 4.5, and they may have moved on a little */
+const NEAR = 6;
 const neat = (x: number) => Math.round(x * 1000) / 1000;
 
 interface Seat { m: Machine; next: number; every: number; read: (() => number)[]; row: Float64Array; state: Uint8Array; scrape: number }
@@ -62,7 +64,7 @@ export class Recorder implements Watcher {
     on('flags', 1, () => (m.touching ? 1 : 0) + (m.brainless ? 2 : 0) + (m.burning ? 4 : 0) + (m.awake ? 8 : 0));
     // looks are spread over the ticks, so that a crowd does not make one tick in twenty-four a slow one
     const from = this.tick0 + 1 + (every === this.every ? (i * 7) % every : 0), state = new Uint8Array(p.parts.length * 4); for (let j = 0; j < p.parts.length; j++) state[j * 4 + 1] = 20;
-    this.flight.crafts.push({ plan: p.name, about, parts: p.parts.map((k) => k.id), launchers: m.launchers.map((l) => ({ id: l.part.id, store: l.part.store, trigger: l.part.trigger, belt: l.part.belt.map((r) => [r.name, r.bore]) })), track: new Track(ch, every, from) });
+    this.flight.crafts.push({ plan: p.name, about, parts: p.parts.map((k) => k.id), launchers: m.launchers.map((l) => ({ id: l.part.id, store: l.part.store, what: p.stores.find((s) => s.id === l.part.store)?.label ?? l.part.store, trigger: l.part.trigger, belt: l.part.belt.map((r) => [r.name, r.bore]) })), track: new Track(ch, every, from) });
     this.seats.push({ m, next: from, every, read, row: new Float64Array(ch.length), state, scrape: -1e9 }); this.number.set(m, i); return i;
   }
   /** A track of one's own. The first channel is the time in seconds. */
@@ -90,19 +92,19 @@ export class Recorder implements Watcher {
     const now = this.tick0 = Math.round(w.time * RATE), f = this.flight; if (f.cut) { this.struck.length = 0; return; }
     for (const m of w.machines) if (!this.number.has(m)) this.introduce(m);
     const list = w.events; if (this.taken && list[this.taken - 1] !== this.newest) this.taken = 0; // somebody has taken the ones seen before
-    for (; this.taken < list.length; this.taken++) this.event(this.newest = list[this.taken], now);
+    for (; this.taken < list.length; this.taken++) this.event(this.newest = list[this.taken], now, w);
     this.struck.length = 0; f.length = now / RATE;
     for (let i = 0; i < this.seats.length; i++) { const s = this.seats[i]; if (now < s.next) continue; s.next += s.every; for (let k = 0; k < s.read.length; k++) s.row[k] = s.read[k](); f.crafts[i].track.add(s.row); if (now % this.every < s.every) this.look(s, i, now); }
     if (now % RATE === 0 && this.bytes > this.room) f.cut = true;
   }
 
-  private event(e: SimEvent, now: number) {
+  private event(e: SimEvent, now: number, w: World) {
     if (e.type === 'ground') return; const t = now / RATE, list = this.flight.entries;
     if (e.type === 'scrape') { const s = this.seats[this.introduce(e.who)], fresh = now - s.scrape > RATE; s.scrape = now; if (!fresh) return; }
     const x = this.plain(e.type, t, e);
     if (e.type === 'hit') { x.shot = this.struck.shift() ?? -1; this.lastHit.set(e.who, { tick: now, entry: list.length }); }
     else { // what did it: the round that struck in this very tick, or else how things stood
-      const h = this.lastHit.get(e.who), m = e.who; if (h && h.tick === now) x.hit = h.entry; x.ias = neat(m.ias); x.load = neat(m.load[1]); if (m.touching) x.touching = true; if (m.burning) x.burning = true;
+      const h = this.lastHit.get(e.who), m = e.who; if (h && h.tick === now) x.hit = h.entry; else { const other = w.machines.find((k) => k !== m && Math.hypot(k.pos[0] - m.pos[0], k.pos[1] - m.pos[1], k.pos[2] - m.pos[2]) < NEAR); if (other) x.near = this.introduce(other); } x.ias = neat(m.ias); x.load = neat(m.load[1]); if (m.touching) x.touching = true; if (m.burning) x.burning = true;
     }
     list.push(x);
   }
