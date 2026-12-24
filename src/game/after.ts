@@ -6,10 +6,10 @@ import { type V3, add, mul, sub, unit, clamp, cross } from '../sim/math';
 import type { View } from '../render/view';
 import { Paths } from '../render/paths';
 import { Hud, type Tag } from './hud';
-import { damage, type Word } from './advice';
+import { damage } from './advice';
 import { LIMITS } from './diary';
 import { limitText } from './limit';
-import { clock, headline, lines, nameOf, rows, summary, why, type Line, type Row } from './debrief';
+import { clock, headline, howLong, lines, nameOf, rows, summary, warnings, why, type Line, type Row } from './debrief';
 import { load, save } from './keep';
 import { tacview } from './tacview';
 import { land } from './land';
@@ -64,6 +64,7 @@ export class After {
     card.append(el('h2', {}, 'Everyone'), el('div', { className: 'wide' }, el('table', {}, head(['Aircraft'], ['Shot down', true], ['Fired', true], ['Hit', true], ['Hits taken', true], ['What became of it']), ...side.map((r) => { const chip = el('span', { className: 'chip' }); chip.style.background = r.side === me.side ? '#4f86bd' : '#c9492f'; return el('tr', {}, el('td', {}, chip, `${r.you ? 'You' : r.name}${r.you || !r.name.startsWith('Bf') && !r.name.startsWith('Spit') ? `, ${r.plan}` : ''}`), cell(r.kills, true), cell(r.fired, true), cell(r.hits, true), cell(r.taken, true), cell(r.end ? `${clock(r.end.t)}  ${why(f, r, all)}` : 'Still flying')); }))));
     const list = this.story.filter((l) => this.everyone || l.of.includes(me.i)), flip = this.button(this.everyone ? 'Only what concerns you' : 'Everyone', () => { this.everyone = !this.everyone; const y = card.scrollTop; this.page(); $('debrief').firstElementChild!.scrollTop = y; });
     card.append(el('div', { className: 'bar' }, el('h2', {}, 'What happened'), ...(all.length > 1 ? [flip] : [])), el('div', { className: 'story' }, ...(list.length ? list.map((l) => el('button', { className: l.kind === 'loss' ? 'loss' : '', title: 'Watch this', onclick: () => { this.focus = l.of[0]; this.other = l.of[1] ?? -1; this.watch(Math.max(0, l.t - 4), true); } }, el('time', {}, clock(l.t)), l.text)) : ['Nothing was hit or broken.'])));
+    const told = warnings(f); if (told.length) card.append(el('h2', {}, 'What the aircraft and your body were telling you'), el('div', { className: 'told' }, ...told.map((w) => el('div', { className: w.bad ? 'bad' : '' }, el('b', {}, w.head), el('span', {}, howLong(w)), el('p', {}, w.why), el('div', { className: 'bar' }, ...w.times.map((k) => el('button', { className: 'plain', title: 'Watch this', onclick: () => { this.focus = me.i; this.other = -1; this.watch(Math.max(0, k.from - 3), true); } }, clock(k.from))))))));
     $('debrief').replaceChildren(card);
   }
   private give(text: string, ending: string) { const d = new Date(String(this.f.about.at)), two = (n: number) => String(n).padStart(2, '0'), a = el('a', { href: URL.createObjectURL(new Blob([text], { type: 'application/octet-stream' })), download: `flight ${isNaN(+d) ? '' : `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}${two(d.getMinutes())}${two(d.getSeconds())}`}.${ending}` }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); this.say(`Saved as "${a.download}" in your downloads, ${(text.length / 1e6).toFixed(1)} MB.`); }
@@ -115,7 +116,7 @@ export class After {
     for (const e of r.world.events) this.view.see(e);
     this.view.draw(r.world, eye, look, up, fov, m.pos, dt, 0, budget); if (this.fresh) { for (const e of r.hits()) this.view.mark(e); this.fresh = false; }
     const gone = (i: number) => (this.all[i].end?.t ?? Infinity) <= this.t;
-    if (pic) this.hud.draw({ me: m, eye, aim: pic.flags & 4 ? null : pic.aim, stick: pic.flags & 4 ? pic.stick : null, tags: this.tags.filter((k, i) => k.m !== m && !gone(i)), notes: [], flaps: `${Math.round(m.actuator('flaps') * 100)}%`, miles: this.opts.miles(), status: '', ground: 0, ahead: 0, limit: limitText(LIMITS[pic.limit] ?? '', 8), probe: null, harm: damage(m), words: this.words(), dark: m.body ? 1 - m.body.sight : 0, red: m.body?.red ?? 0 }, this.view);
+    if (pic) this.hud.draw({ me: m, eye, aim: pic.flags & 4 ? null : pic.aim, stick: pic.flags & 4 ? pic.stick : null, tags: this.tags.filter((k, i) => k.m !== m && !gone(i)), notes: [], flaps: `${Math.round(m.actuator('flaps') * 100)}%`, miles: this.opts.miles(), status: '', ground: 0, ahead: 0, limit: limitText(LIMITS[pic.limit] ?? '', 8), probe: null, harm: damage(m), line: this.line(), dark: m.body ? 1 - m.body.sight : 0, red: m.body?.red ?? 0 }, this.view);
     else this.names(eye, gone);
     if ((this.slow -= real) <= 0) { this.slow = 0.1; this.panel(); }
   }
@@ -123,7 +124,7 @@ export class After {
     const p = this.f.extra.picture; if (!p?.rows) return null; const a = Math.max(0, p.find(this.t, this.f.rate)), b = Math.min(p.rows - 1, a + 1), ta = p.get(a, 0), h = p.get(b, 0) - ta, f = h > 0 && h < 0.2 ? clamp((this.t - ta) / h, 0, 1) : 0, at = (id: string, r = a) => p.get(r, p.column(id)), v = (k: string): V3 => ['x', 'y', 'z'].map((c) => at(k + c) + (at(k + c, b) - at(k + c)) * f) as V3;
     const look = unit(v('look')), side = unit(cross(look, v('up'))); return { look, up: cross(side, look), aim: unit(v('aim')), eye: v('eye'), fov: at('fov'), flags: at('flags'), limit: at('limit'), stick: [at('stickx'), at('sticky')] as [number, number] };
   }
-  private words(): Word[] { let last; for (const e of this.f.entries) { if (e.t > this.t) break; if (e.type === 'screen') last = e; } return last ? (last.heads as string[]).map((head, i) => ({ id: head, head, why: (last!.whys as string[])[i], bad: (last!.bad as boolean[])[i] })) : []; }
+  private line() { let last; for (const e of this.f.entries) { if (e.t > this.t) break; if (e.type === 'screen') last = e; } const text = (last?.heads as string[] | undefined)?.[0]; return text ? { text, bad: (last!.bad as boolean[])[0] } : null; }
   /** Names in the sky, the two being compared in the colours of the graphs. */
   private names(eye: V3, gone: (i: number) => boolean) {
     const g = this.g, W = innerWidth, H = innerHeight; this.hud.clear(); g.textAlign = 'center'; g.lineJoin = 'round';
