@@ -4,7 +4,7 @@ import { Machine } from '../src/sim/machine';
 import { attitude, type V3 } from '../src/sim/math';
 import { Pilot } from '../src/pilot/pilot';
 import { know } from '../src/pilot/know';
-import { foresee } from '../src/pilot/foresee';
+import { foresee, leaves } from '../src/pilot/foresee';
 import { land } from '../src/game/land';
 import { spitfire } from '../src/vehicles/spitfire';
 import { bf109 } from '../src/vehicles/bf109';
@@ -21,6 +21,15 @@ const Zoomer = zoomer(Pilot), mean = (l: number[]) => l.reduce((a, b) => a + b, 
 for (const [name, a, b] of [['Spitfire', spitfire, bf109], ['Bf 109', bf109, spitfire], ['Fw 190', fw190, spitfire], ['P-47', p47, bf109]] as const) {
   const l = [1, 2, 3, 4, 5, 6, 7, 8].map((s) => duel(a, b, (m, s, k) => new Pilot(m, s, k), (m, s, k) => new Zoomer(m, s, k) as never, 0.9, s, 26, 'zoomed')), low = mean(l.map((r) => r.dive)), lost = mean(l.map((r) => r.spent ?? 0)), nose = l.filter((r) => r.met < 25).length;
   say(low < 350 && lost < 350, `${name}: the other zooms away after a fast pass. It drops ${low.toFixed(0)} m at most, has spent ${lost.toFixed(0)} m of energy after 15 s, and has its nose on him again within 25 s in ${nose} of ${l.length}`);
+}
+// Out-turned but better at speed: pass, go straight on, come back. Those who stayed to turn lost 5 to 7 of 8 like this. Judged by what each machine can do, never by its name
+{
+  const k = [spitfire, bf109, fw190, p47].map((f) => know(f())); say(k.every((x) => x.fast > x.level), `every pilot knows the machine can be rolled at the speed it reaches level (${k.map((x) => (x.fast * 3.6).toFixed(0)).join(', ')} km/h against ${k.map((x) => (x.level * 3.6).toFixed(0)).join(', ')})`);
+  say(!k.some((x) => leaves(k[0], x)) && !!leaves(k[2], k[0]) && !!leaves(k[3], k[1]), 'the best turner stays to turn, and the heavy ones do not');
+}
+for (const [name, a, b] of [['Fw 190 against a Spitfire', fw190, spitfire], ['P-47 against a Bf 109', p47, bf109]] as const) {
+  const l = [1, 2, 3, 4, 5, 6, 7, 8].map((s) => duel(a, b, (m, s, k) => new Pilot(m, s, k), (m, s, k) => new Pilot(m, s, k), 0.9, s, 90, 'cold')), lost = l.filter((r) => r.end === 'lost').length;
+  say(lost <= 3, `${name}, 90 s from a level head on start with no shots on the first pass: shot down in ${lost} of ${l.length}`);
 }
 // what it costs to think
 {
