@@ -143,7 +143,7 @@ export class After {
   /** What the player's hands were doing. */
   private hands() {
     const held = new Set<string>(); for (const e of this.f.entries) { if (e.t > this.t) break; if (e.type === 'key') e.down ? held.add(String(e.key)) : held.delete(String(e.key)); if (e.type === 'pause') held.clear(); }
-    const m = this.f.extra.mouse; let dx = 0, dy = 0; if (m) for (let r = m.find(this.t, this.f.rate); r >= 0 && m.get(r, 0) > this.t - 0.1; r--) { dx += m.get(r, 1); dy += m.get(r, 2); }
+    const m = this.f.extra.mouse; let dx = 0, dy = 0; if (m) for (let r = m.find(this.t, this.f.rate); r >= 0 && m.get(r, 0) > this.t - 0.1; r--) if (!m.get(r, m.column('false'))) { dx += m.get(r, 1); dy += m.get(r, 2); }
     const g = this.look1(this.f.crafts[this.you], this.t), way = (v: number, a: string, b: string) => `${Math.round(Math.abs(v) * 100)}% ${v < 0 ? b : a}`; return `Keys: ${[...held].map(keyName).join(', ') || 'none'}\nMouse: ${dx || dy ? `${Math.abs(dx)} ${dx < 0 ? 'left' : 'right'}, ${Math.abs(dy)} ${dy < 0 ? 'up' : 'down'}` : 'still'}\nStick: ${way(g('in.pitch'), 'back', 'forward')}, ${way(g('in.roll'), 'right', 'left')}\nRudder: ${way(g('in.yaw'), 'right', 'left')}`;
   }
   private data(i: number) {

@@ -19,13 +19,14 @@ export class Diary {
     this.rec = new Recorder(about); w.watcher = this.rec; this.rec.introduce(me, { you: true }, 4); // sixty times a second, as often as the controls move
     const c = (id: string, step: number, runs = false) => ({ id, step, runs });
     this.picture = this.rec.keep('picture', [c('t', 5e-4, true), c('dt', 1e-4), ...['aimx', 'aimy', 'aimz', 'lookx', 'looky', 'lookz', 'upx', 'upy', 'upz'].map((k) => c(k, 1e-4, true)), ...['eyex', 'eyey', 'eyez'].map((k) => c(k, 0.01)), c('fov', 0.1), c('flags', 1), c('still', 0.05), c('level', 0.01), c('limit', 1), c('keypitch', 0.01), c('keyroll', 0.01), c('keyyaw', 0.01), c('stickx', 0.005), c('sticky', 0.005), c('flap', 1), c('ms', 0.1)]);
-    this.mouse = this.rec.keep('mouse', [c('t', 5e-4), c('dx', 1), c('dy', 1)]);
+    this.mouse = this.rec.keep('mouse', [c('t', 5e-4), c('dx', 1), c('dy', 1), c('false', 1)]);
   }
   /** Time never runs back, however late the browser hands something over. */
   private at(t: number) { return this.last = Math.max(this.last, t); }
   key(t: number, code: string, down: boolean) { this.rec.mark('key', this.at(t), { key: code, down }); }
   wheel(t: number, dy: number, throttle: number) { this.rec.mark('wheel', this.at(t), { dy, throttle }); }
-  moved(t: number, dx: number, dy: number) { if (!this.rec.flight.cut) this.mouse.add([this.at(t), dx, dy]); }
+  /** everything the browser reports, with what the game did not believe marked as false (see mouse.ts) */
+  moved(t: number, dx: number, dy: number, real = true) { if (!this.rec.flight.cut) this.mouse.add([this.at(t), dx, dy, real ? 0 : 1]); }
   mark(type: string, what: Record<string, Plain | Machine> = {}) { this.rec.mark(type, this.w.time, what); }
   /** messages in the middle of the screen, when they change */
   said(up: Word[]) { const s = up.map((k) => k.head).join(' | '); if (s === this.words) return; this.words = s; this.mark('screen', { heads: up.map((k) => k.head), whys: up.map((k) => k.why), bad: up.map((k) => k.bad) }); }

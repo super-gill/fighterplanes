@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+<!-- Spitfire from above on a sky tile, so it reads the same on light and dark tabs. To scale at 2.6 units to the metre: 11.23 m span, 9.47 m long, 2.54 m root chord, the wing's twin half ellipses about 35.5% of it. The body is drawn wide (two whole pixels of a 16 pixel icon) so it stays sharp. Markings are the RAF's of 1943: pale spinner and tail band, blue and red upper wing roundels. Colours start from the game's, with more contrast for the size. -->
+<rect width="32" height="32" rx="6" fill="#8fc1de"/>
+<path fill="#3d4a33" d="M16 3.6C17.4 4.4 18 6 18 8.3A12.6 2.4 0 0 1 30.6 10.6A14.6 4.4 0 0 1 18 14.9L17.3 23.9Q20.3 24 20.3 25.8Q20.3 27.2 17 27.2L16 28.4L15 27.2Q11.7 27.2 11.7 25.8Q11.7 24 14.7 23.9L14 14.9A14.6 4.4 0 0 1 1.4 10.6A12.6 2.4 0 0 1 14 8.3C14 6 14.6 4.4 16 3.6Z"/>
+<path fill="#eef0e6" d="M16 3.4C17 4.1 17.6 4.9 17.8 6H14.2C14.4 4.9 15 4.1 16 3.4ZM14.4 20H17.6L17.45 22H14.55Z"/>
+<path fill="#c4d3dc" d="M15 11.2Q16 9.8 17 11.2V13.8Q16 15 15 13.8Z"/>
+<g fill="#25365f"><circle cx="7" cy="11" r="2.4"/><circle cx="25" cy="11" r="2.4"/></g>
+<g fill="#c0392b"><circle cx="7" cy="11" r="1.2"/><circle cx="25" cy="11" r="1.2"/></g>
+</svg>

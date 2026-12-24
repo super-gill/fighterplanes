@@ -20,9 +20,12 @@ for (const [name, plan] of [['Spitfire', () => spitfire(1)], ['Bf 109', () => bf
   { let best = 1e9, V = 0, ratio = 0; for (const v of [110, 125, 140, 155, 170]) { const { m, run } = rig(plan(), at, v * MPH, 0); let e0 = 0, e = 0, n = 0, s = -0.1;
       run(30, () => { const d = m.speed - v * MPH; s = Math.max(-0.5, Math.min(0.2, s + d * 0.0002)); return unit([1, s + d * 0.03, 0]); }, (t) => { if (t > 15) { e = m.pos[1] + m.speed ** 2 / 19.6133; e0 ||= e; n++; } });
       const sink = (e0 - e) / (n / RATE); if (sink < best) { best = sink; V = v; ratio = v * MPH / sink; } } out.push(`throttle shut, least sink ${(best / FT * 60).toFixed(0)} ft/min at ${V} mph, glide ${ratio.toFixed(1)} to 1, airscrew turning`); }
+  // the machine's own reading of energy won or lost, added up through a hard turn, a dive and a zoom, against height and speed themselves
+  let apart = 0, least = 0, most = 0; { const { m, run } = rig(plan(), at, 350 * MPH); let sum = 0; const e0 = m.pos[1] + m.speed ** 2 / 19.6133; run(24, (t) => t < 6 ? unit([Math.cos(t * 0.5), 0.05, Math.sin(t * 0.5)]) : t < 14 ? unit([m.vel[0], -m.speed * 0.6, m.vel[2]]) : unit([m.vel[0], m.speed * 0.5, m.vel[2]]), () => { sum += m.gain / RATE; least = Math.min(least, m.gain); most = Math.max(most, m.gain); apart = Math.max(apart, Math.abs(m.pos[1] + m.speed ** 2 / 19.6133 - e0 - sum)); }); }
+  const told = apart < 12; if (!told) bad++;
   // throttle chopped and slammed open again: the airscrew has to bite, at any height
   let worst = 1; for (const [h, v] of [[500, 60], [500, 120], [4000, 88], [5500, 100], [8000, 110]]) { const { m, run } = rig(plan(), h, v, 0); run(5, () => unit([1, 0, 0])); m.inputs.throttle = 1.1; run(6, () => unit([1, 0.05, 0])); worst = Math.min(worst, m.rotors[0].thrust * m.speed / m.motors[0].power); }
   const ok = worst > 0.7; if (!ok) bad++;
-  console.log(`${name}\n  ${out.join('\n  ')}\n  ${ok ? 'ok ' : 'BAD'} six seconds after throttle shut then full, the airscrew turns at least ${(worst * 100).toFixed(0)}% of the power into thrust`);
+  console.log(`${name}\n  ${out.join('\n  ')}\n  ${ok ? 'ok ' : 'BAD'} six seconds after throttle shut then full, the airscrew turns at least ${(worst * 100).toFixed(0)}% of the power into thrust\n  ${told ? 'ok ' : 'BAD'} energy as the machine reads it, ${least.toFixed(0)} to ${most.toFixed(0)} m/s, stays within ${apart.toFixed(1)} m of its height and speed over 24 s`);
 }
 process.exit(bad ? 1 : 0);

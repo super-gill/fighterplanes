@@ -11,6 +11,8 @@ export interface Frame { me: Machine; eye: V3; aim: V3 | null; stick: [number, n
 const amber = '#ffcf6b', white = '#f2f4ee', red = '#ff6a55';
 export class Hud {
   private g: CanvasRenderingContext2D; private w = 0; private h = 0; private slow = document.createElement('canvas'); private sg = this.slow.getContext('2d')!; private at = -1; private R = new Float64Array(9);
+  /** the energy arrow, evened out over about half a second so that it does not twitch */
+  private gain = 0; private of: Machine | null = null;
   constructor(readonly canvas: HTMLCanvasElement) { this.g = canvas.getContext('2d')!; }
   size(w: number, h: number, ratio: number) { this.canvas.width = w * ratio; this.canvas.height = h * ratio; this.g.setTransform(ratio, 0, 0, ratio, 0, 0); this.w = w; this.h = h; this.slow.width = 330 * ratio; this.slow.height = h * ratio; this.sg.setTransform(ratio, 0, 0, ratio, 0, 0); this.at = -1; }
   clear() { this.g.clearRect(0, 0, this.w, this.h); }
@@ -19,7 +21,7 @@ export class Hud {
   draw(f: Frame, v: View) {
     const g = this.g, m = f.me, W = this.w, H = this.h; this.clear(); const flyer = m.foils.length > 0;
     // figures that change sixty times a second cannot be read, and text is slow to draw: do them ten times a second
-    const now = performance.now(); if (this.at < 0 || now - this.at > 100) { this.at = now; this.panel(f, flyer); }
+    const now = performance.now(); if (this.at < 0 || now - this.at > 100) { const dt = this.at < 0 ? 0 : (now - this.at) / 1000; if (this.of !== m) { this.of = m; this.gain = m.gain; } this.gain += (m.gain - this.gain) * (1 - Math.exp(-dt / 0.5)); this.at = now; this.panel(f, flyer); }
     this.veil(f.red, '150,8,8', 0.75); this.veil(f.dark, '0,0,0', 1);
     g.drawImage(this.slow, 0, 0, 330, H);
     f.words.forEach((k, i) => { const y = H * 0.79 + i * 48; this.text(k.head, W / 2, y, k.bad ? red : amber, 19, 'center'); this.text(k.why, W / 2, y + 20, white, 14, 'center'); });
@@ -56,7 +58,7 @@ export class Hud {
     const kmh = m.ias * 3.6, spd = f.miles ? `${(kmh / 1.609).toFixed(0)} mph` : `${kmh.toFixed(0)} km/h`, alt = f.miles ? `${(m.pos[1] * 3.281).toFixed(0)} ft` : `${m.pos[1].toFixed(0)} m`, climb = f.miles ? `${(m.vel[1] * 196.85).toFixed(0)} ft/min` : `${m.vel[1].toFixed(1)} m/s`;
     const thr = m.inputs.throttle, motor = m.motors[0], hot = motor && motor.temp > motor.part.heat.limit - 3; let y = 34; const x = 24, col = 104;
     const row = (a: string, b: string, c = white) => { this.text(a, x, y, '#c4cfd2', 14, 'left', g); this.text(b, x + col, y, c, 16, 'left', g); y += 22; };
-    row('THROTTLE', thr > 1.005 ? 'WEP' : `${Math.round(thr * 100)}%`, thr > 1.005 ? amber : white); row('SPEED', spd, flyer && m.ias < 45 && !m.touching ? red : white);
+    row('THROTTLE', thr > 1.005 ? 'WEP' : `${Math.round(thr * 100)}%`, thr > 1.005 ? amber : white); row('SPEED', spd, flyer && m.ias < 45 && !m.touching ? red : white); if (flyer && !m.touching) this.energy(x + col + 92, y - 27);
     if (flyer) {
       row('ALTITUDE', alt); row('CLIMB', climb); row('G', m.load[1].toFixed(1), Math.abs(m.load[1]) > 7 ? red : white); if (m.speed > 12) row('AOA', `${(m.alpha * 57.3).toFixed(0)}°`, m.alpha > 0.2 ? red : white);
       row('FLAPS', f.flaps); const gear = m.actuator('gear'); if (gear > 0.01) row('GEAR', gear > 0.98 ? 'down' : 'moving', amber);
@@ -67,6 +69,11 @@ export class Hud {
     for (const [k, n] of kinds) row(k.toUpperCase(), String(Math.floor(n)), n < 1 ? red : white);
     if (f.harm.length) { y += 6; for (const d of f.harm) row(d.what, d.state, d.bad ? red : amber); }
     if (f.limit) { y += 6; row('LIMIT', f.limit, amber); }
+  }
+  /** A quiet arrow beside the speed: up while energy is being won, down while it is bled away, longer the faster. Full length is 45 m of height a second, a hard turn. */
+  private energy(x: number, y: number) {
+    const e = this.gain, size = Math.min(1, Math.abs(e) / 45); if (Math.abs(e) < 1.5) return; const g = this.sg, way = e > 0 ? -1 : 1, long = 5 + 13 * size, tail = y - way * long / 2, tip = y + way * long / 2;
+    g.lineCap = 'round'; g.lineJoin = 'round'; for (const [ink, wide] of [['rgba(12,18,24,.6)', 5], [e > 0 ? '#a9d6b0' : amber, 2]] as const) { g.strokeStyle = ink; g.lineWidth = wide; g.beginPath(); g.moveTo(x, tail); g.lineTo(x, tip); g.moveTo(x - 4, tip - way * 4); g.lineTo(x, tip); g.lineTo(x + 4, tip - way * 4); g.stroke(); }
   }
   /** Plan view of the machine, straight from its parts: the frame first, then what is inside it. */
   private damage(m: Machine, cx: number, cy: number) {

@@ -34,7 +34,7 @@ interface ContactState { part: Contact; force: number; angle: number; wheel: num
 interface LauncherState { part: Launcher; wait: number; count: number }
 interface FoilState {
   part: Foil; span: number; side: V3;
-  attached: number; gamma: number; alpha: number; mach: number; force: number; moment: number;
+  attached: number; /** what `attached` would settle at if this strip were on its own */ holds: number; /** the strips it shares its flow with, itself among them, and how much each counts */ near: { f: FoilState; much: number }[]; gamma: number; alpha: number; mach: number; force: number; moment: number;
   /** [rotor index, share inside the wash, offset across the wash] */
   wash: { rotor: number; share: number; off: V3 }[];
   hinges: { act: number; hinge: NonNullable<Foil['hinges']>[number]; via: number; off: boolean; /** 0 to 1: how close it is to shaking itself off */ shake: number; /** how fast it gets there, and its own share of the planned speed */ rate: number; loose: number }[];
@@ -49,6 +49,12 @@ interface FoilState {
 export interface Cut { i: number; at: V3; way: V3; seed: number }
 
 const out3: V3 = [0, 0, 0];
+/**
+ * Flow that lets go takes the flow beside it along: in wind tunnels it does so in patches typically one to two chords across (arXiv 2602.09053
+ * gathers the work). So a strip feels its neighbours out to this many chords to each side, where they count for 1/e. Without it, a strip much narrower
+ * than its chord can stall alone and stay so, held there by the upwash of the healthy ones beside it, and results hang on how finely the foil is cut.
+ */
+const PATCH = 0.7;
 
 export class Machine {
   pos: V3; vel: V3; q: Quat; omega: V3 = [0, 0, 0];
@@ -123,6 +129,7 @@ export class Machine {
     this.supplies.forEach((k, i) => { this.supplyBy[k.part.id] = k; void i; });
     this.needy = plan.actuators.map((a) => ({ by: (a.by ?? []).map((id) => this.supplies.findIndex((k) => k.part.id === id)), hand: at(a.hand), via: at(a.via) })); if (this.supplies.length) this.inputs.cut ??= 0;
     this.web = this.weave();
+    for (const f of this.foils) f.near = this.foils.filter((g) => g.part.group === f.part.group).map((g) => ({ f: g, much: g.span * Math.exp(-((len(sub(g.part.at, f.part.at)) / (PATCH * f.part.chord)) ** 2)) })).filter((k) => k.much > 0.01 * f.span);
     this.weigh();
     if (len(vel) > 5) this.settle();
     if (plan.crew) { this.body = new Body(); this.live(0); }
@@ -174,7 +181,7 @@ export class Machine {
       if (inside) wash.push({ rotor: k, share: inside / N, off: [0, off[1] / inside, off[2] / inside] });
     });
     return {
-      part: p, span: 2 * len(p.half), side: cross(p.fwd, p.up), attached: 1, gamma: 0, alpha: 0, mach: 0, force: 0, moment: 0, wash,
+      part: p, span: 2 * len(p.half), side: cross(p.fwd, p.up), attached: 1, holds: 1, near: [], gamma: 0, alpha: 0, mach: 0, force: 0, moment: 0, wash,
       hinges: (p.hinges ?? []).map((h) => ({ act: this.actIndex[h.on], hinge: h, via: -1, off: false, shake: 0, rate: 7 + 3 * (n % 3), loose: 1 })), parent: -1, shear: 0, bend: 0, twist: 0, top: 1, low: 1, sheet: 1, set: 0, bent: 1, root: -1,
     };
   }
@@ -337,6 +344,11 @@ export class Machine {
     this.burning = any;
   }
 
+  /**
+   * How fast energy is being won or lost, as metres of height a second: height and speed together, so trading one for the other counts for nothing.
+   * It is whatever pushes besides gravity, along the way the machine is going, good to about half a metre a second in a hard turn (the push is one step older than the speed).
+   */
+  get gain() { const R = this.R, v = this.vel, f = this.load; return f[0] * (R[0] * v[0] + R[3] * v[1] + R[6] * v[2]) + f[1] * (R[1] * v[0] + R[4] * v[1] + R[7] * v[2]) + f[2] * (R[2] * v[0] + R[5] * v[1] + R[8] * v[2]); }
   /** Add up every force and moment in body axes about the centre of mass. dt 0 only looks, it changes nothing that lasts. */
   private F: V3 = [0, 0, 0]; private T: V3 = [0, 0, 0]; private vb: V3 = [0, 0, 0];
 
@@ -539,7 +551,7 @@ export class Machine {
     if (this.speed < 0.5 && !this.rotors.length) return; const real = env !== Machine.quiet;
     for (let i = 0; i < n; i++) {
       const f = fs[i], p = f.part; f.force = f.moment = 0;
-      if (this.gone[this.index[p.id]]) { f.gamma = 0; continue; }
+      if (this.gone[this.index[p.id]]) { f.gamma = 0; f.holds = 0; continue; }
       const rx = p.at[0] - cg[0], ry = p.at[1] - cg[1], rz = p.at[2] - cg[2];
       let x = vb[0] + w[1] * rz - w[2] * ry, y = vb[1] + w[2] * rx - w[0] * rz, z = vb[2] + w[0] * ry - w[1] * rx;
       for (const k of f.wash) {
@@ -561,8 +573,9 @@ export class Machine {
         const e = ang * g.tau * (1 - 0.35 * Math.min(1, Math.abs(ang)));
         shift += e; gain += e * g.stallGain; dcd += g.drag * d * d; dcm += g.cm * ang;
       }
-      const to = settled(p.section, alpha, M, shift, gain);
-      f.attached += (to - f.attached) * Math.min(1, dt * V / (3.5 * p.chord));
+      f.holds = settled(p.section, alpha, M, shift, gain);
+      let sum = 0, all = 0; for (const k of f.near) { sum += k.much * k.f.holds; all += k.much; }
+      f.attached += (sum / all - f.attached) * Math.min(1, dt * V / (3.5 * p.chord));
       coefficients(p.section, alpha, M, shift, gain, f.attached);
       const torn = 1 - f.sheet, cl = CL * (1 - 0.6 * torn), cd = CD + dcd + torn * 0.12 + f.set * 0.02;
       f.gamma += (0.5 * V * p.chord * cl - f.gamma) * Math.min(0.22, dt * V / p.chord);

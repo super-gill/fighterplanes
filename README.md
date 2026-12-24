@@ -32,7 +32,7 @@ Every flight is recorded as it happens (`recorder.ts`, `track.ts`; `replay.ts` r
 
 `node checks/page.mjs` presses J in the built page in every state (flying, shot down, crashed, passed out, paused, on the menu). It needs Chrome, so it is run by hand: set `CHROME` to its path if it is not found.
 
-How it feels to fly has checks of its own: `limits` compares the instructor with the best the airframe can do, `wobble` lowers the nose, `handover` goes from a held key to the mouse, `camera` watches the view through loops, scissors and looking around, `smooth` replays hand movements. In the game, F3 shows frame rate, controls and what limits the aircraft.
+How it feels to fly has checks of its own: `limits` compares the instructor with the best the airframe can do, `wobble` lowers the nose, `handover` goes from a held key to the mouse, `rolling` rolls while pulling, at and after the stall, `camera` watches the view through loops, scissors and looking around, `smooth` replays hand movements, `mouse` replays a real mouse with the false movements the browser sometimes adds. In the game, F3 shows frame rate, controls and what limits the aircraft.
 - `src/render/` three.js. The eye stays at the origin and the world moves past it. `spitfire.ts` and `bf109.ts` draw the aircraft from measured sizes with the tools in `kit.ts`; `checks/shape.ts` compares them with the outlines of the real ones and with the ones the sim flies. The 109's slats are drawn sliding out as the angle of attack rises; the angles are an estimate, and the sim itself treats them as a higher stalling angle.
 - `src/game/`, `src/main.ts` ground, camera, figures on screen, sound, menu.
 
@@ -42,7 +42,7 @@ The engine may be reused for other flying games, so it has to stand alone: `src/
 
 ## How the flight model works
 
-Each wing is 16 strips. Every strip sheds a vortex, and each strip feels the wash of all the others, so induced drag, tip losses, roll damping and downwash at the tail come from the shape. Sections stall with a delay and carry on past the stall as a flat plate. The airscrew is worked out blade by blade, with a constant speed governor, slipstream, torque, gyroscopic effect and uneven thrust when tilted. Engine power follows intake pressure. Controls stiffen with speed. Wings break when the bending load says so.
+Each wing is 16 strips. Every strip sheds a vortex, and each strip feels the wash of all the others, so induced drag, tip losses, roll damping and downwash at the tail come from the shape. Sections stall with a delay and carry on past the stall as a flat plate; a strip that lets go takes the ones within about a chord along, as in wind tunnels, so that no sliver stalls alone. The airscrew is worked out blade by blade, with a constant speed governor, slipstream, torque, gyroscopic effect and uneven thrust when tilted. Engine power follows intake pressure. Controls stiffen with speed. Wings break when the bending load says so.
 
 ## Measured against real trials
 
@@ -77,5 +77,6 @@ For the Bf 109 G-6, pinned to W.Nr. 16 476 as Messerschmitt tested it in spring 
 - The Spitfire still climbs up to 9% too well between 14,000 and 22,000 ft, and about 7% too well at +25 lb.
 - No measured dive, zoom, acceleration or turning figures were found for this exact Spitfire. `energy` prints what the sim does but cannot judge it.
 - The Spitfire tailplane, weight distribution, blade shape and some drag areas are estimates, and drag and stalling angles were fitted to match trials. Some targets are figures published for another sim (IL-2), not original trial reports.
+- No measured rate of roll while pulling hard was found for either aircraft. NACA's stall report on a Spitfire Va only says in words that the ailerons stayed unusually effective at and past the stall.
 - Not modelled: buffeting loads, wing twist in detail, trim wheels, mixture, wind and gusts.
 - Damage places are good to 10 or 20 cm and many strengths are estimates; [docs/damage.md](docs/damage.md) lists them and what is left out. The vortex wake is fixed to the body, so deep stalls and spins are plausible, not validated.
