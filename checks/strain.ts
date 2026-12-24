@@ -1,6 +1,9 @@
 /** Limits that are not the airframe's: fuel, oil and coolant upside down, time at full power, too many turns, and the person flying. */
-import { RATE } from '../src/sim/world';
-import { unit } from '../src/sim/math';
+import { World, RATE } from '../src/sim/world';
+import { Machine } from '../src/sim/machine';
+import { attitude, unit } from '../src/sim/math';
+import { Pilot } from '../src/pilot/pilot';
+import { land } from '../src/game/land';
 import type { Blueprint, Feed } from '../src/sim/parts';
 import { Body } from '../src/pilot/body';
 import { words } from '../src/game/advice';
@@ -13,12 +16,16 @@ let bad = 0; const say = (ok: boolean, t: string) => { console.log(`  ${ok ? 'ok
 const near = (a: number, b: number, by: number) => Math.abs(a - b) <= by;
 
 // 1. the body, against a centrifuge: relaxed people, load rising steadily from 1 g
-const spin = (rate: number) => { const b = new Body(false); let g = 1, dark = 0, blind = 0, out = 0, t0 = 0, t = 0; while (!out && g < 20) { g += rate / 60; t += 1 / 60; b.step(1 / 60, g); if (!dark && b.sight < 0.8) { dark = g; t0 = t; } if (!blind && b.sight < 0.1) blind = g; if (b.out) out = g; } return { dark, blind, out, gap: t - t0 }; };
+const ride = (load: (t: number) => number, secs: number, trained = false) => { const b = new Body(trained); let dark = 0, blind = 0, out = 0; for (let t = 1 / 60; t < secs && !out; t += 1 / 60) { b.step(1 / 60, load(t)); if (!dark && b.sight < 0.8) dark = t; if (!blind && b.sight < 0.1) blind = t; if (b.out) out = t; } return { dark, blind, out }; };
+/** the lowest load that does it, put on at 1 g a second and held for 10 s */
+const least = (what: 'dark' | 'blind' | 'out') => { let lo = 2, hi = 9; for (let i = 0; i < 9; i++) { const g = (lo + hi) / 2; if (ride((t) => Math.min(g, 1 + t), g + 9)[what]) hi = g; else lo = g; } return hi; };
 {
-  const a = spin(1); say(near(a.dark, 4.1, 0.7) && near(a.blind, 4.7, 0.8) && near(a.out, 5.4, 0.9), `rising 1 g/s: dark at ${a.dark.toFixed(1)} g, blind at ${a.blind.toFixed(1)}, out at ${a.out.toFixed(1)} (1,000 people: 4.1, 4.7, 5.4, spread 0.7 to 0.9)`);
-  const b = spin(2.5), c = spin(7); say(near(c.gap, 1, 0.5), `from dark to out: ${c.gap.toFixed(1)} s rising 7 g/s (Stoll 1956: 1.0)`); console.log(`      known gap: ${b.gap.toFixed(1)} s rising 2.5 g/s, where Stoll measured 2.8`);
-  const hold = (g: number) => { const p = new Body(); let dark = 0, out = 0; for (let t = 0; t < 90 && !out; t += 1 / 60) { p.step(1 / 60, g); if (!dark && p.sight < 0.5) dark = t; if (p.out) out = t; } return `${g} g: ${dark ? `half dark after ${dark.toFixed(1)} s` : 'keeps sight'}${out ? `, out after ${out.toFixed(1)} s` : ''}`; };
-  console.log(`      a trained pilot holding ${[4, 5, 6, 7, 8].map(hold).join('; ')}`);
+  const [d, b, o] = [least('dark'), least('blind'), least('out')]; say(near(d, 4.1, 0.35) && near(b, 4.7, 0.4) && near(o, 5.4, 0.45), `relaxed, load put on at 1 g/s and held: dark from ${d.toFixed(1)} g, blind from ${b.toFixed(1)}, out from ${o.toFixed(1)} (1,000 people: 4.1, 4.7, 5.4, spread 0.7 to 0.9)`);
+  const gaps = ([[2.5, 2.8], [3.5, 2.1], [4.5, 1.7], [5.5, 1.4], [7, 1]] as const).map(([rate, real]) => { const r = ride((t) => Math.min(15, 1 + rate * t), 30); return { rate, real, gap: r.out - r.dark }; });
+  say(gaps.every((k) => near(k.gap, k.real, 0.75)), `from dark to out: ${gaps.map((k) => `${k.gap.toFixed(1)} s at ${k.rate} g/s (${k.real})`).join(', ')} (Stoll 1956 in brackets)`);
+  const six = ride((t) => Math.min(6, 1 + 3 * t), 30); say(near(six.dark, 2.5, 1) && six.out > 5 && six.out < 8, `relaxed, 6 g put on in 2 s: dark at ${six.dark.toFixed(1)} s, out at ${six.out.toFixed(1)} (2 to 3 and 5 to 8)`);
+  const held = [5, 6, 7, 8].map((g) => { const r = ride((t) => Math.min(g, 1 + 6 * t), 120, true), s = (x: number) => (x ? `${x.toFixed(0)} s` : 'never'); return `${g} g: dark ${s(r.dark)}, blind ${s(r.blind)}, out ${s(r.out)}`; });
+  console.log(`      a trained pilot from a sharp pull, within 2 minutes: ${held.join('; ')}`);
   const r = new Body(); let red = 0; for (let t = 0; t < 5; t += 1 / 60) r.step(1 / 60, -3); red = r.red; const e = new Body(); for (let t = 0; t < 5; t += 1 / 60) e.step(1 / 60, -1); say(red > 0.5 && e.red < 0.05, `-3 g for 5 s reddens the view (${(red * 100).toFixed(0)}%), hanging upside down at -1 does not`);
 }
 // 2. engines upside down: held on their backs by hand of god, so that only the supplies are being looked at
@@ -49,5 +56,16 @@ for (const [name, make, book] of [['Spitfire', spitfire, spitfireBook], ['Bf 109
   run(30, (t) => unit([Math.cos(t * 0.2), 0.05, Math.sin(t * 0.2)]), look); say(!seen.size, `${name}: 30 s of ordinary turning at full power says nothing${seen.size ? `: ${[...seen]}` : ''}`);
   const r2 = rig(make(0.6), 7000, 170, 1.1), s2 = new Set<string>(); r2.run(25, () => unit([0.5, -0.86, 0]), () => { for (const k of words(r2.m, new Body(), book)) s2.add(k.id); });
   say(s2.has('dive'), `${name}: a full power dive from 7 km warns past ${diveLimit(book, 5000).toFixed(0)} km/h at 5 km (says ${[...s2].join(', ')})`);
+}
+// 5. AI pilots plan their pull: in a fight they go to the edge of their sight, and only those bleeding badly go over it
+{
+  let outs = 0, faint = 0, hard = 0, air = 0;
+  for (const seed of [5, 12]) {
+    const w = new World(land, seed), ps: Pilot[] = [];
+    for (let i = 0; i < 8; i++) { const red = i % 2, m = new Machine(red ? bf109() : spitfire(), [red ? 2100 : -2100, 3000, (i >> 1) * 90], attitude(red ? Math.PI : 0), [red ? -125 : 125, 0, 0]); m.shafts[0].omega = 140; w.machines.push(m); ps.push(new Pilot(m, red, seed === 5 ? 1 : 0.45)); }
+    const was = ps.map(() => false);
+    for (let i = 0; i < RATE * 150; i++) { if (i % 4 === 0) { for (const p of ps) p.fly(4 / RATE, w, ps); ps.forEach((p, k) => { if (!p.alive) return; air += 4 / RATE; if (p.m.load[1] > 5) hard += 4 / RATE; if (p.body.out && !was[k]) { if ((p.m.supply('blood')?.left ?? 5) / 5 > 0.8) outs++; else faint++; } was[k] = p.body.out; }); } w.step(); w.events.length = 0; }
+  }
+  say(outs === 0 && hard > 30, `AI pilots, ${(air / 60).toFixed(0)} minutes in the air and ${hard.toFixed(0)} s above 5 g: ${outs} passed out from G, ${faint} from loss of blood`);
 }
 process.exit(bad ? 1 : 0);
