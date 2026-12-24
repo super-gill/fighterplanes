@@ -337,6 +337,11 @@ export class Machine {
     this.burning = any;
   }
 
+  /**
+   * How fast energy is being won or lost, as metres of height a second: height and speed together, so trading one for the other counts for nothing.
+   * It is whatever pushes besides gravity, along the way the machine is going, good to about half a metre a second in a hard turn (the push is one step older than the speed).
+   */
+  get gain() { const R = this.R, v = this.vel, f = this.load; return f[0] * (R[0] * v[0] + R[3] * v[1] + R[6] * v[2]) + f[1] * (R[1] * v[0] + R[4] * v[1] + R[7] * v[2]) + f[2] * (R[2] * v[0] + R[5] * v[1] + R[8] * v[2]); }
   /** Add up every force and moment in body axes about the centre of mass. dt 0 only looks, it changes nothing that lasts. */
   private F: V3 = [0, 0, 0]; private T: V3 = [0, 0, 0]; private vb: V3 = [0, 0, 0];
 
