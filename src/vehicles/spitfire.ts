@@ -8,6 +8,8 @@
  * Estimated from drawings: tailplane area and arm, where the weight sits, blade shape. Fitted to trials: drag areas, stall angles, blade drag rise.
  * From trial readings: power above full throttle height (boost gauge on the climbs of BS.543), radiator flap drag (JL.165 with flaps open and shut), blower change at 13,000 ft.
  * The trials themselves are in checks/trials/spitfire9.ts.
+ * Places of the airscrew, wing, ailerons, tailplane and cannon are scaled from a wartime Mk IX recognition drawing (historyofwar.org) and photos of MH434;
+ * aileron power is fitted to NACA's measured roll rate of a Va.
  */
 import type { Blueprint, Section } from '../sim/parts';
 import { DEG, HP, strip, wing } from './shape';
@@ -18,13 +20,13 @@ const plain: Section = { slope: 5.7, zero: 0, stall: 14 * DEG, stallNeg: 14 * DE
 const blade: Section = { slope: 5.8, zero: -3.2 * DEG, stall: 18 * DEG, stallNeg: 11 * DEG, soft: 2.5 * DEG, cd0: 0.02, cdLift: 0.013, cm: 0, mach: 0.84, machLift: 0.14 };
 
 const gun = (side: 1 | -1, z: number, i: number) => ({
-  kind: 'launcher' as const, id: `.303 ${side > 0 ? 'R' : 'L'}${i}`, at: [0.55, -0.42 + 0.1 * z / 2, side * z] as [number, number, number], mass: 10, trigger: 'guns', store: '.303',
+  kind: 'launcher' as const, id: `.303 ${side > 0 ? 'R' : 'L'}${i}`, at: [0.55, -0.57 + 0.1 * z / 2, side * z] as [number, number, number], mass: 10, trigger: 'guns', store: '.303',
   speed: 744, rate: 19, dir: [1, 0.0105, -side * z / 300] as [number, number, number], scatter: 0.0014,
   round: { mass: 0.0113, drag: 0.0000142, damage: 5, blast: 0, life: 2.6, tracer: 5, size: 1 },
 });
 const cannon = (side: 1 | -1) => ({
-  kind: 'launcher' as const, id: `20 mm ${side > 0 ? 'R' : 'L'}`, at: [1.1, -0.38, side * 2.1] as [number, number, number], mass: 50, size: [2, 0.15, 0.15] as [number, number, number], trigger: 'cannon', store: '20 mm',
-  speed: 860, rate: 10, dir: [1, 0.0085, -side * 2.1 / 300] as [number, number, number], scatter: 0.0011,
+  kind: 'launcher' as const, id: `20 mm ${side > 0 ? 'R' : 'L'}`, at: [1.1, -0.53, side * 1.95] as [number, number, number], mass: 50, size: [2, 0.15, 0.15] as [number, number, number], trigger: 'cannon', store: '20 mm',
+  speed: 860, rate: 10, dir: [1, 0.0085, -side * 1.95 / 300] as [number, number, number], scatter: 0.0011,
   round: { mass: 0.13, drag: 0.000105, damage: 38, blast: 30, life: 3.2, tracer: 3, size: 2 },
 });
 
@@ -48,7 +50,7 @@ export function spitfire(fuel = 0.6): Blueprint {
           [[15000, 420 * HP], [20500, 620 * HP], [27200, 850 * HP], [32700, 1010 * HP], [39000, 1185 * HP], [46500, 1370 * HP], [54900, 1580 * HP], [101325, 1330 * HP], [120000, 1250 * HP]]],
         change: [61900], ram: 1, lever: [[0, 0], [0.3, 0.16], [0.6, 0.42], [1, 0.82], [1.1, 1]], throttle: 'throttle', ignition: 'ignition', fuel: 'fuel', burn: 9.2e-8, jet: 6e-4,
         heat: { cap: 125000, make: 0.52, lose: 1400, wind: 40, limit: 135, vent: { on: 'vents', gain: 0.4 } } },
-      { kind: 'rotor', id: 'airscrew', at: [2.75, 0, 0], mass: 165, size: [0.4, 0.7, 0.7], hp: 90, parent: 'engine', shaft: 'crank', spin: 1, radius: 1.638, blades: 4,
+      { kind: 'rotor', id: 'airscrew', at: [2.28, 0, 0], mass: 165, size: [0.4, 0.7, 0.7], hp: 90, parent: 'engine', shaft: 'crank', spin: 1, radius: 1.638, blades: 4,
         blade: [[0.28, 0.2, 19 * DEG], [0.45, 0.27, 11 * DEG], [0.6, 0.29, 4.2 * DEG], [0.75, 0.265, -2 * DEG], [0.88, 0.21, -6 * DEG], [0.96, 0.13, -8 * DEG]],
         section: blade, pitch: [23 * DEG, 63 * DEG], pitchRate: 0.35, governor: [[0, 1800 * gear * 0.10472], [0.5, 2300 * gear * 0.10472], [1, 2850 * gear * 0.10472], [1.1, 3000 * gear * 0.10472]], lever: 'throttle' },
       { kind: 'lump', id: 'tank', at: [0.55, 0.05, 0], mass: 55, size: [0.75, 0.75, 0.6], store: 'fuel', hp: 90 },
@@ -59,14 +61,14 @@ export function spitfire(fuel = 0.6): Blueprint {
       { kind: 'lump', id: 'mg ammo', at: [-0.15, -0.3, 0], mass: 20, size: [0.4, 0.2, 7], store: '.303' },
       { kind: 'lump', id: 'wheels', at: [-0.25, -0.75, 0], mass: 200, size: [0.6, 0.3, 3], dragOn: { on: 'gear', area: 0.42 } },
       ...wing({
-        name: 'wing', root: [0, -0.55, 0], half: 5.61, strips: 8, area: 22.48, chord: (t) => 2.54 * Math.sqrt(1 - t * t), twist: (t) => (2 - 2.5 * t) * DEG,
+        name: 'wing', root: [0, -0.7, 0], flat: 0.79, half: 5.61, strips: 8, area: 22.48, chord: (t) => 2.54 * Math.sqrt(1 - t * t), twist: (t) => (2 - 2.5 * t) * DEG,
         dihedral: 6 * DEG, sweep: (t) => 0.02 * t, section: (t) => (t < 0.5 ? root : tip), mass: 470, hp: 150, strength: 330000,
         hinges: (t, side) => [
-          ...(t > 0.6 && t < 0.97 ? [{ on: 'ailerons', up: -side * 24 * DEG, down: side * 21 * DEG, tau: 0.372, stallGain: 0.4, drag: 0.012, cm: -0.55, twistQ: 41000 }] : []),
+          ...(t > 0.5 && t < 0.87 ? [{ on: 'ailerons', up: -side * 24 * DEG, down: side * 21 * DEG, tau: 0.335, stallGain: 0.4, drag: 0.012, cm: -0.55, twistQ: 41000 }] : []),
           ...(t > 0.12 && t < 0.55 ? [{ on: 'flaps', up: 82 * DEG, down: 0, tau: 0.34, stallGain: 0.6, drag: 0.15, cm: -0.13 }] : [])],
       }),
       ...wing({
-        name: 'tailplane', root: [-5.45, 0.27, 0], half: 1.6, strips: 3, area: 2.95, chord: (t) => 1.15 * Math.sqrt(1 - 0.75 * t * t), twist: () => 0.2 * DEG, dihedral: 0, section: () => plain,
+        name: 'tailplane', root: [-5.68, 0.12, 0], half: 1.6, strips: 3, area: 2.95, chord: (t) => 1.15 * Math.sqrt(1 - 0.75 * t * t), twist: () => 0.2 * DEG, dihedral: 0, section: () => plain,
         hinges: () => [{ on: 'elevator', up: -28 * DEG, down: 23 * DEG, tau: 0.58, stallGain: 0.5, drag: 0.03, cm: -0.6 }], mass: 42, hp: 70, parent: 'cables',
       }),
       ...[0, 1, 2].map((k) => strip({
