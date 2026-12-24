@@ -17,7 +17,8 @@ import { Chase } from './game/chase';
 import { Mouse } from './game/mouse';
 import { Hud, type Tag } from './game/hud';
 import { Sound } from './game/sound';
-import { Advice, words, damage } from './game/advice';
+import { cues, QUIET } from './game/cues';
+import { Advice, line, words, damage } from './game/advice';
 import { finished } from './sim/fate';
 import { ended } from './game/ends';
 import { After } from './game/after';
@@ -144,13 +145,14 @@ function frame(real: number, budget = 4) {
   if (stall > 0.01) { const t = w.time + over, a = stall * (nearView ? 0.012 : 0.05); eye = add(eye, [0.4 * a * Math.sin(t * 61), a * (Math.sin(t * 73) + 0.5 * Math.sin(t * 97 + 1)), 0.4 * a * Math.sin(t * 67 + 2)]); }
   view.draw(w, eye, look, up, chase.fov, at, dt, over, budget); const t2 = performance.now();
   if (remark) { remark = false; for (const e of diary.rec.flight.entries) if (e.type === 'hit') view.mark({ ...e, who: w.machines[e.who!] } as never); } // a replay cleared the drawn aircraft away: put the holes back
-  const firing = me.launchers.some((l) => me.inputs[l.part.trigger] > 0.5 && me.stores[l.part.store] >= 1 && l.part.belt[0].size > 1) ? 2 : me.launchers.some((l) => me.inputs[l.part.trigger] > 0.5 && me.stores[l.part.store] >= 1) ? 1 : 0; sound.update(me, firing, dt, !playing);
+  const firing = me.launchers.some((l) => me.inputs[l.part.trigger] > 0.5 && me.stores[l.part.store] >= 1 && l.part.belt[0].size > 1) ? 2 : me.launchers.some((l) => me.inputs[l.part.trigger] > 0.5 && me.stores[l.part.store] >= 1) ? 1 : 0; sound.update(me, firing, dt, !playing, downed.has(me) ? QUIET : cues(me, craft.book));
   const ground = me.pos[1] - land.height(me.pos[0], me.pos[2]); let status = '';
   if (wheels) status = 'W go   S brake   A and D steer'; else if (me.touching && me.speed > 8 && me.inputs.throttle < 0.5 && !downed.has(me) && me.contacts.some((c) => c.part.pinned && !c.held)) status = `Hold ${preset ? 'Left Ctrl' : 'S'} to lock the tail wheel straight`; else if (scene.ground && me.touching && !downed.has(me)) status = me.speed < 8 ? `Throttle up with ${preset ? 'W' : 'Left Shift'}, and keep the circle on the horizon ahead` : me.ias > 48 ? 'Ease the circle up' : ''; else if (!me.touching && me.actuator('gear') > 0.5 && ground > 25 && me.ias > 60) status = 'G to raise the wheels'; if (full && !wheels) status = 'Instructor off (T): the mouse is the stick, and nothing will stop a stall';
   const limit = wheels || full ? '' : limitText(hands.limit, hands.gMost);
-  const up3 = !me.body || downed.has(me) || me.brainless ? [] : advice.step(dt, words(me, me.body, craft.book, miles)); diary.said(up3);
+  // everything goes to the debrief; the screen gets one line, and nothing that can already be heard or seen. With the sound off, what would be heard is written
+  const now = !me.body || downed.has(me) || me.brainless ? [] : words(me, me.body, craft.book, miles), up3 = advice.step(dt, now.filter((k) => k.by !== 'eye' && (k.by !== 'ear' || !sound.heard))); diary.warned(now); diary.said(up3);
   diary.frame({ t: w.time + over, dt: real, me, chase, eye, full, near: nearView, zoom: held.has('Mouse2') || held.has('KeyZ'), stick, keys: full ? rawKeys : hands.hand, limit: hands.limit, flap, ms: t2 - t0 }); shown = performance.now();
-  hud.draw({ me, eye, aim: full || wheels ? null : chase.aim, stick: full && !wheels ? stick : null, tags: [...names.values()].filter((t) => t.m !== me && !downed.has(t.m)), notes: notes.map((k) => k.s), flaps: craft.flapNames[flap], miles, banner, status, ground, ahead: over, limit, probe: probing ? probe() : null, harm: damage(me), words: up3, dark: me.body && me.awake ? 1 - me.body.sight : 0, red: me.awake ? me.body?.red ?? 0 : 0 }, view);
+  hud.draw({ me, eye, aim: full || wheels ? null : chase.aim, stick: full && !wheels ? stick : null, tags: [...names.values()].filter((t) => t.m !== me && !downed.has(t.m)), notes: notes.map((k) => k.s), flaps: craft.flapNames[flap], miles, banner, status, ground, ahead: over, limit, probe: probing ? probe() : null, harm: damage(me), line: up3 && { text: line(up3), bad: up3.bad }, dark: me.body && me.awake ? 1 - me.body.sight : 0, red: me.awake ? me.body?.red ?? 0 : 0 }, view);
   pace.note(t1 - t0, t2 - t1, performance.now() - t2);
 }
 
@@ -179,7 +181,7 @@ addEventListener('wheel', (e) => { if (!playing || craft.id === 'truck') return;
 addEventListener('beforeunload', (e) => { if (playing) { e.preventDefault(); e.returnValue = ''; } });
 const lock = () => { try { const p = $('gl').requestPointerLock() as unknown as Promise<void> | undefined; p?.catch?.(() => 0); } catch { /* needs a click */ } };
 document.addEventListener('pointerlockchange', () => { mouse.reset(); if (!document.pointerLockElement && playing) pause(); });
-function pause() { if (!playing) return; playing = false; diary.mark('pause', { why: 'menu' }); held.clear(); chase.free = false; document.exitPointerLock?.(); $('menu').hidden = false; list(); $('go').textContent = 'Carry on'; }
+function pause() { if (!playing) return; playing = false; sound.stop(); diary.mark('pause', { why: 'menu' }); held.clear(); chase.free = false; document.exitPointerLock?.(); $('menu').hidden = false; list(); $('go').textContent = 'Carry on'; }
 async function play(fresh: boolean) {
   save(); if (fresh) setUp(); enlist(); $('menu').hidden = true; playing = true; sound.start(); last = performance.now(); pace.reset();
   try { await document.documentElement.requestFullscreen(); await (navigator as any).keyboard?.lock?.(['KeyW', 'KeyS', 'KeyA', 'KeyD', 'KeyQ', 'KeyE', 'KeyF', 'KeyG', 'KeyR', 'KeyT', 'KeyB', 'KeyJ', 'ControlLeft', 'ShiftLeft']); } catch { /* fine in a window */ } lock();

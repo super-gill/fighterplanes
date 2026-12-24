@@ -52,6 +52,10 @@ export const p47Book: Book = {
   fails: { grade: 'estimated', source: 'the safe load over the usual American factor of 1.5. War Thunder gives its D-22 about 13', g: 12, kg: 5443 },
   failsDown: { grade: 'borrowed', source: 'wiki.warthunder.com, P-47D-22-RE, weight not stated, taken as 5,443 kg', g: 6, kg: 5443 },
 };
+/** load it was built to carry at this weight, pushing (g below 0) or pulling, as a positive number. No design load for pushing was found: the failing one over the usual factor of 1.5 */
+export const safeLoad = (b: Book, g: number, kg: number) => (g < 0 ? b.failsDown.g / 1.5 * b.failsDown.kg / kg : b.safe.g * b.safe.kg / kg);
+/** the same for the load where it breaks */
+export const breakLoad = (b: Book, g: number, kg: number) => (g < 0 ? b.failsDown.g * b.failsDown.kg / kg : b.fails.g * b.fails.kg / kg);
 /** indicated km/h not to be passed with the flaps this far out */
 export const flapLimit = (b: Book, out: number) => (b.flaps.rows.find(([to]) => out <= to + 0.01) ?? b.flaps.rows[b.flaps.rows.length - 1])[1];
 /** indicated km/h not to be passed at a height */

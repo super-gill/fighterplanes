@@ -76,7 +76,11 @@ For the P-47D-10, pinned to AAF 43-75035 as Wright Field tested it in October 19
 
 ## Limits
 
-[docs/limits.md](docs/limits.md) lists what limits each aircraft, with real figures, how good each source is and what is built. Fuel, oil and coolant stop in negative G, full power has a clock, and the pilot blacks out, all from per-aircraft data; `src/game/advice.ts` tells the player what is going on and why. Speeds and loads not to be exceeded are in `src/vehicles/book.ts`. `strain` checks it.
+[docs/limits.md](docs/limits.md) lists what limits each aircraft, with real figures, how good each source is and what is built. Fuel, oil and coolant stop in negative G, full power has a clock, and the pilot blacks out, all from per-aircraft data; `src/game/advice.ts` tells the player what is going on and why.
+
+In a fight nobody reads, so the state of the airframe and the pilot is heard: it creaks from the design load on, more and louder towards breaking (`cues.ts`, `creak.ts`), and the pilot's breath follows the strength spent (`breath` in the engine's `body.ts`). The view darkens or reddens as before. One short line at a time is shown for what can be neither heard nor seen, and for creaking and tiredness too if the sound is off. Every warning, shown or not, is recorded and explained in the debrief. `cues` checks it.
+
+Speeds and loads not to be exceeded are in `src/vehicles/book.ts`. `strain` checks it.
 
 ## Damage
 
@@ -91,6 +95,7 @@ What is left after hitting the ground follows from the blow: the speed into the 
 - Measured climbs of the 109 disagree with each other: W.Nr. 16 476 with gun pods climbs about 15% worse than ours, a Finnish G-2 about 12% better. They are shown, not judged.
 - The 109's quickest level circle takes about 21.6 s against 20 s quoted from a Soviet trial.
 - The Fw 190 at emergency power is about 1.5% slow at sea level and 7% slow at 10 km. The British A-3 climbed far worse than ours at 3,250 ft and 11% worse at 16,000, which does not fit its own level speed or the maker's climb; they are shown, not judged. Its circle takes 24 s against 22 to 23 quoted from Soviet trials.
+- The P-47's tail wheel turns freely; the real one could be locked with a lever for take-off and landing. Its trim tab is fixed for cruising at about 300 mph, so the stick has to do the rest.
 - The P-47 climbs about 6% better than the earlier machine without water, rolls 16% too fast at 260 mph and is right at the other speeds, and no measured turning or acceleration figures were found for it. Its cylinder head temperatures were set to land between normal and the red line, not matched to a trial.
 - The Spitfire still climbs up to 9% too well between 14,000 and 22,000 ft, and about 7% too well at +25 lb.
 - No measured dive, zoom, acceleration or turning figures were found for this exact Spitfire. `energy` prints what the sim does but cannot judge it.
