@@ -32,6 +32,8 @@ const CRAFT = [
   { id: 'fw190', name: 'Fw 190 A-5', note: 'Rolls fastest, four cannon, poor in a long turn', make: fw190, book: fw190Book, side: 1, flaps: [0, 0.22, 1], flapNames: ['up', 'take-off', 'landing'] },
   { id: 'truck', name: 'Light truck', note: 'Same sim engine, different parts', make: truck, book: undefined, side: 0, flaps: [0], flapNames: ['none'] },
 ] as const;
+/** what the other side can send up: anything there that flies, so anything with flight limits */
+const against = (side: number) => CRAFT.filter((c) => c.book && c.side !== side);
 const SCENES = [
   { id: 'duel', name: 'Duel', note: 'One against one, head on at 2,500 m', friends: 0, foes: 1, alt: 2500, ground: false },
   { id: 'four', name: 'Four against four', note: 'Three wingmen, four enemies', friends: 3, foes: 4, alt: 3000, ground: false },
@@ -75,7 +77,7 @@ function setUp() {
   } else { me = put(craft.make, [0, scene.alt, 0], 0, 125, side, 'You'); chase.reset([1, 0, 0]); me.inputs.throttle = 1; }
   hands = new Instructor(me); hands.gMost = 8; seat = new Pilot(me, side, 1); pilots.push(seat);
   if (!wheels) {
-    const rivals = CRAFT.filter((c) => c.side !== side), pick = rivals.filter((c) => c.id === foe), theirs = pick.length ? pick : rivals, gap = scene.ground ? 14000 : 4200, fx = scene.ground ? FIELDS[1 - side].x : gap, fz = scene.ground ? FIELDS[1 - side].z : 0, alt = scene.ground ? 1800 : scene.alt;
+    const rivals = against(side), pick = rivals.filter((c) => c.id === foe), theirs = pick.length ? pick : rivals, gap = scene.ground ? 14000 : 4200, fx = scene.ground ? FIELDS[1 - side].x : gap, fz = scene.ground ? FIELDS[1 - side].z : 0, alt = scene.ground ? 1800 : scene.alt;
     const line = (i: number) => Math.ceil(i / 2) * (i % 2 ? 1 : -1);
     for (let i = 1; i <= scene.friends; i++) pilots.push(new Pilot(put(craft.make, [-Math.abs(line(i)) * 35, scene.alt + (i % 3) * 25, line(i) * 75], 0, 125, side, `Friend ${i}`), side, 0.55));
     for (let i = 0; i < scene.foes; i++) { const c = theirs[i % theirs.length]; pilots.push(new Pilot(put(c.make, [fx + Math.abs(line(i)) * 35, alt + (i % 3) * 25, fz + line(i) * 75], Math.PI, 125, 1 - side, c.name.replace(/ (LF|G-|A-).*/, '')), 1 - side, skill)); }
@@ -185,7 +187,7 @@ let dirty = true;
 function list() {
   const fill = (id: string, all: readonly { id: string; name: string; note: string }[], now: () => { id: string }, set: (x: any) => void) => { $(id).replaceChildren(...all.map((x) => { const b = document.createElement('button'), s = document.createElement('small'); b.textContent = x.name; s.textContent = x.note; b.append(s); b.setAttribute('aria-pressed', String(now().id === x.id)); b.onclick = () => { set(x); dirty = true; list(); setUp(); }; return b; })); };
   fill('craft', CRAFT, () => craft, (x) => { craft = x; }); fill('scene', SCENES, () => scene, (x) => { scene = x; }); if (dirty) $('go').textContent = 'Fly';
-  const rivals = CRAFT.filter((c) => c.side !== craft.side); if (!rivals.some((c) => c.id === foe)) foe = ''; $('foe').replaceChildren(...[...rivals, ...(rivals.length > 1 ? [{ id: '', name: 'One of each in turn' }] : [])].map((c) => new Option(c.name, c.id, false, c.id === foe))); $<HTMLButtonElement>('after').disabled = !flights.length;
+  const rivals = against(craft.side); if (!rivals.some((c) => c.id === foe)) foe = ''; $('foe').replaceChildren(...[...rivals, ...(rivals.length > 1 ? [{ id: '', name: 'One of each in turn' }] : [])].map((c) => new Option(c.name, c.id, false, c.id === foe))); $<HTMLButtonElement>('after').disabled = !flights.length;
   const a = preset ? 'W / S' : 'Left Shift / Left Ctrl', b = preset ? 'Left Ctrl / Left Shift' : 'S / W';
   $('keys').replaceChildren(...[['Mouse', 'point where to fly'], ['Left button', 'all guns (1 machine guns, 2 cannon)'], ['Right button or Z', 'zoom'], ['Hold C', 'look around'], [a, 'throttle up and down, or the wheel'], [b, 'pull and push'], ['A / D', 'roll'], ['Q / E', 'rudder'], ['F, G, B', 'flaps, wheels, brakes'], ['X', 'shut off a leaking radiator (109)'], ['T', 'instructor on or off'], ['K', `swap keys (now: ${PRESETS[preset].name})`], ['V, U, M, I', 'view, units, sound, engine'], ['R, P', 'start again, pause'], ['J, F8', 'after action, mark a moment for it'], ['F3', 'frame rate and what limits you']].flatMap(([k, v]) => { const t = document.createElement('dt'), d = document.createElement('dd'); t.textContent = k; d.textContent = v; return [t, d]; }));
 }
