@@ -2,12 +2,15 @@
 import { Quaternion, Vector3 } from 'three';
 import { spitfire as drawSpitfire } from '../src/render/spitfire';
 import { bf109 as draw109 } from '../src/render/bf109';
+import { fw190 as draw190 } from '../src/render/fw190';
 import type { Kit } from '../src/render/kit';
 import { spitfire } from '../src/vehicles/spitfire';
 import type { Blueprint, Foil } from '../src/sim/parts';
 import { bf109 } from '../src/vehicles/bf109';
+import { fw190 } from '../src/vehicles/fw190';
 import * as nine from './shapes/spitfire9';
 import * as gustav from './shapes/bf109g6';
+import * as anton from './shapes/fw190a5';
 let bad = 0; const say = (ok: boolean, t: string) => { console.log(`  ${ok ? 'ok ' : 'BAD'} ${t}`); if (!ok) bad++; };
 type Row = [number, number, number];
 /** `fin` is where the tail fin starts, `rudder` where its back edge does if the source has the right one, `deep` brings the wing's depth in the source to the published size, `guns` are pieces the outlines leave out */
@@ -16,6 +19,8 @@ const cases: Case[] = [
   // the print's wing is 2.64 m deep at the root where Supermarine's is 100 inches
   { sim: spitfire(), draw: drawSpitfire, real: nine, fin: -5.35, deep: 2.54 / 2.64, span: 11.227, length: 9.47, guns: '20 mm' },
   { sim: bf109(), draw: draw109, real: gustav, fin: -4.8, rudder: -6, deep: 1, span: 9.924, length: 9.02 },
+  // the silhouette's wing is 1.8% shallower than the 2.30 m the handbook gives at the body
+  { sim: fw190(), draw: draw190, real: anton, fin: -4.98, rudder: -6.1, deep: 1.018, span: 10.506, length: 9.0, guns: 'MG' },
 ];
 function look({ sim, draw, real: { side, plan, wing, tail }, fin: FIN, rudder, deep, span: SPAN, length: LENGTH, guns }: Case) {
 const kit = draw(sim); console.log(`\n${sim.name}`);
@@ -66,6 +71,7 @@ for (const f of foils) if (f.group === 'wing' && f.at[2] > 0.8) { const [lo, hi]
 for (const l of kit.legs) {
   const q = new Quaternion().setFromAxisAngle(new Vector3(...l.axis), l.angle); let out = 0;
   for (let i = 0; i < l.skin.pos.length; i += 3) { const v = new Vector3(l.skin.pos[i], l.skin.pos[i + 1], l.skin.pos[i + 2]).applyQuaternion(q), x = v.x + l.at[0], y = v.y + l.at[1], z = v.z + l.at[2]; let skin = Infinity; for (const p of kit.pieces) if (p.id?.startsWith('wing') && !p.hinge) skin = Math.min(skin, under(p.skin.pos, x, z)); if (skin < Infinity) out = Math.max(out, skin - y); }
+  if (!Number.isFinite(out) || !kit.pieces.some((p) => p.id?.startsWith('wing') && under(p.skin.pos, l.at[0], l.at[2]) < Infinity)) continue; // not one that folds into the wing
   say(out > 0 && out < 0.05, `${l.id} folded away stands ${(out * 100).toFixed(1)} cm out of the wing`);
 }
 const ids = new Set(sim.parts.map((p) => p.id)), lost = kit.pieces.filter((p) => p.id && !ids.has(p.id)).map((p) => p.id); say(!lost.length, `every piece belongs to a part of the machine${lost.length ? ': not ' + lost : ''}`);

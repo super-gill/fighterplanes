@@ -4,8 +4,9 @@ import { Model } from '../src/render/model';
 import { rig } from './_lab';
 import { spitfire } from '../src/vehicles/spitfire';
 import { bf109 } from '../src/vehicles/bf109';
+import { fw190 } from '../src/vehicles/fw190';
 let bad = 0; const say = (ok: boolean, t: string) => { console.log(`  ${ok ? 'ok ' : 'BAD'} ${t}`); if (!ok) bad++; };
-for (const make of [spitfire, bf109]) {
+for (const make of [spitfire, bf109, fw190]) {
   const plan = make(), m = new Machine(plan, [0, 1000, 0], [0, 0, 0, 1], [100, 0, 0]), model = new Model(m);
   for (const id of ['flaps', 'ailerons', 'elevator', 'rudder']) for (const s of id === 'flaps' ? [1] : [1, -1]) {
     m.act.fill(0); m.act[m.actIndex[id]] = s; model.update([0, 1000, -20], 0, 0); let n = 0, right = 0;

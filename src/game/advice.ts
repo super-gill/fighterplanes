@@ -4,6 +4,7 @@
  */
 import type { Machine } from '../sim/machine';
 import type { Body } from '../sim/body';
+import type { Motor, Rating } from '../sim/parts';
 import { diveLimit, flapLimit, safeLoad, type Book } from '../vehicles/book';
 
 export interface Word {
@@ -15,6 +16,9 @@ export interface Word {
   /** news, not a warning: shown for a while when it happens and then left to the list of damage */ once?: boolean;
 }
 const mins = (s: number) => (s >= 60 ? `${Math.round(s / 60)} minutes` : `${Math.round(s)} seconds`);
+
+/** a limit on time at full power, whether it is counted by the power or by the turns that go with it; the other kind is an engine driven past what it is built for */
+export const fullPower = (e: Motor, r: Rating) => r.by === 'power' || r.above < e.rated;
 
 /** Everything worth saying now, most urgent first. */
 export function words(m: Machine, body: Body, book: Book | undefined, miles = false): Word[] {
@@ -35,10 +39,10 @@ export function words(m: Machine, body: Body, book: Book | undefined, miles = fa
       if (next) say('soon', false, `${{ fuel: 'Fuel', oil: 'Oil', coolant: 'Coolant' }[next.part.what]} runs out in ${Math.ceil(next.left * next.part.lasts)} s`, 'The engine is not built to run upside down. What is in the pipes is all it has until you return to positive G.', { title: 'Engine about to run dry upside down' });
     }
     const h = e.part.heat;
-    if (e.temp > h.limit) say('heat', true, 'Engine overheating', 'It is losing power for good. Throttle back and fly faster, so more air goes through the radiators.', { now: 'Throttle back', much: e.temp }); else if (e.temp > h.limit - 4) say('heat', false, 'Engine nearly too hot', 'Throttle back a little, or level off and let the speed build.', { much: e.temp });
+    if (e.temp > h.limit) say('heat', true, 'Engine overheating', `It is losing power for good. Throttle back and fly faster, so more air goes through the ${h.fins ? 'cowling' : 'radiators'}.`, { now: 'Throttle back', much: e.temp }); else if (e.temp > h.limit - 4) say('heat', false, 'Engine nearly too hot', 'Throttle back a little, or level off and let the speed build.', { much: e.temp });
     for (const r of e.ratings) {
       const left = r.part.for - r.spent; if (!r.over) continue;
-      if (r.part.by === 'power') {
+      if (fullPower(e.part, r.part)) {
         if (left <= 0) say('boost', true, 'Full power held too long', `This engine is cleared for ${mins(r.part.for)} at a time. It is now wearing and losing power for good. Bring the throttle back to 100%.`, { now: 'Throttle back to 100%' });
         else if (left < 30) say('boost', false, `Full power: ${Math.ceil(left)} s left`, `This engine is cleared for ${mins(r.part.for)} at a time. Bring the throttle back to 100% to rest it.`, { title: 'Full power nearly used up' });
       } else if (left <= 0) say('speed', true, 'Engine turning too fast', 'The airscrew is driving the engine past its limit and wearing it out. Throttle back and slow down.', { now: 'Throttle back' });
@@ -60,7 +64,7 @@ export function words(m: Machine, body: Body, book: Book | undefined, miles = fa
 export const and = (l: string[]) => (l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} and ${l[l.length - 1]}`), sideOf = (id: string) => (/\bR\d?$/.test(id) ? 'right' : /\bL\d?$/.test(id) ? 'left' : ''), plainly = (id: string) => { const s = sideOf(id); return s ? `${s} ${id.replace(/ [RL]\d?$/, '')}` : id; };
 /** what a supply works on this aircraft, read off its plan */
 function users(m: Machine, id: string) {
-  const out = m.plan.actuators.filter((a) => a.by?.includes(id)).map((a) => ({ vents: 'radiator flaps', gear: 'raising the wheels', 'brake R': 'brakes', 'brake L': '' }[a.id] ?? a.id)).filter(Boolean);
+  const out = m.plan.actuators.filter((a) => a.by?.includes(id)).map((a) => ({ vents: m.motors.some((e) => e.part.heat.fins) ? 'cooling flaps' : 'radiator flaps', gear: 'raising the wheels', 'brake R': 'brakes', 'brake L': '' }[a.id] ?? a.id)).filter(Boolean);
   if (m.launchers.some((l) => l.part.by?.includes(id))) out.unshift('guns');
   if (m.motors.some((e) => e.part.changeBy?.includes(id))) out.push('the high gear of the supercharger');
   if (m.rotors.some((r) => r.part.by === id)) out.push('changing the airscrew pitch');
@@ -85,7 +89,7 @@ function harm(m: Machine, book: Book | undefined, body: Body): Word[] {
   // what runs in pipes and wires
   for (const k of m.supplies) {
     const id = k.part.id, name = { air: 'Compressed air', hydraulics: 'Hydraulic oil', current: 'Electricity', oil: 'Oil', coolant: 'Coolant', fuel: 'Fuel' }[id]; if (!name) continue;
-    const from = k.through.filter((t) => t.i >= 0 && !t.shut && m.holes[t.i] > 0).map((t) => plainly(m.plan.parts[t.i].id)), rest = k.out > 0 ? (k.left - k.part.least * k.part.full) / k.out : Infinity;
+    const from = [...new Set(k.through.filter((t) => t.i >= 0 && !t.shut && m.holes[t.i] > 0).map((t) => plainly(m.plan.parts[t.i].id).replace(/^cylinder \d+$/, 'cylinders')))], rest = k.out > 0 ? (k.left - k.part.least * k.part.full) / k.out : Infinity;
     if (['oil', 'coolant', 'fuel'].includes(id)) {
       const end = { fuel: 'Then the engine stops.', oil: 'Without oil the engine grinds itself to pieces in a few minutes.', coolant: 'Without coolant the engine boils and seizes. Low power and high speed make it last longer.' }[id]!;
       if (k.on && k.out > k.part.full * 2e-5) { const valve = k.through.some((t) => t.valve && !t.shut && m.holes[t.i] > 0); say(`${id} leak`, true, `${name} leaking${from.length ? ` from the ${and(from)}` : ''}`, `${rest < 1500 ? `It is gone in about ${spell(rest)}. ` : 'It is a slow leak. '}${valve ? 'Press X to shut the valve and cool with the other radiator. ' : ''}${end}`, true, { much: k.out, ...(valve ? { now: 'X shuts it off' } : {}) }); }
@@ -102,6 +106,7 @@ function harm(m: Machine, book: Book | undefined, body: Body): Word[] {
   for (const id of cut) { const what = id.replace(/ (cables|rods).*/, ''); say(id, true, `${sideOf(id) ? `${sideOf(id) === 'left' ? 'Left' : 'Right'} ` : ''}${sideOf(id) ? what : what[0].toUpperCase() + what.slice(1)} control cut`, { elevator: 'You cannot pull or push any more. Only throttle and flaps still move the nose a little.', rudder: 'The rudder swings free. Turn with bank alone.', aileron: 'It trails in the wind. You still have the other one, so rolling is at half strength.' }[what] ?? ''); }
   const mute = m.launchers.filter((l) => !m.gone[m.index[l.part.id]] && (dead(l.part.id) || (l.part.box && dead(l.part.box)))); if (mute.length) say(`guns ${mute.length}`, false, `${mute.length === 1 ? 'A gun is' : `${mute.length} guns are`} out`, `Hit in the gun or in its ammunition box: ${and([...new Set(mute.map((l) => plainly(l.part.id)))])}.`);
   for (const e of m.motors) if (dead(e.part.id) && !m.gone[m.index[e.part.id]]) say('engine dead', true, 'Engine dead', 'It has seized or been shot through. Lower the nose to keep about 200 km/h and glide to a landing.');
+  for (const e of m.motors) { const lost = e.part.pieces?.filter(dead).length ?? 0; if (lost && !dead(e.part.id)) say(`cylinders ${lost}`, true, lost > 1 ? `${lost} cylinders shot out` : 'A cylinder shot out', `The engine runs on with the other ${e.part.pieces!.length - lost}, but it has that much less power and loses oil where they were.`); }
   if (dead('airscrew')) say('airscrew gone', true, 'Airscrew gone', 'Lower the nose to keep about 200 km/h and glide to a landing.');
   return out;
 }
@@ -116,6 +121,7 @@ export function damage(m: Machine): { what: string; state: string; bad: boolean 
   }
   if (m.strong < 0.97) add('WINGS', `${Math.round(m.strong * 100)}% strength`, m.strong < 0.7);
   const engine = m.motors[0] && m.health(m.motors[0].part.id); if (engine !== undefined && engine < 0.97) add('ENGINE', engine > 0 ? `${Math.round(engine * 100)}%` : 'dead', engine < 0.5);
+  for (const e of m.motors) { const lost = e.part.pieces?.filter((id) => m.dead[m.index[id]]).length ?? 0; if (lost && engine) add('CYLINDERS', `${lost} out`, lost > 3); }
   const rear = m.index['rear body']; if (rear !== undefined && m.sound(rear) < 0.9) add('REAR BODY', `${Math.round(m.sound(rear) * 100)}%`, m.sound(rear) < 0.5);
   return out;
 }

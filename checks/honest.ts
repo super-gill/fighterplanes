@@ -6,6 +6,7 @@ import { finished, failing } from '../src/sim/fate';
 import { attitude, unit } from '../src/sim/math';
 import { spitfire } from '../src/vehicles/spitfire';
 import { bf109 } from '../src/vehicles/bf109';
+import { fw190 } from '../src/vehicles/fw190';
 import { truck } from '../src/vehicles/truck';
 import { rig, sky } from './_lab';
 
@@ -21,7 +22,7 @@ for (const f of readdirSync('src/sim')) {
 // 1b. what the core knows by name are kinds of thing, never a part, control or supply of one vehicle
 const strings = (t: string) => new Set([...t.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '').matchAll(/'([^'\n]*)'|"([^"\n]*)"|\.(?:supplyBy|inputs)\.(\w+)/g)].map((m) => m[1] ?? m[2] ?? m[3]));
 {
-  const plans = [spitfire(), bf109(), truck()], names = new Set(plans.flatMap((p) => [p.name, ...[...p.parts, ...p.actuators, ...p.stores, ...p.shafts, ...(p.supplies ?? []), ...(p.needs ?? [])].map((k) => k.id), ...p.actuators.map((a) => a.input)]));
+  const plans = [spitfire(), bf109(), fw190(), truck()], names = new Set(plans.flatMap((p) => [p.name, ...[...p.parts, ...p.actuators, ...p.stores, ...p.shafts, ...(p.supplies ?? []), ...(p.needs ?? [])].map((k) => k.id), ...p.actuators.map((a) => a.input)]));
   for (const k of ['fuel', 'oil', 'coolant', 'cut']) names.delete(k); // what motors drink, and the shutting of valves: parts.ts defines these for every machine
   const all = (dir: string) => readdirSync(dir).filter((f) => f.endsWith('.ts')).map((f) => `${dir}/${f}`), found = (files: string[]) => files.flatMap((f) => [...strings(readFileSync(f, 'utf8'))].filter((k) => names.has(k)).map((k) => `${f} says "${k}"`));
   const core = found(all('src/sim')); say(!core.length, `the core uses none of the ${names.size} names in the plans${core.length ? ': ' + core.join(', ') : ''}`);

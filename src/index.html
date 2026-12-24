@@ -15,7 +15,7 @@ h2{font-size:15px;margin:14px 0 6px}.pick{display:flex;flex-direction:column;gap
 .pick button[aria-pressed=true]{background:#54604c;color:#fff}.pick button[aria-pressed=true] small{color:#d8dfcf}button:focus-visible{outline:3px solid #d8902f;outline-offset:2px}
 #go{margin-top:18px;border:0;background:#b8472f;color:#fff;font-weight:600;font-size:18px;padding:12px 26px;width:100%}#go:hover{background:#a33c26}#go:disabled{background:#8d978f}
 dl{display:grid;grid-template-columns:auto 1fr;gap:3px 14px;margin:0;font-size:14px}dt{font-weight:600;white-space:nowrap}dd{margin:0}
-.set{display:flex;align-items:center;gap:10px;margin-top:6px;font-size:14px}.set input{flex:1}
+.set{display:flex;align-items:center;gap:10px;margin-top:6px;font-size:14px}.set input,.set select{flex:1}
 [hidden]{display:none!important}
 .plain{border:0;background:#dde1d2;color:inherit;padding:8px 14px}.plain:hover{background:#d0d6c2}.plain:disabled{color:#8a948b;cursor:default}.main{background:#b8472f;color:#fff;font-weight:600}.main:hover{background:#a33c26}
 #more{display:flex;gap:8px;margin-top:8px}#more button{flex:1}
@@ -40,6 +40,7 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:3px 14px;margin:0;font-size:1
 </div><div>
 <h2>Controls</h2><dl id="keys"></dl>
 <div class="set"><label for="gain">Mouse</label><input id="gain" type="range" min="0.3" max="3" step="0.05" value="1"></div>
+<div class="set"><label for="foe">Enemy flies</label><select id="foe"></select></div>
 <div class="set"><label for="skill">Enemy skill</label><input id="skill" type="range" min="0" max="1" step="0.05" value="0.45"></div>
 <button id="go">Fly</button>
 <div id="more"><button id="after" class="plain" disabled>After action</button><button id="open" class="plain">Open a saved flight</button></div>

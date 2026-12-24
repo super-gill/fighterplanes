@@ -18,7 +18,7 @@ The bottom left corner of the game says which build it is: `LIVE` for the publis
 ## Layout
 
 - `src/sim/` the engine. Rigid bodies made of parts: lumps, foils, motors, rotors, contacts, launchers. Fixed 240 steps a second, repeatable, no graphics, imports nothing from outside its folder. Also what load and wounds do to whoever is at the controls (`body.ts`) and whether a machine is finished (`fate.ts`).
-- `src/vehicles/` vehicles as data: Spitfire LF Mk IX, Bf 109 G-6, and a truck to keep the engine honest.
+- `src/vehicles/` vehicles as data: Spitfire LF Mk IX, Bf 109 G-6, Fw 190 A-5, and a truck to keep the engine honest.
 - `src/pilot/` `instructor.ts` turns an aim direction into stick and rudder. `pilot.ts` is the AI, which only picks an aim point, a throttle and a trigger.
 
 Every flight is recorded as it happens (`recorder.ts`, `track.ts`; `replay.ts` runs one again) and can be gone through afterwards: J in the game, or `src/game/after.ts`. Nothing leaves the player's computer unless they save it and send it.
@@ -33,7 +33,7 @@ Every flight is recorded as it happens (`recorder.ts`, `track.ts`; `replay.ts` r
 `node checks/page.mjs` presses J in the built page in every state (flying, shot down, crashed, passed out, paused, on the menu). It needs Chrome, so it is run by hand: set `CHROME` to its path if it is not found.
 
 How it feels to fly has checks of its own: `limits` compares the instructor with the best the airframe can do, `wobble` lowers the nose, `handover` goes from a held key to the mouse, `rolling` rolls while pulling, at and after the stall, `camera` watches the view through loops, scissors and looking around, `smooth` replays hand movements, `mouse` replays a real mouse with the false movements the browser sometimes adds. In the game, F3 shows frame rate, controls and what limits the aircraft.
-- `src/render/` three.js. The eye stays at the origin and the world moves past it. `spitfire.ts` and `bf109.ts` draw the aircraft from measured sizes with the tools in `kit.ts`; `checks/shape.ts` compares them with the outlines of the real ones and with the ones the sim flies. The 109's slats are drawn sliding out as the angle of attack rises; the angles are an estimate, and the sim itself treats them as a higher stalling angle.
+- `src/render/` three.js. The eye stays at the origin and the world moves past it. `spitfire.ts`, `bf109.ts` and `fw190.ts` draw the aircraft from measured sizes with the tools in `kit.ts`; `checks/shape.ts` compares them with the outlines of the real ones and with the ones the sim flies. The 109's slats are drawn sliding out as the angle of attack rises; the angles are an estimate, and the sim itself treats them as a higher stalling angle.
 - `src/game/`, `src/main.ts` ground, camera, figures on screen, sound, menu.
 
 ## What goes in the engine
@@ -42,11 +42,11 @@ The engine may be reused for other flying games, so it has to stand alone: `src/
 
 ## How the flight model works
 
-Each wing is 16 strips. Every strip sheds a vortex, and each strip feels the wash of all the others, so induced drag, tip losses, roll damping and downwash at the tail come from the shape. Sections stall with a delay and carry on past the stall as a flat plate; a strip that lets go takes the ones within about a chord along, as in wind tunnels, so that no sliver stalls alone. The airscrew is worked out blade by blade, with a constant speed governor, slipstream, torque, gyroscopic effect and uneven thrust when tilted. Engine power follows intake pressure. Controls stiffen with speed. Wings break when the bending load says so.
+Each wing is 16 strips. Every strip sheds a vortex, and each strip feels the wash of all the others, so induced drag, tip losses, roll damping and downwash at the tail come from the shape. Sections stall with a delay and carry on past the stall as a flat plate; a strip that lets go takes the ones within about a chord along, as in wind tunnels, so that no sliver stalls alone. The airscrew is worked out blade by blade, with a constant speed governor, slipstream, torque, gyroscopic effect and uneven thrust when tilted. Engine power follows intake pressure. An engine is cooled by a liquid or, with `fins` in its data, by air on its own cylinders (NACA report 612), with or without a fan; its cylinders can be parts of their own (`pieces`), so it runs on when some are shot out. `fins` checks that. Controls stiffen with speed. Wings break when the bending load says so.
 
 ## Measured against real trials
 
-`checks/trials/spitfire9.ts` and `bf109g6.ts` hold the trials of the Spitfire LF Mk IX and the Bf 109 G-6: every figure has its source, weight, boost and speed, and says whether it was measured, worked out or quoted second hand, and how the aircraft differed from ours. Each is marked `tuned` (numbers were set to it, so a match proves little) or `kept` (never adjusted to, though it was in view while working).
+`checks/trials/spitfire9.ts`, `bf109g6.ts` and `fw190a5.ts` hold the trials of the Spitfire LF Mk IX, the Bf 109 G-6 and the Fw 190 A-5: every figure has its source, weight, boost and speed, and says whether it was measured, worked out or quoted second hand, and how the aircraft differed from ours. Each is marked `tuned` (numbers were set to it, so a match proves little) or `kept` (never adjusted to, though it was in view while working).
 
 To add an aircraft: describe it in `src/vehicles/`, write its trials in `checks/trials/`, list the set in `checks/trials.ts`, then run `node checks/go.mjs trials`.
 
@@ -61,6 +61,12 @@ For the Bf 109 G-6, pinned to W.Nr. 16 476 as Messerschmitt tested it in spring 
 - **Fitted:** body drag (speed at sea level), radiator flap drag, aileron stiffness (roll of an F-2), wing Mach numbers (the 1943 dives), stalling angles (the lift of an E in a glide, and speed left after a G-2's hard turns), engine power within about 1%.
 - **Estimated:** where the weight sits, blade shape, heat flow.
 - **Never adjusted to:** speed at height (within about 2%), and Finnish times for speeding up and slowing down (14%), the first outside check on how energy is kept, though quoted second hand.
+
+For the Fw 190 A-5, pinned to early 1943 with the BMW 801 D-2 at its full 1.42 ata, two MG 17, two MG 151/20 and two MG FF/M, no rack. British and Soviet trials are of a captured A-3 and A-4.
+- **Published:** span, areas, weights, balance limits, control travel, engine power and heights, all from Focke-Wulf's handbook. Outline and places are measured off its drawings.
+- **Fitted:** body drag (the maker's emergency speeds), stalling angles (wind tunnel lift, quoted), aileron effect and stiffness (roll in NACA report 868, from British trials), blade drag rise, engine power above and between the published points.
+- **Estimated:** where the weight sits inside the balance limits, blade shape, the fan, cylinder head heat.
+- **Never adjusted to:** combat power speeds (within about 2%), speeds of W.Nr. 861 (2%) and of the A-3 (3%), the maker's climb (6%), a dive to Mach 0.79 (3%).
 
 ## Limits
 
@@ -82,6 +88,7 @@ What is left after hitting the ground follows from the blow: the speed into the 
 
 - Measured climbs of the 109 disagree with each other: W.Nr. 16 476 with gun pods climbs about 15% worse than ours, a Finnish G-2 about 12% better. They are shown, not judged.
 - The 109's quickest level circle takes about 21.6 s against 20 s quoted from a Soviet trial.
+- The Fw 190 at emergency power is about 1.5% slow at sea level and 7% slow at 10 km. The British A-3 climbed far worse than ours at 3,250 ft and 11% worse at 16,000, which does not fit its own level speed or the maker's climb; they are shown, not judged. Its circle takes 24 s against 22 to 23 quoted from Soviet trials.
 - The Spitfire still climbs up to 9% too well between 14,000 and 22,000 ft, and about 7% too well at +25 lb.
 - No measured dive, zoom, acceleration or turning figures were found for this exact Spitfire. `energy` prints what the sim does but cannot judge it.
 - The Spitfire tailplane, weight distribution, blade shape and some drag areas are estimates, and drag and stalling angles were fitted to match trials. Some targets are figures published for another sim (IL-2), not original trial reports.

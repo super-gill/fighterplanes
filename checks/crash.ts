@@ -9,12 +9,13 @@ import type { Blueprint } from '../src/sim/parts';
 import { Instructor } from '../src/pilot/instructor';
 import { spitfire } from '../src/vehicles/spitfire';
 import { bf109 } from '../src/vehicles/bf109';
+import { fw190 } from '../src/vehicles/fw190';
 import { truck } from '../src/vehicles/truck';
 import { belt151 } from '../src/vehicles/materials';
 import { lines, rows } from '../src/game/debrief';
 
 let bad = 0; const say = (ok: boolean, t: string) => { console.log(`  ${ok ? 'ok ' : 'BAD'} ${t}`); if (!ok) bad++; };
-const field = { height: () => 0, firm: () => 0.6 }, runway = { height: () => 0, firm: () => 1 }, both = [['Spitfire', spitfire], ['Bf 109', bf109]] as const, DEG = Math.PI / 180;
+const field = { height: () => 0, firm: () => 0.6 }, runway = { height: () => 0, firm: () => 1 }, all = [['Spitfire', spitfire], ['Bf 109', bf109], ['Fw 190', fw190]] as const, DEG = Math.PI / 180;
 /** let one fly into the ground, nose along its path or held `up`, and see what comes of it */
 function hit(make: () => Blueprint, v: number, down: number, secs: number, o: { up?: number; bank?: number; throttle?: number; ground?: typeof field; seed?: number; before?: (m: Machine, w: World) => void } = {}) {
   const w = new World(o.ground ?? field, o.seed ?? 1), a = down * DEG, m = new Machine(make(), [0, 5, 0], attitude(0, o.up ?? -a, o.bank ?? 0), [v * Math.cos(a), -v * Math.sin(a), 0]).vary(dice(o.seed ?? 1)); if (!m.foils.length) m.pos[1] = 3; else m.running(0.9, 85); m.inputs.throttle = o.throttle ?? 0; w.machines.push(m); o.before?.(m, w);
@@ -22,21 +23,22 @@ function hit(make: () => Blueprint, v: number, down: number, secs: number, o: { 
   return { m, w, met, high, gone, events };
 }
 // 1. what should end well does
-for (const [name, make] of both) {
-  const w = new World(runway, 1), m = new Machine(make(), [0, 4, 0], attitude(0, 0.12), [46, -1.2, 0]), hands = new Instructor(m); m.running(0.5, 85); m.preset('gear', 1); m.preset('flaps', 1); w.machines.push(m); let whole = false;
-  for (let i = 0; i < RATE * 25; i++) { if (i % 4 === 0) { hands.fly(4 / RATE, unit([1, m.touching ? 0.12 : 0.1, 0]), { pitch: 0, roll: 0, yaw: 0 }); m.inputs.brakeL = m.inputs.brakeR = m.speed < 30 ? 0.5 : 0; } w.step(); if (m.speed > 15) whole = !m.gone.some((g) => g) && m.crushed === 0; }
+for (const [name, make] of all) {
+  // one whose tail wheel is locked with the stick is landed that way: stick back once it is down
+  const back = make().parts.some((p) => p.kind === 'contact' && p.pinned), w = new World(runway, 1), m = new Machine(make(), [0, 4, 0], attitude(0, 0.12), [46, -1.2, 0]), hands = new Instructor(m); m.running(0.5, 85); m.preset('gear', 1); m.preset('flaps', 1); w.machines.push(m); let whole = false;
+  for (let i = 0; i < RATE * 30; i++) { if (i % 4 === 0) { hands.fly(4 / RATE, unit([1, m.touching ? 0.12 : 0.1, 0]), { pitch: back && m.touching && m.speed < 42 ? 1 : 0, roll: 0, yaw: 0 }); m.inputs.brakeL = m.inputs.brakeR = m.speed < 30 ? 0.5 : 0; } w.step(); if (m.speed > 15) whole = !m.gone.some((g) => g) && m.crushed === 0; }
   say(!m.wrecked && whole && m.speed < 5, `${name}: lands on its wheels at ${(46 * 3.6).toFixed(0)} km/h and rolls out over ${m.pos[0].toFixed(0)} m${m.gone.some((g) => g) ? ', though with nobody steering it swings round at walking pace and digs in a wing tip, as it did before' : ''}`);
   const b = hit(make, 45, 2, 25, { up: 0.1 }); say(!b.m.wrecked && !b.m.gone.some((g, i) => g && m.plan.parts[i].kind === 'foil') && b.high < 1.5 && b.m.speed < 0.5, `${name}: wheels up at ${(45 * 3.6).toFixed(0)} km/h it slides ${b.m.pos[0].toFixed(0)} m through a field and stops, whole`);
 }
 // 2. a real crash is the end of it, at once and wherever it comes from
-for (const [name, make] of both) {
-  const all = [[160, 88, 0], [150, 45, 0], [150, 10, 0], [130, 6, 0], [100, 7, 0], [70, 12, 0], [110, 30, 1.6], [110, 30, 3.1]].map(([v, d, bank]) => hit(make, v, d, 6, { throttle: 1, bank })), slow = Math.max(...all.map((k) => k.gone - k.met));
-  say(all.every((k) => k.m.wrecked && !k.m.awake && k.events === 1 && finished(k.m) === 'wrecked') && slow < 0.5, `${name}: 8 crashes from 250 to 580 km/h, shallow, steep, on edge and upside down: nothing left within ${slow.toFixed(2)} s of touching`);
+for (const [name, make] of all) {
+  const hits = [[160, 88, 0], [150, 45, 0], [150, 10, 0], [130, 6, 0], [100, 7, 0], [70, 12, 0], [110, 30, 1.6], [110, 30, 3.1]].map(([v, d, bank]) => hit(make, v, d, 6, { throttle: 1, bank })), slow = Math.max(...hits.map((k) => k.gone - k.met));
+  say(hits.every((k) => k.m.wrecked && !k.m.awake && k.events === 1 && finished(k.m) === 'wrecked') && slow < 0.5, `${name}: 8 crashes from 250 to 580 km/h, shallow, steep, on edge and upside down: nothing left within ${slow.toFixed(2)} s of touching`);
   const torn = [1, 2, 3].map((seed) => { const w = new World(field, seed), m = new Machine(make(), [0, 900, 0], attitude(0), [120, 0, 0]).vary(dice(seed)); w.machines.push(m); m.running(0.9, 85); m.lose(m.index[seed === 2 ? 'rear body' : 'wing R3'], w); m.abandon(); let t = 0; for (; t < 60 && m.awake && !(m.touching && m.speed < 0.5); t += 1 / RATE) w.step(); return m; });
   say(torn.every((m) => m.wrecked), `${name}: shot apart at 900 m, what falls down does not survive it either`);
 }
 // 3. whatever is left of one that is not destroyed stays down
-for (const [name, make] of both) {
+for (const [name, make] of all) {
   const left = [[50, 18], [60, 8], [45, 25], [55, 12], [90, 5]].flatMap(([v, d]) => [1, 2, 3].map((seed) => hit(make, v, d, 12, { seed }))), stay = left.filter((k) => !k.m.wrecked);
   say(stay.length > 5 && stay.every((k) => k.high < 4), `${name}: of 15 hard but slower crashes ${stay.length} leave a wreck, and none is thrown higher than ${Math.max(...stay.map((k) => k.high)).toFixed(1)} m`);
   const line = [50, 75, 100, 150].map((v) => { let lo = 1, hi = 90; if (!hit(make, v, 89, 2).m.wrecked) return `${(v * 3.6).toFixed(0)} km/h: none`; while (hi - lo > 0.5) { const d = (lo + hi) / 2; if (hit(make, v, d, 2).gone) hi = d; else lo = d; } return `${(v * 3.6).toFixed(0)} km/h: ${hi.toFixed(0)}`; }); console.log(`      ${name}, degrees down from which nothing is left: ${line.join(', ')}`);

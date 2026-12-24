@@ -168,7 +168,24 @@ export interface Motor extends Common {
   /** thrust from the exhaust, N per W of shaft power at sea level */
   jet: number;
   /** degrees C: heat made per W, loss per degree still and per degree per m/s, limit */
-  heat: { cap: number; make: number; lose: number; wind: number; limit: number; /** an actuator that lets more air through, and how much more at full travel */ vent?: { on: string; gain: number } };
+  heat: { cap: number; make: number; lose: number; wind: number; limit: number; /** an actuator that lets more air through, and how much more at full travel */ vent?: { on: string; gain: number }; /** cooled by air on its own metal, with no liquid in between */ fins?: Fins };
+  /** pieces it is made of, each a part of its own: a wrecked one takes its share of the power with it and the rest run on */
+  pieces?: string[];
+}
+/**
+ * Metal cooled by the air that is pushed between its fins. What it sheds does not go up in step with the flow, and hot metal takes less heat from the
+ * burning gas than cool metal does, so its temperature settles by itself where a liquid would go on to boil. The form is that of NACA report 612.
+ * With this, `make` is the heat per W at the motor's greatest power with the metal at its limit, and `wind` the loss per degree per m/s at 100 m/s.
+ */
+export interface Fins {
+  /** what the loss goes with: the flow of air to this power. NACA's cylinders: 0.68 */
+  flow: number;
+  /** what the heat goes with: the power to this power, 0.64 there, and the temperature the gas seems to have, degrees C, 620 there */
+  power: number; gas: number;
+  /** speed of the wind that would push as hard as the fan the motor drives does at rated speed, m/s */
+  fan?: number;
+  /** temperature it runs at when nothing is wrong, degrees C */
+  usual: number;
 }
 export interface Rotor extends Common {
   kind: 'rotor';
@@ -203,6 +220,8 @@ export interface Contact extends Common {
   steer?: { on: string; angle: number };
   /** swings freely */
   castor?: boolean;
+  /** a castor that is pinned straight ahead while this actuator is past `beyond`; the pin drops in once the wheel trails straight */
+  pinned?: { on: string; beyond: number };
   drive?: { shaft: string; gear: number; radius: number; brakes?: boolean };
   /** only touches when this actuator is out */
   out?: string;
