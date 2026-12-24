@@ -4,7 +4,7 @@ import type { V3 } from '../sim/math';
 import type { View } from '../render/view';
 import { matFrom } from '../sim/math';
 import { turned } from '../render/model';
-import type { Word } from './advice';
+import { fullPower, type Word } from './advice';
 
 export interface Tag { m: Machine; friend: boolean; name: string }
 export interface Frame { me: Machine; eye: V3; aim: V3 | null; stick: [number, number] | null; tags: Tag[]; notes: string[]; flaps: string; miles: boolean; banner?: [string, string]; status: string; ground: number; ahead: number; limit: string; probe: string[] | null; harm: { what: string; state: string; bad: boolean }[]; words: Word[]; /** how far sight has gone: 0 to 1 */ dark: number; red: number }
@@ -63,7 +63,7 @@ export class Hud {
       row('ALTITUDE', alt); row('CLIMB', climb); row('G', m.load[1].toFixed(1), Math.abs(m.load[1]) > 7 ? red : white); if (m.speed > 12) row('AOA', `${(m.alpha * 57.3).toFixed(0)}°`, m.alpha > 0.2 ? red : white);
       row('FLAPS', f.flaps); const gear = m.actuator('gear'); if (gear > 0.01) row('GEAR', gear > 0.98 ? 'down' : 'moving', amber);
     }
-    if (motor) { const r = motor.ratings.find((k) => k.part.by === 'power'), left = r ? Math.max(0, r.part.for - r.spent) : 0; if (r && r.spent > 1) row('WEP LEFT', `${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}`, left < 30 ? red : white); row('ENGINE', `${motor.temp.toFixed(0)}°C  ${(m.shafts[0].omega * motor.part.gear * 9.549).toFixed(0)} rpm`, hot ? red : white); row('POWER', `${(motor.power / 745.7).toFixed(0)} hp`); }
+    if (motor) { const r = motor.ratings.find((k) => fullPower(motor.part, k.part)), left = r ? Math.max(0, r.part.for - r.spent) : 0; if (r && r.spent > 1) row('WEP LEFT', `${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}`, left < 30 ? red : white); row('ENGINE', `${motor.temp.toFixed(0)}°C  ${(m.shafts[0].omega * motor.part.gear * 9.549).toFixed(0)} rpm`, hot ? red : white); row('POWER', `${(motor.power / 745.7).toFixed(0)} hp`); }
     row('FUEL', `${m.stores.fuel?.toFixed(0)} kg`, m.stores.fuel < 25 ? red : white); y += 6;
     const kinds = new Map<string, number>(); for (const s of m.plan.stores) if (s.id !== 'fuel') kinds.set(s.label ?? s.id, (kinds.get(s.label ?? s.id) ?? 0) + m.stores[s.id]);
     for (const [k, n] of kinds) row(k.toUpperCase(), String(Math.floor(n)), n < 1 ? red : white);

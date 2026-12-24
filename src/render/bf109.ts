@@ -21,10 +21,10 @@ import { along, camber, disc, drape, fold, ink, naca, propeller, Shape, type Kit
 const RAD = Math.PI / 180;
 const dark = ink(0x4c554f), mid = ink(0x6d7078), pale = ink(0xa3b1ba), yellow = ink(0xd9b03c), black = ink(0x1c1d1f), inside = ink(0x2c2f2e), well = ink(0x3a3f3c), steel = ink(0x8b9094), burnt = ink(0x4d3d33), white = ink(0xe6e4da), leather = ink(0x4a3524), core = ink(0x34373a), soft = ink(0x858e96), hub = ink(0x2f3a33);
 /** Two greys in straight edged splinters. */
-const zig = (u: number) => Math.abs(((u % 1) + 1) % 1 - 0.5) - 0.25, splinter = (x: number, z: number) => zig(z * 0.27 + x * 0.2 + 0.62) + 0.6 * zig(z * 0.19 - x * 0.33 + 0.1);
+export const zig = (u: number) => Math.abs(((u % 1) + 1) % 1 - 0.5) - 0.25, splinter = (x: number, z: number) => zig(z * 0.27 + x * 0.2 + 0.62) + 0.6 * zig(z * 0.19 - x * 0.33 + 0.1);
 const flat = (p: V3) => splinter(p[0], p[2]);
 /** Black cross with white edges, or the white edges alone. */
-function balken(at: P2, arm: number, half: number, edge: number, filled: boolean) {
+export function balken(at: P2, arm: number, half: number, edge: number, filled: boolean) {
   const out: { p: P2[]; k: typeof black }[] = [], box = (a: number, b: number, c: number, d: number, k: typeof black) => { for (let i = 0; i < 4; i++) { const [s, t] = [[1, 0], [0, 1], [-1, 0], [0, -1]][i], q = (u: number, v: number): P2 => [at[0] + u * s - v * t, at[1] + u * t + v * s]; out.push({ p: [q(a, c), q(b, c), q(b, d), q(a, d)], k }); } };
   if (filled) box(0, arm, -half, half, black); box(half, arm, half, half + edge, white); box(half + edge, arm, -half - edge, -half, white); return out;
 }
@@ -42,7 +42,7 @@ const onFrame = (f: Frame, a: number): V3 => { const c = Math.cos(a), v = power(
 /** half width of the body at a height, and its height at a distance from the middle */
 const beam = (x: number, y: number) => { const f = frameAt(x), v = Math.min(1, Math.abs((y - f[1]) / (y > f[1] ? f[3] - f[1] : f[1] - f[4]))); return f[2] * Math.sqrt(Math.max(0, 1 - v ** (2 / f[5]))) ** f[5]; };
 /** a rounded lump half sunk in a skin */
-const lump = (s: Shape, at: V3, r: V3, k: typeof black) => s.tube([-0.98, -0.75, -0.3, 0.3, 0.75, 0.98].map((f) => Array.from({ length: 8 }, (_, i): V3 => { const q = Math.sqrt(1 - f * f), a = (i + 0.5) / 4 * Math.PI; return [at[0] - f * r[0], at[1] + q * r[1] * Math.cos(a), at[2] + q * r[2] * Math.sin(a)]; })), k, k, k);
+export const lump = (s: Shape, at: V3, r: V3, k: typeof black) => s.tube([-0.98, -0.75, -0.3, 0.3, 0.75, 0.98].map((f) => Array.from({ length: 8 }, (_, i): V3 => { const q = Math.sqrt(1 - f * f), a = (i + 0.5) / 4 * Math.PI; return [at[0] - f * r[0], at[1] + q * r[1] * Math.cos(a), at[2] + q * r[2] * Math.sin(a)]; })), k, k, k);
 
 function body(): Piece {
   const s = new Shape(), sides: [Tri[], Tri[]] = [[], []], tops: Tri[] = [], ring = FRAMES.map((f) => Array.from({ length: SIDES }, (_, k) => onFrame(f, k / SIDES * Math.PI * 2)));

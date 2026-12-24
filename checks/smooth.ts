@@ -7,6 +7,7 @@ import { type V3, cross, unit } from '../src/sim/math';
 import { Chase } from '../src/game/chase';
 import { spitfire } from '../src/vehicles/spitfire';
 import { bf109 } from '../src/vehicles/bf109';
+import { fw190 } from '../src/vehicles/fw190';
 import { p47 } from '../src/vehicles/p47';
 let bad = 0; const deg = 57.2958, say = (ok: boolean, t: string) => { console.log(`  ${ok ? 'ok ' : 'BAD'} ${t}`); if (!ok) bad++; };
 const FPS = 120;
@@ -41,9 +42,9 @@ function fly(name: string, make: typeof spitfire, move: (t: number) => [number, 
   say(a <= most.roll && turns <= most.turns && b <= most.view && slam <= most.stick, `${name}: roll changes at ${a.toFixed(0)} deg/s2, reverses ${turns} times, shakes ${(shake(p, FPS, 3) * deg).toFixed(2)} deg/s; view changes at ${b.toFixed(0)} deg/s2, shakes ${(shake(view.map((v) => Math.hypot(...v)), FPS, 3) * deg).toFixed(2)}; stick at ${slam.toFixed(1)}/s; nose ${(off[off.length - 1] * deg).toFixed(1)} deg off at the end`);
 }
 // the first prototype, which felt sharp: roll 146 to 425, view 103 to 1110, stick 17 to 106 on the same movements
-const any: Limits = { roll: 330, turns: 5, view: 850, stick: 6 }, calm: Limits = { roll: 90, turns: 0, view: 40, stick: 4 };
-for (const make of [spitfire, bf109, p47]) {
-  const n = make().name;
+const usual: Limits = { roll: 330, turns: 5, view: 850, stick: 6 }, calm: Limits = { roll: 90, turns: 0, view: 40, stick: 4 };
+for (const make of [spitfire, bf109, fw190, p47]) {
+  const n = make().name, any = make === fw190 ? { ...usual, roll: 350 } : usual; // it has half as much aileron again as the others
   fly(`${n}, holding still`, make, hand([], 0.6), 6, calm);
   fly(`${n}, small corrections`, make, hand([[0.3, 28, -6, 0.2], [1.1, -40, 8, 0.25], [2, 22, 10, 0.2], [2.8, -14, -12, 0.2], [3.5, 30, 0, 0.25]], 0.5), 6, any);
   fly(`${n}, following a target`, make, hand([], 0.5, (t) => [180 * Math.sin(t * 1.1), 60 * Math.sin(t * 1.7)]), 9, any);

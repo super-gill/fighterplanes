@@ -1,25 +1,25 @@
 # What limits these aircraft
 
-Spitfire LF Mk IX (full span, Merlin 66, +18 lb) and Bf 109 G-6 (spring 1943, DB 605 A, no gun pods).
+Spitfire LF Mk IX (full span, Merlin 66, +18 lb), Bf 109 G-6 (spring 1943, DB 605 A, no gun pods) and Fw 190 A-5 (early 1943, BMW 801 D-2, four 20 mm, no rack).
 
 **Grade:** *published* was read in the document itself, or in a transcription or tables taken straight from it. *Quoted* is second hand, usually a forum post naming a document. *War Thunder* is that game's own figure for the same aircraft, used where no real one was found (Jason's choice). *Estimated* has no source, or a different aircraft's.
 **State:** *in* works in the game, *data* is stored in `src/vehicles/book.ts` and warned about, and breaks nothing by itself, *partly* and *not yet* say what they say.
 
 ## Airframe (what bends and breaks is in [damage.md](damage.md))
 
-| Limit | Spitfire | Bf 109 | State |
-|---|---|---|---|
-| Safe diving speed, indicated | 450 mph to 20,000 ft, 430 to 25,000, 390 to 30,000, 340 to 35,000, then 310. Published [1] | 750 km/h to 3 km, 700 at 5, 575 at 7, 450 at 9, 400 at 11. Quoted [2] | data |
-| Design load | about 8.2 g at 2,812 kg, 6.9 at 3,359 kg. Estimated from the failing load over 1.5 | 6.2 g at 3,100 kg, early G-6; 7 once strengthened. Quoted [3] | data |
-| Load where the wing fails | 12.3 and 13 g in two tests of early wings, about 10.3 g at our weight. Quoted [4]. War Thunder agrees: about 10 [12] | about 13 g. War Thunder [12] | in, and the wing bends for good from 80% of it |
-| The same, pushing | about -5 g. War Thunder [12] | about -6 g. War Thunder [12] | in |
-| Flaps | 160 mph. Published [1] | combat 438, take-off 409, landing 260 km/h. War Thunder [12] | warned about, and flaps are blown back |
-| Wheels down | 160 mph. Published [1] | 360 km/h. War Thunder [12] | in: torn off at about 1.5 times that speed (estimated) |
-| Yaw and aileron in a dive | not found | both named as overstressing the wing. Quoted [2] | in: strips twist the wing, ailerons add to it |
-| Flutter, parts torn off | not found | F W.Nr. 9228: aileron overbalance at about 850 to 890 km/h true. Quoted | in, from War Thunder's speeds: see [damage.md](damage.md) |
-| Undercarriage at touchdown | not found | not found | partly: legs give way at about 6 m/s of sink (Spitfire), 5 (109) |
+| Limit | Spitfire | Bf 109 | Fw 190 A-5 | State |
+|---|---|---|---|---|
+| Safe diving speed, indicated | 450 mph to 20,000 ft, 430 to 25,000, 390 to 30,000, 340 to 35,000, then 310. Published [1] | 750 km/h to 3 km, 700 at 5, 575 at 7, 450 at 9, 400 at 11. Quoted [2] | 750 km/h to 3 km, 686 to 4.9, 579 to 7.9, then 494. Quoted [20]; the last step is worked out from Mach 0.79, the most W.Nr. 0022 reached [21] | data |
+| Design load | about 8.2 g at 2,812 kg, 6.9 at 3,359 kg. Estimated from the failing load over 1.5 | 6.2 g at 3,100 kg, early G-6; 7 once strengthened. Quoted [3] | 7.2 g at 4,000 kg. Estimated from the failing load over 1.8 | data |
+| Load where the wing fails | 12.3 and 13 g in two tests of early wings, about 10.3 g at our weight. Quoted [4]. War Thunder agrees: about 10 [12] | about 13 g. War Thunder [12] | about 13 g. War Thunder [22] | in, and the wing bends for good from 80% of it |
+| The same, pushing | about -5 g. War Thunder [12] | about -6 g. War Thunder [12] | about -7 g. War Thunder [22] | in |
+| Flaps | 160 mph. Published [1] | combat 438, take-off 409, landing 260 km/h. War Thunder [12] | take-off 700, landing 310 km/h. War Thunder [22] | warned about, and flaps are blown back |
+| Wheels down | 160 mph. Published [1] | 360 km/h. War Thunder [12] | 310 km/h. War Thunder [22] | in: torn off at about 1.5 times that speed (estimated) |
+| Yaw and aileron in a dive | not found | both named as overstressing the wing. Quoted [2] | not found | in: strips twist the wing, ailerons add to it |
+| Flutter, parts torn off | not found | F W.Nr. 9228: aileron overbalance at about 850 to 890 km/h true. Quoted | not found | in, from War Thunder's speeds: see [damage.md](damage.md) |
+| Undercarriage at touchdown | not found | not found | not found | partly: legs give way at about 6 m/s of sink (Spitfire), 5 (109); not worked out for the Fw 190 |
 
-In the sim a full power dive from 9 km reaches Mach 0.83 (Spitfire) and 0.81 (109). Past the safe speeds the ailerons flutter off, at about 810 and 830 km/h indicated: see [damage.md](damage.md).
+In the sim a full power dive from 9 km reaches Mach 0.83 (Spitfire) and 0.81 (109). Past the safe speeds the ailerons flutter off, at about 810, 830 and 950 km/h indicated (Fw 190 last): see [damage.md](damage.md).
 
 ## High speed
 
@@ -44,15 +44,17 @@ War Thunder has the 109's elevator at its best up to 450 km/h [16]; ours starts 
 
 ## Engine
 
-| Limit | Spitfire | Bf 109 | State |
-|---|---|---|---|
-| Full power | 5 minutes, 3,000 rpm, +18 lb. Published [1][5] | 3 minutes, 2,800 rpm, 1.42 ata, by an order of 28 May 1943. Quoted [6]. Before that it was blocked | in |
-| Next step down | 1 hour, 2,850 rpm, +12 lb. Published [1] | 30 minutes, 2,600 rpm, 1.3 ata. Quoted (IL-2) | longer than a flight, not modelled |
-| Over-revving | 3,150 rpm for 20 s. Published [5] | 3,000 rpm. Estimated | in |
-| Coolant | 135 C. Published [1][5] | 115 C. Quoted (IL-2); the sim uses 125 | in |
-| Cold engine | 60 C coolant and 15 C oil before take-off. Published [1] | not found | not yet |
+| Limit | Spitfire | Bf 109 | Fw 190 A-5 | State |
+|---|---|---|---|---|
+| Full power | 5 minutes, 3,000 rpm, +18 lb. Published [1][5] | 3 minutes, 2,800 rpm, 1.42 ata, by an order of 28 May 1943. Quoted [6]. Before that it was blocked | 3 minutes, 2,700 rpm, 1.42 ata. Published [23] | in |
+| Next step down | 1 hour, 2,850 rpm, +12 lb. Published [1] | 30 minutes, 2,600 rpm, 1.3 ata. Quoted (IL-2) | 30 minutes, 2,400 rpm, 1.32 ata. Published [23] | longer than a flight, not modelled |
+| Over-revving | 3,150 rpm for 20 s. Published [5] | 3,000 rpm. Estimated | 2,900 rpm. Estimated | in |
+| Coolant | 135 C. Published [1][5] | 115 C. Quoted (IL-2); the sim uses 125 | none: cylinder heads 180 C in normal use, 220 at most. Quoted; the sim wears the engine above 225 | in |
+| Cold engine | 60 C coolant and 15 C oil before take-off. Published [1] | not found | not found | not yet |
 
 War Thunder publishes no wear rates or inverted times that could be found, so ours stay estimates. What running past a time limit costs: 3% of power a minute, for good. The clock counts power, not lever, because BS.543 climbed to 36,000 ft at full throttle in its trial without tiring.
+
+The Fw 190's engine is cooled by air. Cooling comes from the flow past the cylinders and the fan behind the airscrew, by the rule in NACA report 612, so it runs hottest slow and at full power. The sim gives about 160 C in level flight and 190 in a climb at emergency power. The shape of the rule is published; how much air the fan gives is an estimate set so that these come out near the quoted 180.
 
 ## Negative G
 
@@ -65,7 +67,8 @@ Each supply is drawn from the bottom of a vessel. When load stops holding the li
 | **Spitfire LF Mk IX**, Merlin 66 | pressure carburettor | carries on [7] | oil 10 s (from the P-51), fuel 15 s, coolant 20 s: last two estimated |
 | P-51, Packard Merlin | pressure carburettor | carries on | 10 s, for loss of oil pressure. Quoted from its manual [8] |
 | **Bf 109 G-6**, DB 605 A | direct injection | carries on [7] | fuel about 10 s, quoted; oil 10 s and coolant 20 s, estimated |
-| Fw 190 A, BMW 801; La-5FN, ASh-82FN | direct injection | carries on. General knowledge, not checked | not found |
+| **Fw 190 A-5**, BMW 801 D-2 | direct injection | carries on. General knowledge, not checked | fuel 10 s and oil 10 s, both estimated |
+| La-5FN, ASh-82FN | direct injection | carries on. General knowledge, not checked | not found |
 | A6M Zero | float carburettor | "The engine will not run under any conditions of negative acceleration, inverted, or in a steep skid." Published [9] | no |
 
 `checks/strain.ts` flies the Spitfire with an early float carburettor as well, to show it cuts and recovers.
@@ -108,3 +111,7 @@ Guns jamming under G or freezing; gyro gunsight and instruments toppling; canopy
 17. il2sturmovik.com, dev blog 228
 18. US Air Force pamphlet 11-419, 1.3.5 and 1.4.1
 19. Bibliography of wartime acceleration research, DTIC ADA955241: Stewart (FPRC 176) and Rushmer (CAM 234)
+20. Limits of the Fw 190 A as posted on forums: 466, 426 and 360 mph, stepping at 10,000 and 16,000 ft and ending at 26,000
+21. Focke-Wulf dive trial of W.Nr. 0022, 24 September 1943: wwiiaircraftperformance.org/fw190/fw190-0022-dive.html
+22. War Thunder's figures for the Fw 190 A-5. Weights are not stated, taken as 4,000 kg
+23. Focke-Wulf's handbook for the A-5 and A-6, D.(Luft)T.2190

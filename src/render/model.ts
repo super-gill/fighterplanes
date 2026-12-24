@@ -11,11 +11,12 @@ import type { Blueprint } from '../sim/parts';
 import { Shape, type Kit, type Hinged, type Slide } from './kit';
 import { spitfire } from './spitfire';
 import { bf109 } from './bf109';
+import { fw190 } from './fw190';
 import { p47 } from './p47';
 import { Holes } from './holes';
 import { Heap, rend, Rip, type Loose } from './torn';
 
-const KITS: Record<string, (plan: Blueprint) => Kit> = { 'Spitfire LF Mk IX': spitfire, 'Bf 109 G-6': bf109, 'P-47D-10': p47 };
+const KITS: Record<string, (plan: Blueprint) => Kit> = { 'Spitfire LF Mk IX': spitfire, 'Bf 109 G-6': bf109, 'Fw 190 A-5': fw190, 'P-47D-10': p47 };
 
 const skin = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide });
 const glass = new THREE.MeshPhongMaterial({ color: 0x9fc4d4, transparent: true, opacity: 0.45, flatShading: true, shininess: 90, side: THREE.DoubleSide });

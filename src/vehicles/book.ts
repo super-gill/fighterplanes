@@ -34,6 +34,15 @@ export const bf109Book: Book = {
   fails: { grade: 'borrowed', source: 'wiki.warthunder.com/unit/bf-109g-6, weight not stated, taken as 3,100 kg. The design load times the 1.8 a poster on secretprojects.co.uk remembers for German fighters would be 11.2', g: 13, kg: 3100 },
   failsDown: { grade: 'borrowed', source: 'wiki.warthunder.com/unit/bf-109g-6, weight not stated, taken as 3,100 kg', g: 6, kg: 3100 },
 };
+const WT190 = 'wiki.warthunder.com, page of the Fw 190 A-5';
+export const fw190Book: Book = {
+  dive: { grade: 'quoted', source: 'limits of the Fw 190 A as posted on forums: 466 mph indicated to 10,000 ft, 426 to 16,000, 360 to 26,000. Above that worked out for Mach 0.79, the most W.Nr. 0022 reached in its dive trials of September 1943', steps: true, rows: [[3048, 750], [4877, 686], [7925, 579], [20000, 494]] },
+  flaps: { grade: 'borrowed', source: WT190 + ': take-off, landing', rows: [[0.25, 700], [1, 310]] },
+  wheels: { grade: 'borrowed', source: WT190, kmh: 310 },
+  safe: { grade: 'estimated', source: 'the failing load below over 1.8, the factor a poster on secretprojects.co.uk remembers for German fighters', g: 7.2, kg: 4000 },
+  fails: { grade: 'borrowed', source: WT190 + ', weight not stated, taken as 4,000 kg', g: 13, kg: 4000 },
+  failsDown: { grade: 'borrowed', source: WT190 + ', weight not stated, taken as 4,000 kg', g: 7, kg: 4000 },
+};
 const REPUBLIC = 'P-47 pilot\'s handbook, as given in A2A Simulations\' manual';
 export const p47Book: Book = {
   dive: { grade: 'quoted', source: REPUBLIC + ': 500 mph, and never over 400 mph above 25,000 ft', steps: true, rows: [[7620, 805], [20000, 644]] },
