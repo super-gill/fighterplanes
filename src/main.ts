@@ -17,7 +17,7 @@ import { Chase } from './game/chase';
 import { Mouse } from './game/mouse';
 import { Hud, type Tag } from './game/hud';
 import { Sound } from './game/sound';
-import { cues, QUIET } from './game/cues';
+import { cues, rattling, QUIET } from './game/cues';
 import { Advice, line, words, damage } from './game/advice';
 import { finished } from './sim/fate';
 import { ended } from './game/ends';
@@ -53,7 +53,7 @@ const view = new View($<HTMLCanvasElement>('gl')), hud = new Hud($<HTMLCanvasEle
 /** what the enemy flies: an id from the list, or nothing for one of each in turn */
 let foe = '';
 let craft: (typeof CRAFT)[number] = CRAFT[0], scene: (typeof SCENES)[number] = SCENES[0], preset = 0, playing = false, miles = false, full = false;
-let w: World, me: Machine, hands: Instructor, pilots: Pilot[] = [], seat: Pilot, names = new Map<Machine, Tag>(), flap = 0, stick: [number, number] = [0, 0], notes: { t: number; s: string }[] = [], tick = 0, over = 0, banner: [string, string] | undefined, lastHit = new Map<Machine, Machine>(), downed = new Set<Machine>(), nearView = false, fade = 0, cause = '', bump = 0, trail: V3 | null = null, stall = 0, probing = false;
+let w: World, me: Machine, hands: Instructor, pilots: Pilot[] = [], seat: Pilot, names = new Map<Machine, Tag>(), flap = 0, stick: [number, number] = [0, 0], notes: { t: number; s: string }[] = [], tick = 0, over = 0, banner: [string, string] | undefined, lastHit = new Map<Machine, Machine>(), /** who ran into whom last, and when */ crashed = new Map<Machine, { by: Machine; t: number }>(), downed = new Set<Machine>(), nearView = false, fade = 0, cause = '', bump = 0, trail: V3 | null = null, stall = 0, probing = false;
 /** the flights since the page was opened, newest first: one that went wrong is still there after starting again */
 let diary: Diary, flights: Flight[] = [], marks = 0, shown = 0, remark = false;
 /** the moment now, between ticks, on the clock of the sim */
@@ -66,7 +66,7 @@ const save = () => { try { localStorage.setItem('fighterplanes', JSON.stringify(
 const note = (s: string) => { notes.unshift({ t: 7, s }); notes.length = Math.min(notes.length, 7); };
 
 function setUp() {
-  const seed = (Math.random() * 1e9) | 0; w = new World(land, seed); marks = 0; pilots = []; names = new Map(); lastHit = new Map(); downed = new Set(); notes = []; advice.reset(); cause = ''; over = 0; banner = undefined; tick = 0; flap = 0; stick = [0, 0]; trail = null; stall = 0; view.clear();
+  const seed = (Math.random() * 1e9) | 0; w = new World(land, seed); marks = 0; pilots = []; names = new Map(); lastHit = new Map(); crashed = new Map(); downed = new Set(); notes = []; advice.reset(); cause = ''; over = 0; banner = undefined; tick = 0; flap = 0; stick = [0, 0]; trail = null; stall = 0; view.clear();
   const wheels = craft.id === 'truck', side = craft.side, skill = +$<HTMLInputElement>('skill').value;
   const put = (make: () => Blueprint, pos: V3, heading: number, speed: number, s: number, name: string) => {
     const m = new Machine(make(), pos, attitude(heading), [Math.cos(heading) * speed, 0, Math.sin(heading) * speed]).vary(w.random);
@@ -110,17 +110,20 @@ function control(dt: number) {
 function events() {
   for (const e of w.events) {
     view.see(e);
-    if (e.type === 'hit') { lastHit.set(e.who, e.by); if (e.who === me) sound.bang(0.5, 900, 0.12); else if (e.by === me && e.blast) sound.bang(0.14, 2400, 0.05); }
+    if (e.type === 'hit') { lastHit.set(e.who, e.by); crashed.delete(e.who); /* what brings it down from here on is the hit */ if (e.who === me) sound.bang(0.5, 900, 0.12); else if (e.by === me && e.blast) sound.bang(0.14, 2400, 0.05); }
     if (e.type === 'wreck') { const far = e.who === me ? 0 : Math.hypot(...sub(e.pos, me.pos)); if (far < 3000) sound.bang(0.9 / (1 + far / 250), 260 + 500 / (1 + far / 200), 1.4); }
+    if (e.type === 'clash') { crashed.set(e.who, { by: e.by, t: w.time }); crashed.set(e.by, { by: e.who, t: w.time }); const mine = e.who === me || e.by === me, far = mine ? 0 : Math.hypot(...sub(e.pos, me.pos)); if (far < 2000) sound.bang(clamp(e.fast / 60, 0.15, 0.9) / (1 + far / 150), 700, 0.5); if (mine) { const o = names.get(e.who === me ? e.by : e.who); note(`Collided with ${o?.name ?? 'something'}`); } }
+    if (e.type === 'nick' && e.who === me) sound.bang(Math.min(0.5, 0.12 + 3 * e.lost), 1900, 0.09);
     if (e.type === 'break' && e.who === me && !downed.has(me) && e.part.hp && !e.part.parent) note(`${e.part.id[0].toUpperCase()}${e.part.id.slice(1)} ${e.off ? 'gone' : 'knocked out'}`);
     if (e.type === 'shed' && e.who === me && !downed.has(me)) sound.bang(0.4, 500, 0.2);
   }
   w.events.length = 0;
   for (const m of w.machines) { const q = pilots.find((k) => k.m === m), end = downed.has(m) || (!m.foils.length && !m.wrecked) ? '' : ended(q?.left || finished(m) || (m.brainless ? 'crew' : '')); if (!end) continue;
-    diary.mark('down', { who: m, end: q?.left || finished(m) || 'crew', by: lastHit.get(m) }); downed.add(m); const by = lastHit.get(m), a = names.get(m)!, b = by && names.get(by); if (m === me) cause = `${end[0].toUpperCase()}${end.slice(1)}`; note(b ? `${b.name} shot down ${a.name}: ${end}` : `${a.name} went down: ${end}`); if (q && q !== seat) m.abandon();
+    diary.mark('down', { who: m, end: q?.left || finished(m) || 'crew', by: lastHit.get(m) }); downed.add(m); const ram = crashed.get(m), into = ram && w.time - ram.t < 5 ? ram.by : undefined, by = into ? undefined : lastHit.get(m), a = names.get(m)!, b = by && names.get(by); if (into) { if (m === me) cause = `Collided with ${names.get(into)?.name ?? 'something'}`; note(`${a.name} went down after colliding with ${into === me ? 'you' : names.get(into)?.name ?? 'something'}: ${end}`); if (q && q !== seat) m.abandon(); continue; } if (m === me) cause = `${end[0].toUpperCase()}${end.slice(1)}`; note(b ? `${b.name} shot down ${a.name}: ${end}` : `${a.name} went down: ${end}`); if (q && q !== seat) m.abandon();
   }
+  if (banner?.[0] === 'Sky is clear' && downed.has(me) && cause.startsWith('Collided')) banner = undefined; // taking the last one along is no clear sky
   if (!banner && scene.foes && craft.id !== 'truck') {
-    if (downed.has(me)) banner = [lastHit.has(me) ? 'Shot down' : 'Crashed', `${cause ? cause + '. ' : ''}R to go again, J for what happened, Esc for the menu`]; else if (pilots.every((p) => p.side === seat.side || downed.has(p.m))) banner = ['Sky is clear', 'R to go again, J for what happened, Esc for the menu'];
+    if (downed.has(me)) banner = [cause.startsWith('Collided') ? 'Collision' : lastHit.has(me) ? 'Shot down' : 'Crashed', `${cause ? cause + '. ' : ''}R to go again, J for what happened, Esc for the menu`]; else if (pilots.every((p) => p.side === seat.side || downed.has(p.m))) banner = ['Sky is clear', 'R to go again, J for what happened, Esc for the menu'];
   } else if (!banner && downed.has(me)) banner = ['Crashed', `${cause ? cause + '. ' : ''}R to go again, J for what happened, Esc for the menu`];
 }
 
@@ -142,6 +145,8 @@ function frame(real: number, budget = 4) {
   const edge = wheels ? 0 : clamp((me.alpha / hands.touch.most - 0.86) / 0.2, 0, 1) * Math.min(1, me.q̄ / 2500); stall += (edge - stall) * (1 - Math.exp(-dt * 8));
   // and a surface about to tear itself off shakes the whole aircraft, faster and harder
   const loose = Math.max(0, ...me.foils.flatMap((f) => f.hinges.map((h) => h.shake))); if (loose > 0.02) { const t = w.time + over, a = (nearView ? 0.02 : 0.09) * Math.min(1, 0.3 + loose); eye = add(eye, [0, a * Math.sin(t * 113), a * Math.sin(t * 131 + 1)]); }
+  // blades of different length pull the nose round with them: small and quick, and only the eye moves, so the aim stays where it is
+  const rattle = rattling(me); if (rattle > 0) { const t = w.time + over, a = rattle * (nearView ? 0.012 : 0.045); eye = add(eye, [0, a * Math.sin(t * 127), a * Math.cos(t * 119)]); }
   if (stall > 0.01) { const t = w.time + over, a = stall * (nearView ? 0.012 : 0.05); eye = add(eye, [0.4 * a * Math.sin(t * 61), a * (Math.sin(t * 73) + 0.5 * Math.sin(t * 97 + 1)), 0.4 * a * Math.sin(t * 67 + 2)]); }
   view.draw(w, eye, look, up, chase.fov, at, dt, over, budget); const t2 = performance.now();
   if (remark) { remark = false; for (const e of diary.rec.flight.entries) if (e.type === 'hit') view.mark({ ...e, who: w.machines[e.who!] } as never); } // a replay cleared the drawn aircraft away: put the holes back

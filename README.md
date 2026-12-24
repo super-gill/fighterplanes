@@ -90,6 +90,10 @@ Speeds and loads not to be exceeded are in `src/vehicles/book.ts`. `strain` chec
 
 What is left after hitting the ground follows from the blow: the speed into the ground with the weight behind it, and the grip on the ground over the speed along it. Past what the structure can take in (`takes` in the plan) nothing is left; the engine says so once (`wreck`) and the machine is no longer there. Short of that it breaks part by part, stays down and slides to a stop. [docs/damage.md](docs/damage.md) has the figures and sources, `crash` checks it.
 
+## Collisions
+
+Machines are followed part by part: where a part of one is in the same place as a part of another, both are crushed against each other (`src/sim/clash.ts`). The force is what crushes the structure plus the weight stopped every second times its speed, as measured when an F-4 was flown into concrete. It acts where they touch, breaks what is there, and past `takes` leaves nothing. A turning airscrew cuts what it meets and loses the ends of its blades, in the air or on the ground; blades of unequal length then shake the aircraft and wear out the engine, less so with the throttle back. [docs/damage.md](docs/damage.md) has the figures and sources, `collide` checks it.
+
 ## Known gaps
 
 - Measured climbs of the 109 disagree with each other: W.Nr. 16 476 with gun pods climbs about 15% worse than ours, a Finnish G-2 about 12% better. They are shown, not judged.

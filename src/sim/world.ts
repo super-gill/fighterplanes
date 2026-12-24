@@ -1,9 +1,10 @@
 /** Everything that moves, stepped at a fixed rate. Same start and same inputs always give the same result. */
-import { type V3, add, sub, mul, dot, len, dice } from './math';
+import { type V3, sub, dot, len, dice } from './math';
 import { airAt, RHO0, G, type Air } from './air';
 import { Machine, type Ground, type Shot, type SimEvent, type Surroundings } from './machine';
 import type { Launcher, Round as Kind } from './parts';
 import { strike } from './harm';
+import { Clashes } from './clash';
 
 export interface Round { from: Machine; kind: Kind; /** m/s it left at */ speed: number; pos: V3; was: V3; vel: V3; age: number }
 
@@ -27,7 +28,7 @@ export function coast(r: Round, dt: number, air: Air) {
 export class World implements Surroundings {
   machines: Machine[] = []; rounds: Round[] = []; shots: Shot[] = []; events: SimEvent[] = [];
   watcher?: Watcher; time = 0; random: () => number; breeze: V3 = [0, 0, 0];
-  private air: Air = { rho: RHO0, p: 0, T: 0, a: 0 };
+  readonly clashes = new Clashes(); private air: Air = { rho: RHO0, p: 0, T: 0, a: 0 };
   constructor(readonly ground: Ground, seed = 1) { this.random = dice(seed); }
   wind(p: V3): V3 { void p; return this.breeze; }
 
@@ -35,7 +36,7 @@ export class World implements Surroundings {
   step() {
     const dt = 1 / RATE; this.time += dt;
     for (const m of this.machines) if (m.awake) m.step(dt, this);
-    this.bump(dt);
+    this.clashes.step(this.machines, dt, this.time, this);
     for (const s of this.shots) { const r: Round = { from: s.from, kind: s.round, speed: s.round.speed ?? s.launcher.speed, pos: s.pos, was: [...s.pos], vel: s.vel, age: 0 }; this.rounds.push(r); this.watcher?.fired(r, s.launcher); }
     this.shots.length = 0;
     this.fly(dt); this.watcher?.tick(this);
@@ -58,20 +59,5 @@ export class World implements Surroundings {
       this.rounds[keep++] = r;
     }
     this.rounds.length = keep;
-  }
-
-  /** Two machines in the same place: push apart and break what met. */
-  private bump(dt: number) {
-    const ms = this.machines;
-    for (let i = 0; i < ms.length; i++) for (let j = i + 1; j < ms.length; j++) {
-      const a = ms[i], b = ms[j]; if (!a.awake || !b.awake) continue; const d = sub(b.pos, a.pos), D = dot(d, d);
-      if (D > 49 || D < 0.01) continue;
-      const l = Math.sqrt(D), n = mul(d, 1 / l), closing = dot(sub(a.vel, b.vel), n);
-      if (l > 4.5 || closing < 0) continue;
-      const J = closing * 0.6 / (1 / a.mass + 1 / b.mass);
-      a.vel = sub(a.vel, mul(n, J / a.mass)); b.vel = add(b.vel, mul(n, J / b.mass));
-      if (closing > 6) { const mid = mul(add(a.pos, b.pos), 0.5); for (const m of [a, b]) m.plan.parts.forEach((p, i) => { const q = len(sub(m.place((p.zone ?? p).at), mid)); if (q < 1.6) m.hurt(i, closing * 6 * (1 - q / 1.6), this); }); }
-    }
-    void dt;
   }
 }
