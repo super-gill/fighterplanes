@@ -27,10 +27,13 @@ export class Instructor {
   readonly touch: Touch;
   /** g the pilot is willing to pull and push */
   gMost = 8; gLeast = -3;
+  /** sideslip it will hold for a pilot standing on the rudder, radians */
+  slipMost = 0.33;
   /** share of the stalling angle it will use */
   edge = 0.93;
   /** how fast the aim itself is moving, body axes, smoothed */
   private sweep: V3 = [0, 0, 0]; private last: V3 | null = null;
+  private skid = false; private yawing = false;
   private iq = 0; private ip = 0; private ir = 0;
   constructor(readonly m: Machine) { this.touch = learn(m.plan); }
   reset() { this.last = null; this.iq = this.ip = this.ir = 0; }
@@ -38,6 +41,11 @@ export class Instructor {
   /** aim is a world direction. Keys override one axis each while held. */
   fly(dt: number, aim: V3, keys: Keys) {
     const m = this.m, t = this.touch, V = Math.max(m.speed, 25), R = m.R, w = m.omega, q = Math.max(m.q̄, 350);
+    // rudder held near the aim is a wish to skid: keep the wings level and the height of the nose, and do not pull it back sideways
+    const flatNose = Math.hypot(R[0], R[6]), flatAim = Math.hypot(aim[0], aim[2]);
+    if (!keys.yaw) this.skid = false; else if (!this.yawing) this.skid = aim[0] * R[0] + aim[1] * R[3] + aim[2] * R[6] > 0.94 && flatNose > 0.3;
+    this.yawing = !!keys.yaw;
+    if (this.skid) { aim = [R[0] / flatNose * flatAim, aim[1], R[6] / flatNose * flatAim]; this.last = null; }
     const e = toBody(R, aim), side = Math.hypot(e[1], e[2]), off = Math.atan2(side, e[0]);
     const ey = side > 1e-6 ? off * e[1] / side : 0, ez = side > 1e-6 ? off * e[2] / side : 0;
     const up: V3 = [R[3], R[4], R[5]]; // world up in body axes
@@ -50,8 +58,9 @@ export class Instructor {
     const close = Math.exp(-off * off / 0.02);
 
     // which way should the lift point: turn towards the aim, and hold the weight
-    const fine = off * off / (off * off + 0.012); // small sideways errors are the rudder's job
-    let ay = V * (2.0 * ey + this.sweep[2] * close), az = V * (2.0 * ez * fine - this.sweep[1] * close);
+    // small sideways errors are the rudder's job at once; the wings then bring the path round after the nose
+    const near = Math.exp(-(off * off) / 0.03), ep = ez - m.beta * near * (this.skid || ground ? 0 : 1), way = off * off + ep * ep, fine = way / (way + 0.004);
+    let ay = V * (2.0 * ey + this.sweep[2] * close), az = V * (2.0 * ep * fine - this.sweep[1] * close);
     if (off < 0.5) { // close to the aim push rather than roll over
       const level = Math.hypot(up[1], up[2]) || 1, d = (ay * up[1] + az * up[2]) / level, least = -0.75 * G * level;
       if (d < least) { ay += (least - d) * up[1] / level; az += (least - d) * up[2] / level; }
@@ -67,8 +76,7 @@ export class Instructor {
     if (keys.pitch) qWant = keys.pitch * 9;
     const hi = Math.min(path + 5 * (t.most * this.edge - m.alpha), (this.gMost * G - G * up[1]) / V), lo = Math.max(path + 5 * (t.least * 0.85 - m.alpha), (this.gLeast * G - G * up[1]) / V);
     qWant = clamp(qWant, lo, hi);
-    const near = Math.exp(-(off * off) / 0.03);
-    const rWant = -drift - 3.5 * m.beta - 1.6 * ez * near + 0.5 * this.sweep[1] * close;
+    const rWant = -drift - (3.5 - 2.7 * near) * m.beta - 5 * clamp(ez, -0.1, 0.1) * near + 0.5 * this.sweep[1] * close;
 
     const i = m.inputs;
     const drive = (want: number, is: number, kp: number, ki: number, power: number, sum: number): [number, number] => {
@@ -81,7 +89,11 @@ export class Instructor {
     // slow on the ground the rudder does little, so steer with one brake at a time
     const foot = ground && m.speed < 32 && m.speed > 1 ? (keys.yaw || clamp(ez * 5 + w[1] * 4, -1, 1)) * (keys.yaw ? 0.6 : 0.5) : 0;
     i.brakeR = Math.max(0, foot); i.brakeL = Math.max(0, -foot);
-    if (keys.yaw) { i.yaw = keys.yaw; this.ir *= 1 - dt * 3; } else if (ground) { i.yaw = clamp(ez * 5 + w[1] * 4 + this.ir, -1, 1); this.ir = clamp(this.ir + ez * 1.5 * dt, -0.6, 0.6); } else [i.yaw, this.ir] = drive(rWant, w[1], 6, 8, t.yaw * q, this.ir);
+    if (keys.yaw) {
+      // all of the rudder until the slip is about as much as the ailerons can hold level, then only enough to keep it there
+      const slip = -m.beta * keys.yaw, rate = -w[1] * keys.yaw;
+      i.yaw = ground ? keys.yaw : keys.yaw * clamp((this.slipMost * clamp(1.25 - 2.5 * Math.abs(up[2]), 0.25, 1) - slip - rate * 0.3) * 9, -0.2, 1); this.ir *= 1 - dt * 3;
+    } else if (ground) { i.yaw = clamp(ez * 5 + w[1] * 4 + this.ir, -1, 1); this.ir = clamp(this.ir + ez * 1.5 * dt, -0.6, 0.6); } else [i.yaw, this.ir] = drive(rWant, w[1], 6, 8, t.yaw * q, this.ir);
   }
 }
 /** Direction the nose points, in the world. */

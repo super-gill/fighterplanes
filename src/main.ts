@@ -101,7 +101,7 @@ function frame(real: number, budget = 4) {
   const [look, up] = chase.eye(), at = add(me.pos, mul(me.vel, over)); let eye: V3;
   if (nearView && !wheels) eye = me.place([2.2, 0.75, 0]); else { const back = (wheels ? 9 : 15.5), high = wheels ? 2.4 : 2.9; eye = add(sub(at, mul(look, back)), mul(up, high)); }
   eye[1] = Math.max(eye[1], land.height(eye[0], eye[2]) + 1.4); if (nearView) eye = add(eye, mul(me.vel, over));
-  const shake = Math.max(0, me.alpha - 0.185) * Math.min(1, me.q̄ / 3000); if (shake > 0) eye = add(eye, [(Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake]);
+  const shake = Math.max(0, me.alpha - 0.205) * Math.min(1, me.q̄ / 3000); if (shake > 0) eye = add(eye, [(Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake]);
   view.draw(w, eye, look, up, chase.fov, at, dt, over, budget);
   const firing = me.launchers.some((l) => me.inputs[l.part.trigger] > 0.5 && me.stores[l.part.store] >= 1 && l.part.round.size > 1) ? 2 : me.launchers.some((l) => me.inputs[l.part.trigger] > 0.5 && me.stores[l.part.store] >= 1) ? 1 : 0; sound.update(me, firing, dt, !playing);
   const ground = me.pos[1] - land.height(me.pos[0], me.pos[2]); let status = '';

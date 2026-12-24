@@ -4,7 +4,8 @@
  *
  * Measured or published: span, area, chord at root (100 in), sections (2213 root, 2209 tip), +2 to -0.5 degrees twist,
  * weights, engine power and heights, reduction gear, airscrew size, guns.
- * Estimated from drawings: tail areas and arms, where the weight sits, blade shape. Fitted to trials: drag areas, stall angles.
+ * From NACA's tests of a Va: fin 4.61 sq ft, rudder 8.38 sq ft hinged 22 ft 4 in behind the leading edge, 28 degrees of travel.
+ * Estimated from drawings: tailplane area and arm, where the weight sits, blade shape. Fitted to trials: drag areas, stall angles.
  */
 import type { Blueprint, Section } from '../sim/parts';
 import { DEG, HP, strip, wing } from './shape';
@@ -37,7 +38,7 @@ export function spitfire(fuel = 0.6): Blueprint {
       { id: 'flaps', input: 'flaps', rate: 0.6, maxQ: 3600 }, { id: 'gear', input: 'gear', rate: 0.16 }, { id: 'brake R', input: 'brakeR', rate: 5 }, { id: 'brake L', input: 'brakeL', rate: 5 },
     ],
     parts: [
-      { kind: 'lump', id: 'body', at: [-2.0, -0.12, 0], mass: 625, size: [6.4, 1.0, 0.7], drag: [0.182, 5.2, 4.6], volume: 3.0 },
+      { kind: 'lump', id: 'body', at: [-2.0, -0.12, 0], mass: 625, size: [6.4, 1.0, 0.7], drag: [0.182, 5.2, 4.6], volume: 2.0 },
       { kind: 'lump', id: 'radiators', at: [-0.7, -0.72, 0], mass: 150, size: [0.8, 0.25, 3], drag: [0.075, 0, 0], hp: 60 },
       { kind: 'motor', id: 'engine', at: [1.55, -0.05, 0], mass: 760, size: [1.9, 0.75, 0.6], hp: 130, shaft: 'crank', gear: 1 / gear, rated: 314.16,
         power: [
@@ -67,8 +68,8 @@ export function spitfire(fuel = 0.6): Blueprint {
         hinges: () => [{ on: 'elevator', up: -28 * DEG, down: 23 * DEG, tau: 0.58, stallGain: 0.5, drag: 0.03, cm: -0.6 }], mass: 42, hp: 70, parent: 'cables',
       }),
       ...[0, 1, 2].map((k) => strip({
-        id: `fin ${k + 1}`, group: 'fin', at: [-5.75 - 0.05 * k, 0.3 + 0.42 * k, 0], span: 0.42, chord: [1.35, 1.2, 0.85][k], up: [0, 0, 1], section: plain, mass: 11, hp: 70, parent: k ? `fin ${k}` : 'cables',
-        hinges: [{ on: 'rudder', up: -28 * DEG, down: 28 * DEG, tau: 0.6, stallGain: 0.5, drag: 0.03, cm: -0.6 }],
+        id: `fin ${k + 1}`, group: 'fin', at: [-6.05 - 0.03 * k, 0.3 + 0.42 * k, 0], span: 0.42, chord: [1.15, 1.0, 0.725][k], up: [0, 0, 1], section: plain, mass: 11, hp: 70, parent: k ? `fin ${k}` : 'cables',
+        hinges: [{ on: 'rudder', up: -28 * DEG, down: 28 * DEG, tau: 0.66, stallGain: 0.5, drag: 0.03, cm: -0.6 }],
       })),
       ...([1, -1] as const).flatMap((s) => [gun(s, 3.2, 1), gun(s, 3.75, 2), cannon(s)]),
       ...([1, -1] as const).map((s) => ({ kind: 'contact' as const, id: s > 0 ? 'wheel R' : 'wheel L', at: [0.42, -1.86, s * 0.87] as [number, number, number], k: 120000, c: 9000, travel: 0.25, grip: 0.75, roll: 0.025,

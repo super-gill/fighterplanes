@@ -23,6 +23,6 @@ Each wing is 16 strips. Every strip sheds a vortex, and each strip feels the was
 
 ## Known gaps
 
-- Tail sizes, weight distribution, blade shape and some drag areas are estimates, and drag and stalling angles were fitted to match trials. Some targets are figures published for another sim (IL-2), not original trial reports.
+- The 109 tail, both tailplanes, weight distribution, blade shape and some drag areas are estimates, and drag and stalling angles were fitted to match trials. Some targets are figures published for another sim (IL-2), not original trial reports.
 - Not modelled: buffeting loads, wing twist in detail, trim wheels, mixture, radiator flaps, fuel by tank, pilot blackout, wind and gusts, carburettor cut-out.
 - Damage is simple hit points per part. The vortex wake is fixed to the body, so deep stalls and spins are plausible, not validated.
