@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import type { World } from '../sim/world';
 import type { V3 } from '../sim/math';
 import type { Machine, SimEvent } from '../sim/machine';
-import { chance } from '../game/land';
+import { chance, land } from '../game/land';
 
 interface Puff { p: V3; v: V3; age: number; life: number; from: number; to: number; r: number; g: number; b: number; glow: boolean }
 interface Chip { p: V3; v: V3; spin: V3; age: number; s: V3; c: number }
@@ -21,6 +21,8 @@ function scrap() {
 export class Effects {
   readonly group = new THREE.Group();
   private puffs: Puff[] = []; private chips: Chip[] = []; private trail = new Map<Machine, number>();
+  /** where something came down for good, still smoking */
+  private pyres: { p: V3; left: number; wait: number; size: number }[] = [];
   private solid = this.many(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshLambertMaterial({ flatShading: true }), MOST);
   private glow = this.many(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshBasicMaterial({ fog: false }), 500);
   private streaks = this.many(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ fog: false }), 600);
@@ -28,7 +30,7 @@ export class Effects {
   private clouds = this.many(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0x6d7a88, flatShading: true }), CLOUDS);
 
   private many(g: THREE.BufferGeometry, m: THREE.Material, n: number) { const o = new THREE.InstancedMesh(g, m, n); o.frustumCulled = false; o.count = 0; o.setColorAt(0, C.set(1, 1, 1)); this.group.add(o); return o; }
-  clear() { this.puffs.length = 0; this.chips.length = 0; this.trail.clear(); }
+  clear() { this.puffs.length = 0; this.chips.length = 0; this.trail.clear(); this.pyres.length = 0; }
   puff(p: V3, v: V3, life: number, from: number, to: number, c: [number, number, number], glow = false) { if (this.puffs.length < MOST) this.puffs.push({ p: [...p], v: [...v], age: 0, life, from, to, r: c[0], g: c[1], b: c[2], glow }); }
 
   see(e: SimEvent) {
@@ -43,8 +45,21 @@ export class Effects {
       if (off || p.kind === 'motor') for (let i = 0; i < 2; i++) this.puff(e.pos, [e.vel[0] * 0.6 + j(8), e.vel[1] * 0.6 + j(8), e.vel[2] * 0.6 + j(8)], 0.9, 0.5, 1.8, [0.3, 0.29, 0.28]);
       // a tank that has burst while it burned, or anything that hits the ground with fuel in it
       const slow = e.who.touching ? 0.1 : 0.7; if (p.kind === 'lump' && p.holds && e.type === 'break' && (e.who.touching || e.who.burning)) for (let i = 0; i < 10; i++) { this.puff(e.pos, [e.vel[0] * slow + j(14), e.vel[1] * slow + 4 + j(14), e.vel[2] * slow + j(14)], 0.5 + Math.random() * 0.6, 1, 3.4, [1, 0.55 + j(0.3), 0.16], true); this.puff(e.pos, [e.vel[0] * slow * 0.6 + j(9), 5 + j(6), e.vel[2] * slow * 0.6 + j(9)], 3 + Math.random() * 3, 1.4, 6, [0.16, 0.155, 0.15]); }
-    } else if (e.type === 'ground') this.puff(e.pos, [j(2), 5, j(2)], 0.8, 0.4, e.blast ? 2.2 : 1.1, [0.55, 0.49, 0.38]);
+    } else if (e.type === 'wreck') this.crash(e.pos, e.vel, e.burns);
+    else if (e.type === 'ground') this.puff(e.pos, [j(2), 5, j(2)], 0.8, 0.4, e.blast ? 2.2 : 1.1, [0.55, 0.49, 0.38]);
     else if (Math.random() < 0.15) this.puff(e.pos, [e.who.vel[0] * 0.4, 2.5, e.who.vel[2] * 0.4], 1.1, 0.5, 2.4, [0.52, 0.46, 0.36]);
+  }
+  /** All of it at once: a flash, fire as big as the fuel that was left makes it, earth or water thrown up, and pieces going on the way it was going. */
+  private crash(p: V3, v: V3, burns: number) {
+    const j = (k: number) => (Math.random() - 0.5) * k, wet = land.firm(p[0], p[2]) === 0, big = Math.min(1.5, Math.cbrt(burns / 150)), on: V3 = [v[0] * 0.25, 0, v[2] * 0.25], from = (k: number): V3 => [p[0] + j(k), p[1] + 1 + Math.random() * k / 3, p[2] + j(k)];
+    for (let i = 0; i < 26; i++) { const up = 6 + 20 * Math.random(); this.puff(from(4), [on[0] * Math.random() + j(20), up, on[2] * Math.random() + j(20)], 1.2 + 1.6 * Math.random(), 1.2, 5, wet ? [0.9, 0.94, 0.96] : [0.42, 0.35, 0.26]); }
+    if (burns > 1) {
+      this.puff([p[0], p[1] + 2, p[2]], [0, 4, 0], 0.16, 7 * big, 12 * big, [1, 0.95, 0.75], true);
+      for (let i = 0; i < 34; i++) { const h = Math.random(); this.puff(from(5), [on[0] * h + j(24) * big, 5 + 18 * h * big, on[2] * h + j(24) * big], 0.6 + 1.1 * Math.random(), 2 * big, 6.5 * big, [1, 0.38 + 0.4 * h, 0.1 + 0.15 * h], true); }
+      for (let i = 0; i < 18; i++) this.puff(from(6), [on[0] * 0.5 + j(12), 7 + 9 * Math.random(), on[2] * 0.5 + j(12)], 4 + 4 * Math.random(), 2.5 * big, 9 * big, [0.13, 0.125, 0.12]);
+      if (!wet) { if (this.pyres.length >= 8) this.pyres.shift(); this.pyres.push({ p: [...p], left: 40, wait: 0.8, size: big }); }
+    }
+    for (let i = 0; i < 40; i++) this.chips.push({ p: from(3), v: [v[0] * 0.5 * Math.random() + j(34), 5 + 24 * Math.random(), v[2] * 0.5 * Math.random() + j(34)], spin: [j(18), j(18), j(18)], age: 0, s: [0.2 + 1.3 * Math.random() ** 2, 0.2, 0.2 + 0.8 * Math.random() ** 2], c: [0x66706a, 0x9aa0a3, 0x2b2d2c][i % 3] });
   }
   /** Smoke from what is damaged and vapour off the tips in hard turns. */
   private follow(m: Machine, dt: number, d: number) {
@@ -67,6 +82,11 @@ export class Effects {
 
   update(w: World, eye: V3, dt: number, ahead: number, wide: number) {
     for (const m of w.machines) if (m.awake) this.follow(m, dt, Math.hypot(m.pos[0] - eye[0], m.pos[1] - eye[1], m.pos[2] - eye[2]));
+    this.pyres = this.pyres.filter((f) => (f.left -= dt) > 0);
+    for (const f of this.pyres) {
+      if ((f.wait -= dt) > 0) continue; f.wait = 0.22; const k = Math.min(1, f.left / 15), j = (n: number) => (Math.random() - 0.5) * n, at: V3 = [f.p[0] + j(3), f.p[1] + 0.6, f.p[2] + j(3)];
+      this.puff(at, [2 + j(1.5), 5 + 3 * k, j(1.5)], 5 + 2 * k, 1.2 * f.size, 6 * f.size * (0.5 + 0.5 * k), [0.15, 0.145, 0.14]); if (k > 0.3) this.puff(at, [j(2), 3, j(2)], 0.5, 1.3 * f.size * k, 0.5, [1, 0.5 + j(0.2), 0.14], true);
+    }
     let a = 0, b = 0, k = 0; Q.identity();
     for (const p of this.puffs) {
       p.age += dt; if (p.age >= p.life) continue; this.puffs[k++] = p;

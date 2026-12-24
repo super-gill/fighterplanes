@@ -48,7 +48,7 @@ export class World implements Surroundings {
       if (r.age > p.life) { this.watcher?.ended(r, 0, null); continue; }
       let hit = false;
       for (const m of this.machines) {
-        if (m === r.from) continue;
+        if (m === r.from || !m.awake) continue;
         const d = sub(r.pos, m.pos), reach = m.reach + sp * dt;
         if (dot(d, d) > reach * reach) continue;
         if (strike(r, m, this)) { hit = true; this.watcher?.ended(r, 1, m); break; }
@@ -64,7 +64,7 @@ export class World implements Surroundings {
   private bump(dt: number) {
     const ms = this.machines;
     for (let i = 0; i < ms.length; i++) for (let j = i + 1; j < ms.length; j++) {
-      const a = ms[i], b = ms[j], d = sub(b.pos, a.pos), D = dot(d, d);
+      const a = ms[i], b = ms[j]; if (!a.awake || !b.awake) continue; const d = sub(b.pos, a.pos), D = dot(d, d);
       if (D > 49 || D < 0.01) continue;
       const l = Math.sqrt(D), n = mul(d, 1 / l), closing = dot(sub(a.vel, b.vel), n);
       if (l > 4.5 || closing < 0) continue;

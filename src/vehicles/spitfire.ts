@@ -14,7 +14,7 @@
  */
 import type { Blueprint, Build, Section } from '../sim/parts';
 import { DEG, HP, strip, wing } from './shape';
-import { belt303, beltHispano, blood, box, built, CORE, crew, DURAL, ENGINE, FLESH, FUEL, GLASS, needs, pilot, plate, pours, STEEL } from './materials';
+import { belt303, beltHispano, blood, box, built, CORE, CRASH, crew, DURAL, ENGINE, FLESH, FUEL, GLASS, needs, pilot, plate, pours, STEEL } from './materials';
 
 const root: Section = { slope: 5.9, zero: -2 * DEG, stall: 16.2 * DEG, stallNeg: 13 * DEG, soft: 1.5 * DEG, cd0: 0.0072, cdLift: 0.016, cm: -0.045, mach: 0.74, machLift: 0.16 };
 const tip: Section = { ...root, stall: 16.0 * DEG, stallNeg: 12 * DEG, cd0: 0.0068, mach: 0.79 };
@@ -48,7 +48,7 @@ const WRING = 100000, REAR = 115000, TAIL = 14000;
 export function spitfire(fuel = 0.6): Blueprint {
   const gear = 0.477;
   return {
-    name: 'Spitfire LF Mk IX', spread: built,
+    name: 'Spitfire LF Mk IX', spread: built, takes: CRASH,
     shafts: [{ id: 'crank', inertia: 19 }],
     stores: [{ id: 'fuel', amount: 274 * fuel, unitMass: 1 }, ...(['R', 'L'] as const).flatMap((s) => [{ id: `20 mm ${s}`, label: '20 mm', amount: 120, unitMass: 0.26 }, { id: `.303 ${s}`, label: '.303', amount: 700, unitMass: 0.025 }])],
     actuators: [
@@ -135,13 +135,13 @@ export function spitfire(fuel = 0.6): Blueprint {
       ...([1, -1] as const).flatMap((s) => [gun(s, 3.2, 1), gun(s, 3.75, 2), cannon(s)]),
       ...([1, -1] as const).map((s) => ({ kind: 'contact' as const, id: s > 0 ? 'wheel R' : 'wheel L', at: [0.42, -1.86, s * 0.87] as [number, number, number], k: 120000, c: 9000, travel: 0.25, grip: 0.75, roll: 0.025,
         brake: { on: s > 0 ? 'brake R' : 'brake L', grip: 0.4 }, out: 'gear', hp: 60, limit: 82000, breaks: [s > 0 ? 'wheel R' : 'wheel L', s > 0 ? 'wing R1' : 'wing L1'] })),
-      { kind: 'contact', id: 'tail wheel', at: [-6.05, -0.765, 0], k: 50000, c: 3000, travel: 0.2, grip: 0.7, roll: 0.03, castor: true, limit: 45000, breaks: ['rear body'] },
+      { kind: 'contact', id: 'tail wheel', parent: 'rear body', at: [-6.05, -0.765, 0], k: 50000, c: 3000, travel: 0.2, grip: 0.7, roll: 0.03, castor: true, limit: 45000, breaks: ['rear body'] },
       { kind: 'contact', id: 'nose skid', at: [2.6, -0.75, 0], k: 160000, c: 9000, travel: 0.2, grip: 0.5, limit: 70000, breaks: ['airscrew', 'engine', 'pilot'] },
       { kind: 'contact', id: 'belly', at: [-0.4, -0.85, 0], k: 220000, c: 16000, travel: 0.2, grip: 0.45, limit: 150000, breaks: ['radiator R', 'radiator L', 'oil cooler', 'pilot', 'lower fuel tank'] },
-      { kind: 'contact', id: 'tail skid', at: [-6.2, -0.15, 0], k: 90000, c: 5000, travel: 0.2, grip: 0.5, limit: 50000, breaks: ['rear body', 'fin 3'] },
+      { kind: 'contact', id: 'tail skid', parent: 'rear body', at: [-6.2, -0.15, 0], k: 90000, c: 5000, travel: 0.2, grip: 0.5, limit: 50000, breaks: ['rear body', 'fin 3'] },
       { kind: 'contact', id: 'canopy', at: [-1, 0.75, 0], k: 150000, c: 9000, travel: 0.2, grip: 0.5, limit: 60000, breaks: ['pilot', 'fin 3'] },
-      { kind: 'contact', id: 'tip skid R', at: [-0.1, 0.02, 5.5], k: 60000, c: 4000, travel: 0.2, grip: 0.5, limit: 25000, breaks: ['wing R8', 'wing R6'] },
-      { kind: 'contact', id: 'tip skid L', at: [-0.1, 0.02, -5.5], k: 60000, c: 4000, travel: 0.2, grip: 0.5, limit: 25000, breaks: ['wing L8', 'wing L6'] },
+      { kind: 'contact', id: 'tip skid R', parent: 'wing R8', at: [-0.1, 0.02, 5.5], k: 60000, c: 4000, travel: 0.2, grip: 0.5, limit: 25000, breaks: ['wing R8', 'wing R6'] },
+      { kind: 'contact', id: 'tip skid L', parent: 'wing L8', at: [-0.1, 0.02, -5.5], k: 60000, c: 4000, travel: 0.2, grip: 0.5, limit: 25000, breaks: ['wing L8', 'wing L6'] },
     ],
   };
 }

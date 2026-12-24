@@ -42,7 +42,8 @@ export function lines(f: Flight): Line[] {
       const by = N(e, 'by'), to = N(e, 'who'), shot = N(e, 'shot'), what = shot < 0 ? 'round' : f.crafts[by].launchers[f.shots.get(shot, 2)]?.what ?? 'round';
       let b = [...bursts].reverse().find((b) => b.by === by && b.who === to && e.t - b.last < 1.5); if (!b) { const p = place(f, by, e.t), q = place(f, to, e.t); bursts.push(b = { t: e.t, last: e.t, by, who: to, n: new Map(), range: Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]), broke: [], off: [] }); }
       b.last = e.t; b.n.set(what, (b.n.get(what) ?? 0) + 1); of.set(k, b);
-    } else if (e.type === 'break' || e.type === 'shed') {
+    } else if (e.type === 'wreck') { const i = N(e, 'who'); if (e.t > (down.get(i) ?? Infinity) && !grounded.has(i)) { grounded.add(i); out.push({ t: e.t, of: [i], kind: 'damage', big: false, text: `${You(i)} hit the ground and blew up` }); } }
+    else if (e.type === 'break' || e.type === 'shed') {
       const b = of.get(N(e, 'hit')), part = e.type === 'shed' ? `${S(e, 'on')} on the ${plainly(S(e, 'part'))}` : S(e, 'part');
       if (b) { (e.type === 'shed' || e.off ? b.off : b.broke).push(part); return; }
       const i = N(e, 'who'), near = N(e, 'near');
