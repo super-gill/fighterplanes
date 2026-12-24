@@ -69,9 +69,11 @@ const f = unpack(pack(B.rec.flight));
 }
 // 6. what it costs
 {
-  const secs = 12, run = (on: boolean) => { const k = fight(64, on); for (let i = 0; i < RATE * 2; i++) k.tick(i); const b = k.rec.bytes, t = performance.now(); for (let i = 0; i < RATE * secs; i++) k.tick(i); return [(performance.now() - t) / secs / 60, (k.rec.bytes - b) / secs]; };
-  const off: number[] = [], on: number[] = []; let size = 0; for (let i = 0; i < 3; i++) { off.push(run(false)[0]); const [a, b] = run(true); on.push(a); size = b; } const more = Math.min(...on) - Math.min(...off);
-  say(more < 2 && size < 80e3, `64 aircraft: ${Math.min(...off).toFixed(2)} ms a picture without, ${more.toFixed(2)} ms more with it, ${(size / 1000).toFixed(0)} KB a second, ${(size * 1.8 / 1000).toFixed(0)} MB for half an hour`);
+  // timed inside the recorder: the difference between two whole runs is mostly whatever else the computer is doing
+  const secs = 12, k = fight(64, true); for (let i = 0; i < RATE * 2; i++) k.tick(i); const b = k.rec.bytes, tick = k.rec.tick.bind(k.rec), fired = k.rec.fired.bind(k.rec); let own = 0;
+  k.rec.tick = (w) => { const t = performance.now(); tick(w); own += performance.now() - t; }; k.rec.fired = (r, l) => { const t = performance.now(); fired(r, l); own += performance.now() - t; };
+  const t = performance.now(); for (let i = 0; i < RATE * secs; i++) k.tick(i); const all = (performance.now() - t) / secs / 60, ms = own / secs / 60, size = (k.rec.bytes - b) / secs;
+  say(ms < 1.5 && size < 80e3, `64 aircraft: ${ms.toFixed(2)} ms of the ${all.toFixed(2)} ms the sim takes for a picture, ${(size / 1000).toFixed(0)} KB a second, ${(size * 1.8 / 1000).toFixed(0)} MB for half an hour`);
   say(true, `8 aircraft for 150 s, one followed closely: ${(B.rec.bytes / 1000).toFixed(0)} KB`);
 }
 process.exit(bad ? 1 : 0);
