@@ -1,6 +1,7 @@
 /** Tools for drawing an aircraft from the numbers of its drawings: skins, bodies from frames, wings from an outline, paint draped over them. */
 import * as THREE from 'three';
 import type { V3 } from '../sim/math';
+import type { Rotor } from '../sim/parts';
 
 export type Tri = [V3, V3, V3];
 export type P2 = [number, number];
@@ -35,9 +36,11 @@ export class Shape {
 }
 
 /** A part of the drawing that turns on a hinge with one of the machine's actuators. */
-export interface Hinged { act: string; at: V3; axis: V3; up: number; down: number; /** side the surface lifts towards when its angle is positive */ lift: V3 }
+export interface Hinged { act: string; at: V3; axis: V3; up: number; down: number; /** side the surface lifts towards when its angle is positive */ lift: V3; /** turned further by a second actuator, which goes from 0 to 1 */ also?: { act: string; angle: number } }
 /** One piece of the drawing. `id` is the part of the machine it goes with: when that breaks off, so does this. Hinged pieces are drawn round their hinge. */
-export interface Piece { id?: string; skin: Shape; paint?: Shape; hinge?: Hinged }
+export interface Piece { id?: string; skin: Shape; paint?: Shape; hinge?: Hinged; slide?: Slide }
+/** A part the air itself pulls out, such as an automatic slat: it moves `by` as the angle of attack at a flying surface goes from one value to the other. */
+export interface Slide { foil: string; from: number; to: number; by: V3 }
 export interface Leg { id: string; at: V3; skin: Shape; /** turn that lays the leg in its well, as axis and angle */ axis: V3; angle: number }
 export interface Kit {
   pieces: Piece[]; glass: Shape; legs: Leg[];
@@ -82,4 +85,25 @@ export function roundel(at: P2, rings: [number, THREE.Color][], n = 20) {
   const out: { p: P2[]; k: THREE.Color }[] = [], on = (r: number, i: number): P2 => [at[0] + r * Math.cos(i / n * Math.PI * 2), at[1] + r * Math.sin(i / n * Math.PI * 2)];
   rings.forEach(([r, k], j) => { const inner = rings[j + 1]?.[0]; if (inner === undefined) out.push({ p: Array.from({ length: n }, (_, i) => on(r, i)), k }); else for (let i = 0; i < n; i++) out.push({ p: [on(r, i), on(r, i + 1), on(inner, i + 1), on(inner, i)], k }); });
   return out;
+}
+
+/** A wheel lying across z. */
+export function disc(s: Shape, at: V3, r: number, w: number, tyre: THREE.Color, hub: THREE.Color) {
+  const ring = (z: number, q: number): V3[] => Array.from({ length: 14 }, (_, i) => [at[0] + q * Math.cos(i / 7 * Math.PI), at[1] + q * Math.sin(i / 7 * Math.PI), at[2] + z]);
+  s.tube([ring(-w * 0.52, r * 0.52), ring(-w / 2, r * 0.86), ring(-w * 0.25, r), ring(w * 0.25, r), ring(w / 2, r * 0.86), ring(w * 0.52, r * 0.52)], tyre, hub, hub);
+}
+/** The turn that takes one pair of directions at right angles to another. */
+export function fold(from: [V3, V3], to: [V3, V3]): { axis: V3; angle: number } {
+  const frame = ([a, b]: [V3, V3]) => { const x = new THREE.Vector3(...a), y = new THREE.Vector3(...b); return new THREE.Matrix4().makeBasis(x, y, x.clone().cross(y)); };
+  const q = new THREE.Quaternion().setFromRotationMatrix(frame(to).multiply(frame(from).transpose()));
+  if (q.w < 0) q.set(-q.x, -q.y, -q.z, -q.w); const n = Math.sqrt(1 - q.w * q.w);
+  return { axis: [q.x / n, q.y / n, q.z / n], angle: 2 * Math.acos(q.w) };
+}
+/** Blades with the chord and twist the sim flies them with, set at a cruising pitch. */
+export function propeller(to: Shape, r: Rotor, pitch: number, colour: THREE.Color, tip: THREE.Color) {
+  const rows: [number, number, number][] = [[0.14, 0.11, 24 * Math.PI / 180], ...r.blade.map(([f, c, t]): [number, number, number] => [f, c, t]), [1, 0.05, r.blade[r.blade.length - 1][2]]];
+  for (let n = 0; n < r.blades; n++) {
+    const turn = n / r.blades * Math.PI * 2, c = Math.cos(turn), s = Math.sin(turn), sect = ([f, ch, t]: [number, number, number]): V3[] => { const p = pitch + t, y = f * r.radius, thick = 0.02 * (1.3 - f); return ([[0.45, 0], [0, thick], [-0.55, 0], [0, -thick]] as P2[]).map(([u, v]): V3 => { const x = u * ch * Math.sin(p) + v * Math.cos(p), z = u * ch * Math.cos(p) - v * Math.sin(p); return [x, y * c - z * s, y * s + z * c]; }); };
+    to.tube(rows.map(sect), (i) => (i >= rows.length - 2 ? tip : colour));
+  }
 }
