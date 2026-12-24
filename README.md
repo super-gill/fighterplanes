@@ -42,7 +42,7 @@ The engine may be reused for other flying games, so it has to stand alone: `src/
 
 ## How the flight model works
 
-Each wing is 16 strips. Every strip sheds a vortex, and each strip feels the wash of all the others, so induced drag, tip losses, roll damping and downwash at the tail come from the shape. Sections stall with a delay and carry on past the stall as a flat plate; a strip that lets go takes the ones within about a chord along, as in wind tunnels, so that no sliver stalls alone. The airscrew is worked out blade by blade, with a constant speed governor, slipstream, torque, gyroscopic effect and uneven thrust when tilted. Engine power follows intake pressure. Controls stiffen with speed. Wings break when the bending load says so.
+Each wing is 16 strips. Every strip sheds a vortex, and each strip feels the wash of all the others, so induced drag, tip losses, roll damping and downwash at the tail come from the shape. Sections stall with a delay and carry on past the stall as a flat plate; a strip that lets go takes the ones within about a chord along, as in wind tunnels, so that no sliver stalls alone. The airscrew is worked out blade by blade, with a constant speed governor, slipstream, torque, gyroscopic effect and uneven thrust when tilted. Engine power follows intake pressure. An engine is cooled by a liquid or, with `fins` in its data, by air on its own cylinders (NACA report 612), with or without a fan; its cylinders can be parts of their own (`pieces`), so it runs on when some are shot out. `fins` checks that. Controls stiffen with speed. Wings break when the bending load says so.
 
 ## Measured against real trials
 
