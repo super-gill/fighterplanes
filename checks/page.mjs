@@ -1,4 +1,4 @@
-// node checks/page.mjs [page.html]   presses J for the debrief in the built page, in every state somebody may press it in. Needs Chrome.
+// node checks/page.mjs [page.html]   presses J for the debrief in the built page, in every state somebody may press it in, and sees who turns up to a fight. Needs Chrome.
 import { chromium } from 'playwright-core';
 import { resolve } from 'path';
 import { pathToFileURL } from 'url';
@@ -20,4 +20,11 @@ await state('keys and trigger held', async (p) => { await p.keyboard.down('KeyS'
 await state('paused with P', (p) => p.keyboard.press('KeyP'));
 await state('paused with Esc', (p) => p.keyboard.press('Escape'));
 await state('on the menu before any flight', async () => {}, false);
+{ // only things that fly are met in the air, whichever aircraft is picked
+  const p = await browser.newPage({ viewport: { width: 640, height: 360 } }); await p.goto(page);
+  for (const own of ['spitfire', 'bf109', 'fw190', 'p47']) {
+    const met = await p.evaluate((own) => { game.pick(own, 'four'); return game.w.machines.map((m) => m.plan.name); }, own);
+    say(met.length === 8 && !met.some((n) => /truck/i.test(n)), `four against four in the ${own}: ${[...new Set(met)].join(', ')}`);
+  } await p.close();
+}
 await browser.close(); process.exit(bad ? 1 : 0);

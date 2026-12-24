@@ -4,10 +4,10 @@ import type { V3 } from '../sim/math';
 import type { View } from '../render/view';
 import { matFrom } from '../sim/math';
 import { turned } from '../render/model';
-import type { Word } from './advice';
+import { fullPower } from './advice';
 
 export interface Tag { m: Machine; friend: boolean; name: string }
-export interface Frame { me: Machine; eye: V3; aim: V3 | null; stick: [number, number] | null; tags: Tag[]; notes: string[]; flaps: string; miles: boolean; banner?: [string, string]; status: string; ground: number; ahead: number; limit: string; probe: string[] | null; harm: { what: string; state: string; bad: boolean }[]; words: Word[]; /** how far sight has gone: 0 to 1 */ dark: number; red: number }
+export interface Frame { me: Machine; eye: V3; aim: V3 | null; stick: [number, number] | null; tags: Tag[]; notes: string[]; flaps: string; miles: boolean; banner?: [string, string]; status: string; ground: number; ahead: number; limit: string; probe: string[] | null; harm: { what: string; state: string; bad: boolean }[]; /** the one message in flight */ line: { text: string; bad: boolean } | null; /** how far sight has gone: 0 to 1 */ dark: number; red: number }
 const amber = '#ffcf6b', white = '#f2f4ee', red = '#ff6a55';
 export class Hud {
   private g: CanvasRenderingContext2D; private w = 0; private h = 0; private slow = document.createElement('canvas'); private sg = this.slow.getContext('2d')!; private at = -1; private R = new Float64Array(9);
@@ -24,7 +24,7 @@ export class Hud {
     const now = performance.now(); if (this.at < 0 || now - this.at > 100) { const dt = this.at < 0 ? 0 : (now - this.at) / 1000; if (this.of !== m) { this.of = m; this.gain = m.gain; } this.gain += (m.gain - this.gain) * (1 - Math.exp(-dt / 0.5)); this.at = now; this.panel(f, flyer); }
     this.veil(f.red, '150,8,8', 0.75); this.veil(f.dark, '0,0,0', 1);
     g.drawImage(this.slow, 0, 0, 330, H);
-    f.words.forEach((k, i) => { const y = H * 0.79 + i * 48; this.text(k.head, W / 2, y, k.bad ? red : amber, 19, 'center'); this.text(k.why, W / 2, y + 20, white, 14, 'center'); });
+    if (f.line) this.text(f.line.text, W / 2, H * 0.82, f.line.bad ? amber : white, 15, 'center');
     if (f.probe) f.probe.forEach((t, i) => this.text(t, W - 24, H - 230 - (f.probe!.length - i) * 18, amber, 13, 'right'));
     if (f.status) this.text(f.status, W / 2, H - 28, amber, 15, 'center');
     f.notes.forEach((n, i) => this.text(n, W - 24, 34 + i * 22, white, 14, 'right'));
@@ -44,7 +44,7 @@ export class Hud {
     }
     if (f.aim) { const p = v.project([f.eye[0] + f.aim[0] * 900, f.eye[1] + f.aim[1] * 900, f.eye[2] + f.aim[2] * 900], f.eye, W, H); if (p) { g.lineWidth = 4; for (const c of ['rgba(12,18,24,.5)', white]) { g.strokeStyle = c; g.beginPath(); g.arc(p[0], p[1], 15, 0, 7); g.stroke(); g.lineWidth = 2; } } }
     if (f.stick) { const cx = W / 2, cy = H - 110; g.strokeStyle = 'rgba(242,244,238,.6)'; g.lineWidth = 1.5; g.strokeRect(cx - 40, cy - 40, 80, 80); g.fillStyle = amber; g.beginPath(); g.arc(cx + f.stick[0] * 40, cy + f.stick[1] * 40, 5, 0, 7); g.fill(); }
-    if (flyer) this.damage(m, W - 104, H - 100);
+    if (flyer && m.awake) this.damage(m, W - 104, H - 100);
     if (f.banner) { this.text(f.banner[0], W / 2, H * 0.24, white, 32, 'center'); this.text(f.banner[1], W / 2, H * 0.24 + 32, amber, 17, 'center'); }
   }
   /** The edges close in as it rises, until nothing is left. */
@@ -63,7 +63,7 @@ export class Hud {
       row('ALTITUDE', alt); row('CLIMB', climb); row('G', m.load[1].toFixed(1), Math.abs(m.load[1]) > 7 ? red : white); if (m.speed > 12) row('AOA', `${(m.alpha * 57.3).toFixed(0)}°`, m.alpha > 0.2 ? red : white);
       row('FLAPS', f.flaps); const gear = m.actuator('gear'); if (gear > 0.01) row('GEAR', gear > 0.98 ? 'down' : 'moving', amber);
     }
-    if (motor) { const r = motor.ratings.find((k) => k.part.by === 'power'), left = r ? Math.max(0, r.part.for - r.spent) : 0; if (r && r.spent > 1) row('WEP LEFT', `${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}`, left < 30 ? red : white); row('ENGINE', `${motor.temp.toFixed(0)}°C  ${(m.shafts[0].omega * motor.part.gear * 9.549).toFixed(0)} rpm`, hot ? red : white); row('POWER', `${(motor.power / 745.7).toFixed(0)} hp`); }
+    if (motor) { const r = motor.ratings.find((k) => fullPower(motor.part, k.part)), left = r ? Math.max(0, r.part.for - r.spent) : 0; if (r && r.spent > 1) row('WEP LEFT', `${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}`, left < 30 ? red : white); row('ENGINE', `${motor.temp.toFixed(0)}°C  ${(m.shafts[0].omega * motor.part.gear * 9.549).toFixed(0)} rpm`, hot ? red : white); row('POWER', `${(motor.power / 745.7).toFixed(0)} hp`); }
     row('FUEL', `${m.stores.fuel?.toFixed(0)} kg`, m.stores.fuel < 25 ? red : white); y += 6;
     const kinds = new Map<string, number>(); for (const s of m.plan.stores) if (s.id !== 'fuel') kinds.set(s.label ?? s.id, (kinds.get(s.label ?? s.id) ?? 0) + m.stores[s.id]);
     for (const [k, n] of kinds) row(k.toUpperCase(), String(Math.floor(n)), n < 1 ? red : white);

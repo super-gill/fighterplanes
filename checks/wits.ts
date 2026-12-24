@@ -8,6 +8,8 @@ import { foresee } from '../src/pilot/foresee';
 import { land } from '../src/game/land';
 import { spitfire } from '../src/vehicles/spitfire';
 import { bf109 } from '../src/vehicles/bf109';
+import { fw190 } from '../src/vehicles/fw190';
+import { p47 } from '../src/vehicles/p47';
 import { duel, zoomer } from './_duel';
 import type { Blueprint } from '../src/sim/parts';
 
@@ -16,7 +18,7 @@ const put = (w: World, plan: Blueprint, pos: V3, way: number, climb: number, v: 
 const Zoomer = zoomer(Pilot), mean = (l: number[]) => l.reduce((a, b) => a + b, 0) / l.length;
 
 // A fast pass, and the other pulls up into a zoom: how Jason beat them on 24 December 2026, when they dived 600 to 800 m, pulled out at 6 g and had spent 500 to 600 m of energy 15 s later
-for (const [name, a, b] of [['Spitfire', spitfire, bf109], ['Bf 109', bf109, spitfire]] as const) {
+for (const [name, a, b] of [['Spitfire', spitfire, bf109], ['Bf 109', bf109, spitfire], ['Fw 190', fw190, spitfire], ['P-47', p47, bf109]] as const) {
   const l = [1, 2, 3, 4, 5, 6, 7, 8].map((s) => duel(a, b, (m, s, k) => new Pilot(m, s, k), (m, s, k) => new Zoomer(m, s, k) as never, 0.9, s, 26, 'zoomed')), low = mean(l.map((r) => r.dive)), lost = mean(l.map((r) => r.spent ?? 0)), nose = l.filter((r) => r.met < 25).length;
   say(low < 350 && lost < 350, `${name}: the other zooms away after a fast pass. It drops ${low.toFixed(0)} m at most, has spent ${lost.toFixed(0)} m of energy after 15 s, and has its nose on him again within 25 s in ${nose} of ${l.length}`);
 }

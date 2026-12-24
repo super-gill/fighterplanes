@@ -18,7 +18,7 @@ The bottom left corner of the game says which build it is: `LIVE` for the publis
 ## Layout
 
 - `src/sim/` the engine. Rigid bodies made of parts: lumps, foils, motors, rotors, contacts, launchers. Fixed 240 steps a second, repeatable, no graphics, imports nothing from outside its folder. Also what load and wounds do to whoever is at the controls (`body.ts`) and whether a machine is finished (`fate.ts`).
-- `src/vehicles/` vehicles as data: Spitfire LF Mk IX, Bf 109 G-6, and a truck to keep the engine honest.
+- `src/vehicles/` vehicles as data: Spitfire LF Mk IX, Bf 109 G-6, Fw 190 A-5, P-47D-10, and a truck to keep the engine honest.
 - `src/pilot/` `instructor.ts` turns an aim direction into stick and rudder. `pilot.ts` is the AI, which only picks an aim point, a throttle and a trigger. `know.ts` flies a spare copy of each machine for a few seconds to learn what it can do; `foresee.ts` thinks up to 12 seconds ahead with that, for both sides, and picks the way out that leaves the pilot best off, energy included.
 
 Every flight is recorded as it happens (`recorder.ts`, `track.ts`; `replay.ts` runs one again) and can be gone through afterwards: J in the game, or `src/game/after.ts`. Nothing leaves the player's computer unless they save it and send it.
@@ -36,11 +36,12 @@ Every flight is recorded as it happens (`recorder.ts`, `track.ts`; `replay.ts` r
 
     node tools/duels.mjs 24                                  24 of each: now against before, and each of them against a pilot who zooms
     node tools/duels.mjs 24 origin/main 0.45,0.9 zoomer,zoomed    two skills, starting just as the other zooms away
+    node tools/duels.mjs 24 origin/main 0.9 rival fw190:p47,p47:fw190    other aircraft: ours, then the opponent's
 
 Between pilots of equal skill, small differences are luck: 24 fights only show big ones.
 
 How it feels to fly has checks of its own: `limits` compares the instructor with the best the airframe can do, `wobble` lowers the nose, `handover` goes from a held key to the mouse, `rolling` rolls while pulling, at and after the stall, `camera` watches the view through loops, scissors and looking around, `smooth` replays hand movements, `mouse` replays a real mouse with the false movements the browser sometimes adds. In the game, F3 shows frame rate, controls and what limits the aircraft.
-- `src/render/` three.js. The eye stays at the origin and the world moves past it. `spitfire.ts` and `bf109.ts` draw the aircraft from measured sizes with the tools in `kit.ts`; `checks/shape.ts` compares them with the outlines of the real ones and with the ones the sim flies. The 109's slats are drawn sliding out as the angle of attack rises; the angles are an estimate, and the sim itself treats them as a higher stalling angle.
+- `src/render/` three.js. The eye stays at the origin and the world moves past it. `spitfire.ts`, `bf109.ts`, `fw190.ts` and `p47.ts` draw the aircraft from measured sizes with the tools in `kit.ts`; `checks/shape.ts` compares them with the outlines of the real ones and with the ones the sim flies. The 109's slats are drawn sliding out as the angle of attack rises; the angles are an estimate, and the sim itself treats them as a higher stalling angle.
 - `src/game/`, `src/main.ts` ground, camera, figures on screen, sound, menu.
 
 ## What goes in the engine
@@ -49,11 +50,11 @@ The engine may be reused for other flying games, so it has to stand alone: `src/
 
 ## How the flight model works
 
-Each wing is 16 strips. Every strip sheds a vortex, and each strip feels the wash of all the others, so induced drag, tip losses, roll damping and downwash at the tail come from the shape. Sections stall with a delay and carry on past the stall as a flat plate; a strip that lets go takes the ones within about a chord along, as in wind tunnels, so that no sliver stalls alone. The airscrew is worked out blade by blade, with a constant speed governor, slipstream, torque, gyroscopic effect and uneven thrust when tilted. Engine power follows intake pressure. Controls stiffen with speed. Wings break when the bending load says so.
+Each wing is 16 strips. Every strip sheds a vortex, and each strip feels the wash of all the others, so induced drag, tip losses, roll damping and downwash at the tail come from the shape. Sections stall with a delay and carry on past the stall as a flat plate; a strip that lets go takes the ones within about a chord along, as in wind tunnels, so that no sliver stalls alone. The airscrew is worked out blade by blade, with a constant speed governor, slipstream, torque, gyroscopic effect and uneven thrust when tilted. Engine power follows intake pressure. An engine is cooled by a liquid or, with `fins` in its data, by air on its own cylinders (NACA report 612), with or without a fan; its cylinders can be parts of their own (`pieces`), so it runs on when some are shot out. `fins` checks that. A motor can have a turbosupercharger (`turbo`): a wheel driven by the waste gas, with its own inertia, a regulator and a top speed, fed through ducts and pipes that can be shot open, and whose waste gas pushes. It can also have a liquid let into the intake for more boost (`inject`), from a tank that runs dry. `turbo` checks both, and `propeller` checks an airscrew against NACA's flight tests. Controls stiffen with speed. Wings break when the bending load says so.
 
 ## Measured against real trials
 
-`checks/trials/spitfire9.ts` and `bf109g6.ts` hold the trials of the Spitfire LF Mk IX and the Bf 109 G-6: every figure has its source, weight, boost and speed, and says whether it was measured, worked out or quoted second hand, and how the aircraft differed from ours. Each is marked `tuned` (numbers were set to it, so a match proves little) or `kept` (never adjusted to, though it was in view while working).
+`checks/trials/spitfire9.ts`, `bf109g6.ts`, `fw190a5.ts` and `p47d.ts` hold the trials of the Spitfire LF Mk IX, the Bf 109 G-6, the Fw 190 A-5 and the P-47D-10: every figure has its source, weight, boost and speed, and says whether it was measured, worked out or quoted second hand, and how the aircraft differed from ours. Each is marked `tuned` (numbers were set to it, so a match proves little) or `kept` (never adjusted to, though it was in view while working).
 
 To add an aircraft: describe it in `src/vehicles/`, write its trials in `checks/trials/`, list the set in `checks/trials.ts`, then run `node checks/go.mjs trials`.
 
@@ -69,13 +70,33 @@ For the Bf 109 G-6, pinned to W.Nr. 16 476 as Messerschmitt tested it in spring 
 - **Estimated:** where the weight sits, blade shape, heat flow.
 - **Never adjusted to:** speed at height (within about 2%), and Finnish times for speeding up and slowing down (14%), the first outside check on how energy is kept, though quoted second hand.
 
+For the Fw 190 A-5, pinned to early 1943 with the BMW 801 D-2 at its full 1.42 ata, two MG 17, two MG 151/20 and two MG FF/M, no rack. British and Soviet trials are of a captured A-3 and A-4.
+- **Published:** span, areas, weights, balance limits, control travel, engine power and heights, all from Focke-Wulf's handbook. Outline and places are measured off its drawings.
+- **Fitted:** body drag (the maker's emergency speeds), stalling angles (wind tunnel lift, quoted), aileron effect and stiffness (roll in NACA report 868, from British trials), blade drag rise, engine power above and between the published points.
+- **Estimated:** where the weight sits inside the balance limits, blade shape, the fan, cylinder head heat.
+- **Never adjusted to:** combat power speeds (within about 2%), speeds of W.Nr. 861 (2%) and of the A-3 (3%), the maker's climb (6%), a dive to Mach 0.79 (3%).
+
+For the P-47D-10, pinned to AAF 43-75035 as Wright Field tested it in October 1943 (report Eng-47-1652-A): 56 inHg and 2,700 rpm with water, narrow Curtiss blades, 13,234 lb. Not the wide blades and higher boosts of 1944. Full throttle is that rating; 100% is 52 inHg without water.
+- **Published:** span, areas, twist, control travel, weights, engine power at every height (measured with a torquemeter), turbo speeds, airscrew size. NACA: wing drag, where its shock starts, lift against Mach, the airscrew's efficiency. Outline and places are measured off NACA's drawings.
+- **Fitted:** body drag (speed at sea level), cooling flap drag, stalling angles, aileron effect and stiffness (roll of a C-1), how the blades stall, turbo efficiency (its measured speeds).
+- **Estimated:** how the empty weight is spread, cylinder head heat, how hard the waste gas pushes.
+- **Never adjusted to:** speed at height (within about 2%), an earlier P-47D without water (speed 2%, climb 6%), a dive worked out by NACA (2%).
+
 ## Limits
 
-[docs/limits.md](docs/limits.md) lists what limits each aircraft, with real figures, how good each source is and what is built. Fuel, oil and coolant stop in negative G, full power has a clock, and the pilot blacks out, all from per-aircraft data; `src/game/advice.ts` tells the player what is going on and why. Speeds and loads not to be exceeded are in `src/vehicles/book.ts`. `strain` checks it.
+[docs/limits.md](docs/limits.md) lists what limits each aircraft, with real figures, how good each source is and what is built. Fuel, oil and coolant stop in negative G, full power has a clock, and the pilot blacks out, all from per-aircraft data; `src/game/advice.ts` tells the player what is going on and why.
+
+In a fight nobody reads, so the state of the airframe and the pilot is heard: it creaks from the design load on, more and louder towards breaking (`cues.ts`, `creak.ts`), and the pilot's breath follows the strength spent (`breath` in the engine's `body.ts`). The view darkens or reddens as before. One short line at a time is shown for what can be neither heard nor seen, and for creaking and tiredness too if the sound is off. Every warning, shown or not, is recorded and explained in the debrief. `cues` checks it.
+
+Speeds and loads not to be exceeded are in `src/vehicles/book.ts`. `strain` checks it.
 
 ## Damage
 
-[docs/damage.md](docs/damage.md) says how each aircraft is built, what its systems do, where the armour is and how good each figure is. A round goes through what is really in its way: skin, spar, tanks, pipes, pumps, cables, armour, the pilot. Liquids leak at the speed their pressure gives, what runs on them stops, and wings bend, twist, flutter and break under the air loads. `damage` checks it. To give a new aircraft a damage model, list its parts, `supplies`, `crew`, `needs` (what it cannot fly without) and wing `build` in its file in `src/vehicles/`.
+[docs/damage.md](docs/damage.md) says how each aircraft is built, what its systems do, where the armour is and how good each figure is. A round goes through what is really in its way: skin, spar, tanks, pipes, pumps, cables, armour, the pilot. Liquids leak at the speed their pressure gives, what runs on them stops, and wings bend, twist, flutter and break under the air loads. `damage` checks it. To give a new aircraft a damage model, list its parts, `supplies`, `crew`, `takes` (the hardest crash that leaves a wreck), `needs` (what it cannot fly without) and wing `build` in its file in `src/vehicles/`.
+
+## Crashes
+
+What is left after hitting the ground follows from the blow: the speed into the ground with the weight behind it, and the grip on the ground over the speed along it. Past what the structure can take in (`takes` in the plan) nothing is left; the engine says so once (`wreck`) and the machine is no longer there. Short of that it breaks part by part, stays down and slides to a stop. [docs/damage.md](docs/damage.md) has the figures and sources, `crash` checks it.
 
 ## Known gaps
 
@@ -83,6 +104,9 @@ For the Bf 109 G-6, pinned to W.Nr. 16 476 as Messerschmitt tested it in spring 
 - AI pilots are not much better than before at a plain turning fight from a level head on start. A 109 usually loses that to a Spitfire flown as well.
 - Measured climbs of the 109 disagree with each other: W.Nr. 16 476 with gun pods climbs about 15% worse than ours, a Finnish G-2 about 12% better. They are shown, not judged.
 - The 109's quickest level circle takes about 21.6 s against 20 s quoted from a Soviet trial.
+- The Fw 190 at emergency power is about 1.5% slow at sea level and 7% slow at 10 km. The British A-3 climbed far worse than ours at 3,250 ft and 11% worse at 16,000, which does not fit its own level speed or the maker's climb; they are shown, not judged. Its circle takes 24 s against 22 to 23 quoted from Soviet trials.
+- The P-47's tail wheel turns freely; the real one could be locked with a lever for take-off and landing. Its trim tab is fixed for cruising at about 300 mph, so the stick has to do the rest.
+- The P-47 climbs about 6% better than the earlier machine without water, rolls 16% too fast at 260 mph and is right at the other speeds, and no measured turning or acceleration figures were found for it. Its cylinder head temperatures were set to land between normal and the red line, not matched to a trial.
 - The Spitfire still climbs up to 9% too well between 14,000 and 22,000 ft, and about 7% too well at +25 lb.
 - No measured dive, zoom, acceleration or turning figures were found for this exact Spitfire. `energy` prints what the sim does but cannot judge it.
 - The Spitfire tailplane, weight distribution, blade shape and some drag areas are estimates, and drag and stalling angles were fitted to match trials. Some targets are figures published for another sim (IL-2), not original trial reports.

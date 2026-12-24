@@ -42,7 +42,8 @@ export function lines(f: Flight): Line[] {
       const by = N(e, 'by'), to = N(e, 'who'), shot = N(e, 'shot'), what = shot < 0 ? 'round' : f.crafts[by].launchers[f.shots.get(shot, 2)]?.what ?? 'round';
       let b = [...bursts].reverse().find((b) => b.by === by && b.who === to && e.t - b.last < 1.5); if (!b) { const p = place(f, by, e.t), q = place(f, to, e.t); bursts.push(b = { t: e.t, last: e.t, by, who: to, n: new Map(), range: Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]), broke: [], off: [] }); }
       b.last = e.t; b.n.set(what, (b.n.get(what) ?? 0) + 1); of.set(k, b);
-    } else if (e.type === 'break' || e.type === 'shed') {
+    } else if (e.type === 'wreck') { const i = N(e, 'who'); if (e.t > (down.get(i) ?? Infinity) && !grounded.has(i)) { grounded.add(i); out.push({ t: e.t, of: [i], kind: 'damage', big: false, text: `${You(i)} hit the ground and blew up` }); } }
+    else if (e.type === 'break' || e.type === 'shed') {
       const b = of.get(N(e, 'hit')), part = e.type === 'shed' ? `${S(e, 'on')} on the ${plainly(S(e, 'part'))}` : S(e, 'part');
       if (b) { (e.type === 'shed' || e.off ? b.off : b.broke).push(part); return; }
       const i = N(e, 'who'), near = N(e, 'near');
@@ -72,9 +73,22 @@ export function headline(f: Flight, all = rows(f)) {
   const me = all.find((r) => r.you) ?? all[0], down = all.filter((r) => r.side !== me.side && r.end).length, foes = all.filter((r) => r.side !== me.side).length, gone = all.filter((r) => r.side === me.side && !r.you && r.end).length;
   return `${me.end ? `You went down after ${clock(me.end.t)}: ${me.end.how}.` : `You were still flying after ${clock(f.length)}.`}${foes ? ` You shot down ${me.kills} of ${foes}.` : ''}${foes > 1 && down !== me.kills ? ` Your side got ${down} in all.` : ''}${gone ? ` ${times(gone, 'friend')} lost.` : ''}`;
 }
+export interface Warning { head: string; why: string; bad: boolean; /** when it was so, in seconds */ times: { from: number; to: number }[] }
+/** Everything that was held against the player or going wrong, each once, told as it was at its worst. */
+export function warnings(f: Flight): Warning[] {
+  const out = new Map<string, Warning & { much: number }>();
+  for (const e of f.entries) {
+    if (e.type !== 'warning') continue; const id = S(e, 'id'), much = e.much as number, at = { from: e.t, to: Math.max(e.t, N(e, 'to')) }, had = out.get(id), is = { head: S(e, 'head'), why: S(e, 'why'), bad: !!e.bad, much };
+    if (!had) out.set(id, { ...is, times: [at] }); else { had.times.push(at); if (much > had.much) Object.assign(had, is); }
+  }
+  return [...out.values()];
+}
+/** how often and how long, such as "3 times, 12 s in all" */
+export const howLong = (w: Warning) => { const s = Math.max(1, Math.round(w.times.reduce((n, k) => n + k.to - k.from, 0))), long = s < 90 ? `${s} s` : `${clock(s)} min`; return w.times.length > 1 ? `${w.times.length} times, ${long} in all` : `for ${long}`; };
 /** All of it as text, for the top of a saved file and for the tool that reads one. */
 export function summary(f: Flight): string[] {
   const all = rows(f), out = [headline(f, all), ''];
   for (const r of all) out.push(`${r.i} ${r.you ? 'You' : r.name} (${r.plan}, side ${r.side}): ${r.end ? `down at ${clock(r.end.t)}. ${why(f, r, all)}` : 'still flying'}. ${r.guns.filter((g) => g.fired).map((g) => `${g.what}: ${g.fired} fired, ${g.hits} hit${g.hits ? `, from ${Math.round(g.range)} m on average` : ''}`).join('; ') || 'Fired nothing'}. Hit ${times(r.taken, 'time')}.`);
+  const told = warnings(f); if (told.length) out.push('', ...told.map((w) => `${w.head}, ${howLong(w)} (${w.times.map((k) => clock(k.from)).join(', ')}): ${w.why}`));
   out.push('', ...lines(f).map((l) => `${clock(l.t)} (${l.t.toFixed(1)} s) ${l.text}`)); return out;
 }

@@ -12,6 +12,8 @@ export interface Section {
   cd0: number; cdLift: number; cm: number;
   /** Mach number where drag starts to climb at zero lift, and how much lift brings it forward */
   mach: number; machLift: number;
+  /** the stalling angle shrinks with Mach: from where, and the share of it lost per Mach beyond; [0.12, 0.6] if left out */
+  stallMach?: [number, number];
 }
 /** A hinged trailing part of a foil. Follows an actuator. */
 export interface Hinge {
@@ -135,8 +137,8 @@ export interface Feed {
 }
 /** A level of effort a motor may only be held at for so long. Beyond that it loses power for good, a little at a time. */
 export interface Rating {
-  /** measured by the power it would give unworn, W, or by speed in rad/s */
-  by: 'power' | 'speed'; above: number;
+  /** measured by the power it would give unworn, W, by speed in rad/s, or by the speed of its turbo in rad/s */
+  by: 'power' | 'speed' | 'turbo'; above: number;
   /** seconds allowed, and seconds of rest that give all of it back */
   for: number; rest: number;
   /** share of power lost each second past that */
@@ -168,7 +170,60 @@ export interface Motor extends Common {
   /** thrust from the exhaust, N per W of shaft power at sea level */
   jet: number;
   /** degrees C: heat made per W, loss per degree still and per degree per m/s, limit */
-  heat: { cap: number; make: number; lose: number; wind: number; limit: number; /** an actuator that lets more air through, and how much more at full travel */ vent?: { on: string; gain: number } };
+  heat: { cap: number; make: number; lose: number; wind: number; limit: number; /** an actuator that lets more air through, and how much more at full travel */ vent?: { on: string; gain: number }; /** cooled by air on its own metal, with no liquid in between */ fins?: Fins };
+  /** without it the motor breathes what the air and its own speed give it */
+  turbo?: Turbo;
+  inject?: Inject;
+  /** pieces it is made of, each a part of its own: a wrecked one takes its share of the power with it and the rest run on */
+  pieces?: string[];
+}
+/**
+ * A compressor in front of the motor's own intake, driven by a turbine in its exhaust. A regulator lets exhaust past the turbine as long as the intake
+ * has the pressure it is set to, and shuts that way out as the air gets thinner, until the wheel is as fast as it may go. From there up the pressure falls.
+ * The motor's `power` is then read at the pressure delivered, not at that of the air outside.
+ */
+export interface Turbo {
+  /** pressure it is set to deliver, Pa */
+  holds: number;
+  /** the fastest the wheel may turn, rad/s, and its inertia, kg m2 */
+  most: number; inertia: number;
+  /** work put into every kg of air, J, over the square of the speed: slip and losses in the wheel are in it, so it is that of a loss free compression */
+  head: number;
+  /** share of the work at the wheel that ends as pressure */
+  good: number;
+  /** air the motor breathes, kg per J of its work */
+  draw: number;
+  /** work the turbine could take out of the exhaust if it could let it down to nothing, J per J of the motor's work */
+  gives: number;
+  /** pressure that dams up in front of the turbine with all the exhaust going through it, Pa per W of the motor's power, as if nothing pressed from behind */
+  dams: number;
+  /** exhaust the regulator lets past the turbine blows overboard at that pressure: the share of its push that points backwards; none if left out */
+  astern?: number;
+  /** the part the wheel is in; what carries the air to the motor, and the exhaust to the turbine. `wide` is the hole, mm2, that loses as much as gets through */
+  part?: string; ducts?: string[]; pipes?: string[]; wide?: number;
+}
+/** Something let into the intake to keep a motor from knocking, so that it can be pushed further. */
+export interface Inject {
+  store: string;
+  /** flows with the lever beyond this, kg/s */
+  from: number; use: number;
+  /** greatest share of full power without it */
+  dry: number;
+}
+/**
+ * Metal cooled by the air that is pushed between its fins. What it sheds does not go up in step with the flow, and hot metal takes less heat from the
+ * burning gas than cool metal does, so its temperature settles by itself where a liquid would go on to boil. The form is that of NACA report 612.
+ * With this, `make` is the heat per W at the motor's greatest power with the metal at its limit, and `wind` the loss per degree per m/s at 100 m/s.
+ */
+export interface Fins {
+  /** what the loss goes with: the flow of air to this power. NACA's cylinders: 0.68 */
+  flow: number;
+  /** what the heat goes with: the power to this power, 0.64 there, and the temperature the gas seems to have, degrees C, 620 there */
+  power: number; gas: number;
+  /** speed of the wind that would push as hard as the fan the motor drives does at rated speed, m/s */
+  fan?: number;
+  /** temperature it runs at when nothing is wrong, degrees C */
+  usual: number;
 }
 export interface Rotor extends Common {
   kind: 'rotor';
@@ -203,6 +258,8 @@ export interface Contact extends Common {
   steer?: { on: string; angle: number };
   /** swings freely */
   castor?: boolean;
+  /** a castor that is pinned straight ahead while this actuator is past `beyond`; the pin drops in once the wheel trails straight */
+  pinned?: { on: string; beyond: number };
   drive?: { shaft: string; gear: number; radius: number; brakes?: boolean };
   /** only touches when this actuator is out */
   out?: string;
@@ -287,6 +344,8 @@ export interface Blueprint {
   /** left out, every example is exactly as planned */
   spread?: Spread;
   name: string;
+  /** the hardest crash that leaves anything standing, J for each kg of it: what its structure can take in by crushing, over all the blows it has had */
+  takes: number;
   parts: Part[]; shafts: Shaft[]; actuators: Actuator[]; stores: Store[]; supplies?: Supply[];
   crew?: Crew; needs?: Need[];
 }

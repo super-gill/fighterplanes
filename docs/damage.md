@@ -1,6 +1,6 @@
 # Damage
 
-How a hit works, what each aircraft is built of, and how good each figure is. Aircraft: Spitfire LF Mk IX (Merlin 66, 1943, standard wing) and Bf 109 G-6 (spring 1943, no gun pods). The data itself is in `src/vehicles/spitfire.ts`, `bf109.ts` and `materials.ts`, with a note at each figure; the engine that uses it is `src/sim/harm.ts` and `machine.ts`, which know nothing of aircraft. `node checks/go.mjs damage` tests all of this.
+How a hit works, what each aircraft is built of, and how good each figure is. Aircraft: Spitfire LF Mk IX (Merlin 66, 1943, standard wing), Bf 109 G-6 (spring 1943, no gun pods) and Fw 190 A-5 (early 1943). The P-47D-10 (October 1943) has [its own section](#p-47d-10). The data itself is in `src/vehicles/spitfire.ts`, `bf109.ts`, `fw190.ts`, `p47.ts` and `materials.ts`, with a note at each figure; the engine that uses it is `src/sim/harm.ts` and `machine.ts`, which know nothing of aircraft. `node checks/go.mjs damage` tests all of this.
 
 Grades: **published** (manuals, handbooks, measured plates), **quoted** (second hand), **War Thunder** (its figure for this same variant, used where nothing better was found), **estimated**.
 
@@ -17,15 +17,17 @@ Nothing has a shared pool of hit points. An aircraft is finished when something 
 
 ## Wings and body
 
-| | Spitfire | Bf 109 | Grade |
-|---|---|---|---|
-| Spar | one, a quarter back; each boom is five square tubes inside each other | one I beam, about 45% back | published; quoted |
-| What carries the bending | 80% spar, 20% skin | 68% spar, 32% skin (a German report says the skin takes a good share) | estimated |
-| What carries the twist | the thick skinned nose ahead of the spar | skin ahead of the spar | published; share estimated |
-| Wing breaks at, at full weight | about 10 g pulled, 5.3 pushed | about 13 g pulled, 6.4 pushed | Spitfire: two early wing tests (quoted), and War Thunder's 10 and 5. 109: War Thunder's 13 and 6; its design load suggests nearer 11 (estimated) |
-| Starts to bend for good | at 80% of that | the same | estimated |
-| Ailerons start to flutter | 774 km/h indicated, off by about 810 | 790 km/h, off by about 830 | War Thunder. The manuals stop at 724 and 750 |
-| Twist and tail strength | half as much again as the hardest flying inside the limits asks for | the same | estimated |
+For the Fw 190 the layout is from Focke-Wulf's handbook (published), the armour is quoted, the wing loads and flutter speed are War Thunder's, and the shares are estimates.
+
+| | Spitfire | Bf 109 | Fw 190 A-5 | Grade |
+|---|---|---|---|---|
+| Spar | one, a quarter back; each boom is five square tubes inside each other | one I beam, about 45% back | a main spar in one piece from tip to tip, and a rear one that stops at the body | published; quoted |
+| What carries the bending | 80% spar, 20% skin | 68% spar, 32% skin (a German report says the skin takes a good share) | 65% spar, 35% skin | estimated |
+| What carries the twist | the thick skinned nose ahead of the spar | skin ahead of the spar | the skin between the two spars | published; share estimated |
+| Wing breaks at, at full weight | about 10 g pulled, 5.3 pushed | about 13 g pulled, 6.4 pushed | about 13 g pulled, 7 pushed | Spitfire: two early wing tests (quoted), and War Thunder's 10 and 5. 109: War Thunder's 13 and 6; its design load suggests nearer 11 (estimated) |
+| Starts to bend for good | at 80% of that | the same | the same | estimated |
+| Ailerons start to flutter | 774 km/h indicated, off by about 810 | 790 km/h, off by about 830 | 912 km/h, off by about 950 | War Thunder. The manuals stop at 724 and 750 |
+| Twist and tail strength | half as much again as the hardest flying inside the limits asks for | the same | the same | estimated |
 
 A hole in the spar boom, in the web and in the skin each cost their own share of strength, so where a round goes matters. A bent wing flies crooked, is drawn bent, and is weaker the next time.
 
@@ -52,34 +54,59 @@ In the check 40 Spitfires are pulled until they break: 9.0 to 11.1 g, 10.2 on av
 
 A wing or body parts at the worst hole in it. With no hole it parts near the end that carries the load, at a point that differs each time. The sim keeps that place, and the drawing cuts the real skin there along a ragged line: both sides show curled bare edges, the lining, the next frame, snapped stringers and the stumps of the spar. The piece that falls away is the piece that was lost. The air load is still counted by whole panels, so the stump left on the aircraft is drawn but lifts nothing.
 
+## Hitting the ground
+
+A blow is worth the speed into the ground, with as much of the weight as is behind the point that hits, plus the grip on the ground over the speed along it for as long as the blow lasts. Blows add up. Past 1,070 J for each kg of aircraft nothing is left: it blows up with what fuel it had. In the check that means anything steeper than about:
+
+| Speed | Spitfire | Bf 109 |
+|---|---|---|
+| 180 km/h | 21 degrees | 18 degrees |
+| 270 km/h | 9 | 8 |
+| 360 km/h | 6 | 6 |
+| 540 km/h | 5 | 5 |
+
+Gentler than that it breaks part by part and slides to a stop. A wheels up landing at 160 km/h slides 170 to 190 m through a field and stays whole. A light touch at high speed may still be flown away from.
+
+| | Figure | Grade |
+|---|---|---|
+| Hardest crash that leaves a wreck | 1,070 J/kg. NACA's FH-1 fighters, flown into the ground at 4 to 27 degrees and about 110 mph: at the steepest the nose broke off and the cockpit held | worked out from the published crash; that nothing is left beyond it is estimated |
+| Grip of a crushed underside on soft ground | 2.4 times that of a whole one: 6 g against 2.5 g for two transports that came down alike | published, one pair of crashes |
+| Springing back | crushed sheet does not: scraping points push back a tenth as hard on the way up | estimated |
+
+Water counts as soft ground. An airscrew that touches the ground does not break unless the nose hits hard.
+
 ## Systems
 
-| | Spitfire | Bf 109 | Grade |
-|---|---|---|---|
-| Fuel | 218 l above, plain; 168 l below, self sealing; ahead of the pilot | 400 l behind and under the pilot. A captured G had tanks that mostly did not seal: here it closes rifle holes only | published; published, sealing estimated |
-| Cooling | radiator in each wing, header tank over the reduction gear | radiator in each wing, each with a shut off valve (**X**), two header tanks | published; quoted. How many G-6 had the valves is not known |
-| Oil | tank under the engine, cooler in the left wing. Turns the blades | ring tank behind the airscrew, cooler under the nose | published; quoted |
-| Compressed air | guns, flaps, radiator flaps, brakes, blower gear | none | published |
-| Current | blower gear and radiator flaps; without it, low gear and flaps shut | fires the guns, turns the airscrew blades | published; quoted from the K-4 manual |
-| Hydraulics | wheels only, with a gas bottle to get them down once | wheels and radiator flaps | published; quoted from the K-4 manual |
-| Flaps | by air | wound by hand | published |
-| Elevator | cables | rods | estimated |
+| | Spitfire | Bf 109 | Fw 190 A-5 | Grade |
+|---|---|---|---|---|
+| Fuel | 218 l above, plain; 168 l below, self sealing; ahead of the pilot | 400 l behind and under the pilot. A captured G had tanks that mostly did not seal: here it closes rifle holes only | 232 l and 292 l under the cockpit floor, both self sealing | published; published, sealing estimated |
+| Cooling | radiator in each wing, header tank over the reduction gear | radiator in each wing, each with a shut off valve (**X**), two header tanks | air, blown by a fan. No coolant to lose | published; quoted. How many G-6 had the valves is not known |
+| Oil | tank under the engine, cooler in the left wing. Turns the blades | ring tank behind the airscrew, cooler under the nose | tank and cooler are rings in the lip of the cowling, behind armour | published; quoted |
+| Compressed air | guns, flaps, radiator flaps, brakes, blower gear | none | none | published |
+| Current | blower gear and radiator flaps; without it, low gear and flaps shut | fires the guns, turns the airscrew blades | nearly everything: guns, flaps, wheels, airscrew blades | published; quoted from the K-4 manual |
+| Hydraulics | wheels only, with a gas bottle to get them down once | wheels and radiator flaps | brakes only, not modelled | published; quoted from the K-4 manual |
+| Flaps | by air | wound by hand | electric, stay where they are without current | published |
+| Elevator | cables | rods | rods | estimated |
 
 Pump, generator, battery, bottles and ammunition boxes are parts of their own, placed to within 10 or 20 cm from drawings and descriptions.
+
+The Fw 190's 14 cylinders are parts of their own. Each one shot out costs its share of the power and lets oil go, and the engine runs on with the rest: three gone leaves 79% and about 15 minutes of oil. Everything electric stops with the battery and generator; the wheels then fall by their own weight.
 
 How long an engine lasts once dry comes out of its heat: about 40 seconds at full throttle after the coolant has gone. Pilots remembered anything from one to fifteen minutes between the hit and the stop.
 
 ## Armour
 
-| | Spitfire | Bf 109 | Grade |
-|---|---|---|---|
-| Behind the back | 7 mm | 8 mm | quoted; published |
-| Behind the head | 6 mm | 10 mm, on the hood | quoted; published |
-| Under the seat | 4.5 mm | none | quoted |
-| Behind the tank | none | 19 mm of dural sheets | published |
-| Windscreen | 41 mm glass | 60 mm glass | quoted |
-| Ammunition boxes | 3 mm | none | War Thunder |
-| Over the upper tank | 3 mm dural | none | quoted |
+| | Spitfire | Bf 109 | Fw 190 A-5 | Grade |
+|---|---|---|---|---|
+| Behind the back | 7 mm | 8 mm | 8 mm, and 5 above it | quoted; published |
+| Behind the head | 6 mm | 10 mm, on the hood | 12 mm | quoted; published |
+| Under the seat | 4.5 mm | none | none | quoted |
+| Behind the tank | none | 19 mm of dural sheets | none | published |
+| Windscreen | 41 mm glass | 60 mm glass | 50 mm glass | quoted |
+| Ammunition boxes | 3 mm | none | none | War Thunder |
+| Over the upper tank | 3 mm dural | none | none | quoted |
+
+The Fw 190 also has rings of 5 mm round its oil cooler and 3 mm round its oil tank, in the nose.
 
 Dural counts as 0.3 and glass as 0.2 of steel of the same thickness, both estimated.
 
@@ -90,6 +117,8 @@ Dural counts as 0.3 and glass as 0.2 of steel of the same thickness, both estima
 | .303 piercing | 11 mm (proof test: 10 mm at 100 yd) | | published |
 | 20 mm Hispano | 22 mm solid | 10 g | War Thunder; published |
 | 20 mm MG 151 | 26 mm piercing (24 at 100 m) | 18.6 g mine shell | published |
+| 20 mm MG FF/M | 18 mm piercing | the same shells, slower | speeds published; piercing estimated |
+| 7.92 mm MG 17 | 11.5 mm piercing (10 at 100 m) | | published |
 | 13 mm MG 131 | 19 mm piercing (17 at 100 m) | 1.2 g | published |
 
 The order of rounds in the belts is an estimate.
@@ -106,17 +135,39 @@ From the check, with hits spread over the middle of the aircraft, half of the tr
 |---|---|---|
 | Bf 109, .303 | about 90 | about 50 |
 | Bf 109, 20 mm Hispano | about 8 | about 4 |
+| Fw 190, .303 | about 90 | about 65 |
+| Fw 190, 20 mm Hispano | about 5 | about 3 |
 | Spitfire, 13 mm | about 17 | about 14 |
 | Spitfire, 20 mm MG 151 | about 5 | about 3 |
 
 That is to be finished on the spot. A slow leak takes far fewer.
 
+## P-47D-10
+
+| | | Grade |
+|---|---|---|
+| Wing | two spars and a thick stressed skin; 60% spar, 40% skin. Breaks at about 10.5 g pulled at full weight | layout published; shares and load estimated |
+| Ailerons start to flutter | 885 km/h indicated, off by about 920 | War Thunder's figure for the D-22; the handbook stops at 805 |
+| Fuel | 205 US gallons under the cockpit and 100 behind it, both self sealing | published |
+| Engine | 18 cylinders, each a part of its own; the engine runs on without some of them | published; how well it runs on estimated |
+| Turbo | in the rear body, 22 ft behind the airscrew. Air goes back below the cockpit, through the intercooler and forward along both sides; exhaust goes back in a pipe on each side | published |
+| Oil | tank behind the engine, two coolers under it | published |
+| Water | 15 US gallons, behind the engine | published |
+| Armour | 9.5 mm in front of and behind the cockpit, 38 mm of glass in the windscreen | published |
+| Guns | eight .50, 267 rounds each, in the wings | published |
+| Hydraulics | wheels and flaps | published |
+
+The turbo and its pipes give it something no other aircraft here has to lose. One hole in a duct costs almost nothing. A torn duct or exhaust pipe takes 10 to 13% of the power at 27,000 ft. With the turbo wrecked the engine still gives full power near the ground, but only about 750 hp out of 2,000 at 27,000 ft.
+
+From the check, half of the trials needed no more than this: 13 mm about 31 from behind and 19 from the side, 20 mm MG 151 about 9 and 4.
+
 ## Not modelled
 
-Gun jams from hits, tyres, radio, oxygen, trim, icing, the drop tank, separate engine cylinders, and pilots baling out as a person with a parachute. The stump of a broken wing carries no air load. Bullet holes are drawn about six times life size so they can be seen; shell holes are true to size.
+Gun jams from hits, tyres, radio, oxygen, trim, icing, the drop tank, separate cylinders for the Merlin and DB 605, and pilots baling out as a person with a parachute. The stump of a broken wing carries no air load. Bullet holes are drawn about six times life size so they can be seen; shell holes are true to size.
 
 ## Sources
 
+- NACA TN 4158, Preston and Pesman, Accelerations in Transport-Airplane Crashes, 1958 (UNT digital library, 19930084969): crash tests, including the FH-1 fighters. Read from a poor scan.
 - Naval Air Development Center report NADC-72056-VT, table 3 (dtic AD0744673): breaking loads of 14 alike aluminium box beams.
 - Pilot's Notes, Spitfire IX, XI and XVI (systems, limits).
 - US Army intelligence bulletin on a captured Bf 109 G, Tactical and Technical Trends 1943, lonesentry.com (armour, tanks, windscreen).
@@ -124,4 +175,5 @@ Gun jams from hits, tyres, radio, oxygen, trim, icing, the drop tank, separate e
 - Measured Spitfire plates and drawings, forum.dcs.world topic 312588; plate weights, ww2aircraft.net thread 41149.
 - 109 spar and skin, radiator valves, oil tank, cooling losses, cartridge data: il2sturmovik forum topics 32748, 25340, 70201, 73423, 36384.
 - .303 proof tests: British Military Small Arms Ammo. MG 131, 20x82 mm, Hispano HS.404: Wikipedia.
-- War Thunder's pages for the Spitfire LF Mk IX and Bf 109 G-6.
+- Focke-Wulf's handbook for the Fw 190 A-5 and A-6, D.(Luft)T.2190, and load sheet: wwiiaircraftperformance.org/fw190 (construction, tanks, electrics).
+- War Thunder's pages for the Spitfire LF Mk IX, Bf 109 G-6 and Fw 190 A-5.

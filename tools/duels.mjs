@@ -1,17 +1,17 @@
-// node tools/duels.mjs [rounds] [ref] [skills] [tests]   sets the AI pilot as it is now against the one at a git ref (main by default) in many simulated fights
+// node tools/duels.mjs [rounds] [ref] [skills] [tests] [pairs]   sets the AI pilot as it is now against the one at a git ref (main by default) in many simulated fights
 import { build } from 'esbuild';
 import { execFileSync, spawn } from 'child_process';
 import { mkdirSync } from 'fs';
 import { cpus } from 'os';
 import { resolve } from 'path';
-const [n = '40', ref = 'origin/main', skills = '0.45,0.9', tests = 'rival,zoomer'] = process.argv.slice(2);
+const [n = '40', ref = 'origin/main', skills = '0.45,0.9', tests = 'rival,zoomer', pairs = 'spitfire:bf109,bf109:spitfire'] = process.argv.slice(2);
 mkdirSync('.tmp', { recursive: true });
 const was = execFileSync('git', ['show', `${ref}:src/pilot/pilot.ts`], { encoding: 'utf8' }), dir = resolve('src/pilot');
 const rival = { name: 'rival', setup(b) { b.onResolve({ filter: /^rival$/ }, () => ({ path: 'rival', namespace: 'rival' })); b.onLoad({ filter: /.*/, namespace: 'rival' }, () => ({ contents: was, loader: 'ts', resolveDir: dir })); } };
 await build({ entryPoints: ['tools/duels.ts'], bundle: true, platform: 'node', format: 'esm', outfile: '.tmp/duels.mjs', logLevel: 'error', plugins: [rival] });
 const cores = Math.max(1, cpus().length), rows = [];
 await Promise.all(Array.from({ length: cores }, (_, k) => new Promise((done, fail) => {
-  const p = spawn(process.execPath, ['.tmp/duels.mjs', n, skills, tests, String(k), String(cores)], { stdio: ['ignore', 'pipe', 'inherit'] }); let out = '';
+  const p = spawn(process.execPath, ['.tmp/duels.mjs', n, skills, tests, String(k), String(cores), pairs], { stdio: ['ignore', 'pipe', 'inherit'] }); let out = '';
   p.stdout.on('data', (d) => { out += d; }); p.on('close', (code) => { if (code) fail(new Error(`a worker stopped with ${code}`)); else { rows.push(...out.trim().split('\n').filter(Boolean).map((l) => JSON.parse(l))); done(); } });
 })));
 const mean = (l, f) => l.reduce((s, x) => s + f(x), 0) / (l.length || 1), keys = [...new Set(rows.map((r) => r.key))].sort();

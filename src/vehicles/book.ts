@@ -34,6 +34,28 @@ export const bf109Book: Book = {
   fails: { grade: 'borrowed', source: 'wiki.warthunder.com/unit/bf-109g-6, weight not stated, taken as 3,100 kg. The design load times the 1.8 a poster on secretprojects.co.uk remembers for German fighters would be 11.2', g: 13, kg: 3100 },
   failsDown: { grade: 'borrowed', source: 'wiki.warthunder.com/unit/bf-109g-6, weight not stated, taken as 3,100 kg', g: 6, kg: 3100 },
 };
+const WT190 = 'wiki.warthunder.com, page of the Fw 190 A-5';
+export const fw190Book: Book = {
+  dive: { grade: 'quoted', source: 'limits of the Fw 190 A as posted on forums: 466 mph indicated to 10,000 ft, 426 to 16,000, 360 to 26,000. Above that worked out for Mach 0.79, the most W.Nr. 0022 reached in its dive trials of September 1943', steps: true, rows: [[3048, 750], [4877, 686], [7925, 579], [20000, 494]] },
+  flaps: { grade: 'borrowed', source: WT190 + ': take-off, landing', rows: [[0.25, 700], [1, 310]] },
+  wheels: { grade: 'borrowed', source: WT190, kmh: 310 },
+  safe: { grade: 'estimated', source: 'the failing load below over 1.8, the factor a poster on secretprojects.co.uk remembers for German fighters', g: 7.2, kg: 4000 },
+  fails: { grade: 'borrowed', source: WT190 + ', weight not stated, taken as 4,000 kg', g: 13, kg: 4000 },
+  failsDown: { grade: 'borrowed', source: WT190 + ', weight not stated, taken as 4,000 kg', g: 7, kg: 4000 },
+};
+const REPUBLIC = 'P-47 pilot\'s handbook, as given in A2A Simulations\' manual';
+export const p47Book: Book = {
+  dive: { grade: 'quoted', source: REPUBLIC + ': 500 mph, and never over 400 mph above 25,000 ft', steps: true, rows: [[7620, 805], [20000, 644]] },
+  flaps: { grade: 'quoted', source: REPUBLIC + ': 195 mph. War Thunder clears less than full flap for more on its D-22: 498 km/h up to a third, 469 up to half', rows: [[0.34, 498], [0.5, 469], [1, 314]] },
+  wheels: { grade: 'quoted', source: REPUBLIC + ': 200 mph, never over 250', kmh: 322 },
+  safe: { grade: 'quoted', source: 'Republic: "at 12,000 lb it can pull 8 g", second hand', g: 8, kg: 5443 },
+  fails: { grade: 'estimated', source: 'the safe load over the usual American factor of 1.5. War Thunder gives its D-22 about 13', g: 12, kg: 5443 },
+  failsDown: { grade: 'borrowed', source: 'wiki.warthunder.com, P-47D-22-RE, weight not stated, taken as 5,443 kg', g: 6, kg: 5443 },
+};
+/** load it was built to carry at this weight, pushing (g below 0) or pulling, as a positive number. No design load for pushing was found: the failing one over the usual factor of 1.5 */
+export const safeLoad = (b: Book, g: number, kg: number) => (g < 0 ? b.failsDown.g / 1.5 * b.failsDown.kg / kg : b.safe.g * b.safe.kg / kg);
+/** the same for the load where it breaks */
+export const breakLoad = (b: Book, g: number, kg: number) => (g < 0 ? b.failsDown.g * b.failsDown.kg / kg : b.fails.g * b.fails.kg / kg);
 /** indicated km/h not to be passed with the flaps this far out */
 export const flapLimit = (b: Book, out: number) => (b.flaps.rows.find(([to]) => out <= to + 0.01) ?? b.flaps.rows[b.flaps.rows.length - 1])[1];
 /** indicated km/h not to be passed at a height */

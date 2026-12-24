@@ -7,9 +7,11 @@ import { land } from '../src/game/land';
 import type { Blueprint, Feed } from '../src/sim/parts';
 import { Body } from '../src/sim/body';
 import { words } from '../src/game/advice';
-import { spitfireBook, bf109Book, diveLimit } from '../src/vehicles/book';
+import { spitfireBook, bf109Book, fw190Book, p47Book, diveLimit } from '../src/vehicles/book';
 import { spitfire } from '../src/vehicles/spitfire';
 import { bf109 } from '../src/vehicles/bf109';
+import { fw190 } from '../src/vehicles/fw190';
+import { p47 } from '../src/vehicles/p47';
 import { rig } from './_lab';
 
 let bad = 0; const say = (ok: boolean, t: string) => { console.log(`  ${ok ? 'ok ' : 'BAD'} ${t}`); if (!ok) bad++; };
@@ -39,19 +41,19 @@ const flip = (plan: Blueprint, g: number, secs: number, after = 8) => {
   return { cut, oil, boil, back, wear: e.wear, rpm: top };
 };
 const float = (plan: Blueprint): Blueprint => ({ ...plan, parts: plan.parts.map((p) => p.kind === 'motor' ? { ...p, feeds: [{ id: 'float chamber', what: 'fuel', below: 0.1, lasts: 0.4, back: 3 } as Feed, ...p.feeds!] } : p) });
-for (const [name, plan, early] of [['Spitfire LF Mk IX', spitfire(1), false], ['the same with an early float carburettor', float(spitfire(1)), true], ['Bf 109 G-6', bf109(1), false]] as const) {
+for (const [name, plan, early] of [['Spitfire LF Mk IX', spitfire(1), false], ['the same with an early float carburettor', float(spitfire(1)), true], ['Bf 109 G-6', bf109(1), false], ['Fw 190 A-5', fw190(1), false], ['P-47D-10', p47(1), false]] as const) {
   const push = flip(plan, -0.5, 3), long = flip(plan, -1, 25);
   say(early ? push.cut > 0 && push.cut < 1.2 && push.back > 2 : !push.cut && push.wear === 0, `${name}: a 3 s push ${push.cut ? `cuts the engine after ${push.cut.toFixed(1)} s, back ${push.back.toFixed(1)} s after pulling` : 'does nothing to the engine'}`);
   say(long.oil > 5 && long.cut > 0 && long.wear > 0.01, `${name}: on its back for 25 s: oil gone at ${long.oil.toFixed(0)} s, fuel at ${long.cut.toFixed(1)} s, ${(long.wear * 100).toFixed(0)}% of power lost for good, most rpm ${long.rpm.toFixed(0)}, ${long.boil ? `boils at ${long.boil.toFixed(0)} s` : 'does not boil'}`);
 }
 // 3. time at full power
-for (const [name, plan, limit] of [['Spitfire', spitfire(1), 300], ['Bf 109', bf109(1), 180]] as const) {
+for (const [name, plan, limit] of [['Spitfire', spitfire(1), 300], ['Bf 109', bf109(1), 180], ['Fw 190', fw190(1), 180], ['P-47', p47(1), 300]] as const) {
   const { m, run } = rig(plan, 1000, 150, 1.1); run(limit - 10, () => unit([1, (1000 - m.pos[1]) * 0.001 - m.vel[1] * 0.004, 0])); const before = m.motors[0].wear, warned = words(m, new Body(), undefined).some((k) => k.id === 'boost');
   run(70, () => unit([1, (1000 - m.pos[1]) * 0.001 - m.vel[1] * 0.004, 0])); const after = m.motors[0].wear; m.inputs.throttle = 1; run(20, () => unit([1, 0, 0]));
   say(before === 0 && warned && after > 0.02 && after < 0.05 && Math.abs(m.motors[0].wear - after) < 1e-3, `${name}: ${limit / 60} minutes at full power is free (${(before * 100).toFixed(2)}%) and warned of, one more costs ${(after * 100).toFixed(1)}%, and 100% throttle stops it`);
 }
 // 4. no false alarms in ordinary flying, and the right words in extraordinary flying
-for (const [name, make, book] of [['Spitfire', spitfire, spitfireBook], ['Bf 109', bf109, bf109Book]] as const) {
+for (const [name, make, book] of [['Spitfire', spitfire, spitfireBook], ['Bf 109', bf109, bf109Book], ['Fw 190', fw190, fw190Book], ['P-47', p47, p47Book]] as const) {
   const { m, run } = rig(make(0.6), 2000, 125, 1.1), b = new Body(), seen = new Set<string>(), look = () => { b.step(1 / RATE, m.load[1]); for (const k of words(m, b, book)) seen.add(k.id); };
   run(30, (t) => unit([Math.cos(t * 0.2), 0.05, Math.sin(t * 0.2)]), look); say(!seen.size, `${name}: 30 s of ordinary turning at full power says nothing${seen.size ? `: ${[...seen]}` : ''}`);
   const r2 = rig(make(0.6), 7000, 170, 1.1), s2 = new Set<string>(); r2.run(25, () => unit([0.5, -0.86, 0]), () => { for (const k of words(r2.m, new Body(), book)) s2.add(k.id); });

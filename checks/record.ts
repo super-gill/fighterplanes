@@ -7,6 +7,8 @@ import { Track } from '../src/sim/track';
 import { attitude, dice, type V3 } from '../src/sim/math';
 import { spitfire } from '../src/vehicles/spitfire';
 import { bf109 } from '../src/vehicles/bf109';
+import { fw190 } from '../src/vehicles/fw190';
+import { p47 } from '../src/vehicles/p47';
 import { truck } from '../src/vehicles/truck';
 import { Pilot } from '../src/pilot/pilot';
 import { save, load } from '../src/game/keep';
@@ -15,7 +17,7 @@ import { tacview } from '../src/game/tacview';
 import { land } from '../src/game/land';
 
 let bad = 0; const say = (ok: boolean, t: string) => { console.log(`  ${ok ? 'ok ' : 'BAD'} ${t}`); if (!ok) bad++; };
-const plans = (n: string) => [spitfire, bf109, truck].map((f) => f()).find((p) => p.name === n);
+const plans = (n: string) => [spitfire, bf109, fw190, p47, truck].map((f) => f()).find((p) => p.name === n);
 /** a fight between AI pilots, `n` in all */
 function fight(n: number, record: boolean) {
   const w = new World(land, 11), ps: Pilot[] = [], rec = new Recorder(); if (record) w.watcher = rec;
@@ -64,8 +66,8 @@ const f = unpack(pack(B.rec.flight));
   B.rec.mark('down', 100, { who: B.w.machines[1], end: 'fire', by: B.w.machines[0] }); f.entries.push(B.rec.flight.entries[B.rec.flight.entries.length - 1]); const said = summary(f), text = await save(f, said), back = await load(text), same = JSON.stringify(summary(back)) === JSON.stringify(said) && back.crafts.every((c, i) => [0, 700, c.track.rows - 1].every((r) => c.track.channels.every((_, k) => c.track.get(r, k) === f.crafts[i].track.get(r, k))));
   let turned = ''; try { await load(text.slice(0, 5000)); } catch (e) { turned = (e as Error).message; } say(same && !!turned, `saved, ${(text.length / 1000).toFixed(0)} KB, and opened again the same; half a file is turned away: "${turned}"`);
   const fired = rows(f).reduce((n, r) => n + r.fired, 0), hit = rows(f).reduce((n, r) => n + r.hits, 0); say(fired === shots && hit === hits, `the debrief counts ${fired} fired and ${hit} hits, and tells it in ${said.length} lines`);
-  const t = tacview(back).split('\n'), alive = new Set<string>(); let time = -1, wrong = 0; for (const l of t.slice(2)) { if (l[0] === '#') { const n = +l.slice(1); if (n < time) wrong++; time = n; } else if (l[0] === '-') { if (!alive.delete(l.slice(1))) wrong++; } else if (l && l[0] !== '0') { const [id, first] = l.split(','); if (!alive.has(id) && !first.startsWith('T=')) wrong++; alive.add(id); } }
-  say(t[0].endsWith('FileType=text/acmi/tacview') && t[1] === 'FileVersion=2.2' && !wrong && alive.size === 8, `as a Tacview file: ${t.length} lines, in order, rounds come and go, ${alive.size} aircraft left at the end`);
+  const lost = f.entries.filter((e) => e.type === 'wreck').length, t = tacview(back).split('\n'), alive = new Set<string>(); let time = -1, wrong = 0; for (const l of t.slice(2)) { if (l[0] === '#') { const n = +l.slice(1); if (n < time) wrong++; time = n; } else if (l[0] === '-') { if (!alive.delete(l.slice(1))) wrong++; } else if (l && l[0] !== '0') { const [id, first] = l.split(','); if (!alive.has(id) && !first.startsWith('T=')) wrong++; alive.add(id); } }
+  say(t[0].endsWith('FileType=text/acmi/tacview') && t[1] === 'FileVersion=2.2' && !wrong && alive.size === 8 - lost, `as a Tacview file: ${t.length} lines, in order, rounds come and go, ${alive.size} aircraft left at the end`);
 }
 // 6. what it costs
 {
