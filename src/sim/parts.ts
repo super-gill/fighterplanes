@@ -139,7 +139,7 @@ export interface Actuator {
   /** torn off above this dynamic pressure when out */
   maxQ?: number;
   /** worked by a thermostat on a motor while the input is 0: opens above one temperature, shuts below another. Input +1 holds it open, -1 shut */
-  warm?: { motor: string; opens: number; shuts: number };
+  warm?: { motor: string; opens: number; shuts: number; /** moves smoothly between the two instead of snapping */ even?: boolean };
   /** lives in this part */
   via?: string;
 }

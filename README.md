@@ -28,7 +28,7 @@ Each wing is 16 strips. Every strip sheds a vortex, and each strip feels the was
 
 ## Measured against real trials
 
-`checks/trials/spitfire9.ts` holds the Spitfire LF Mk IX trials: every figure has its source, weight, boost and speed, and says whether it was measured, worked out or quoted second hand, and how the aircraft differed from ours. Each is marked `tuned` (numbers were set to it, so a match proves little) or `kept` (never adjusted to, though it was in view while working).
+`checks/trials/spitfire9.ts` and `bf109g6.ts` hold the trials of the Spitfire LF Mk IX and the Bf 109 G-6: every figure has its source, weight, boost and speed, and says whether it was measured, worked out or quoted second hand, and how the aircraft differed from ours. Each is marked `tuned` (numbers were set to it, so a match proves little) or `kept` (never adjusted to, though it was in view while working).
 
 To add an aircraft: describe it in `src/vehicles/`, write its trials in `checks/trials/`, list the set in `checks/trials.ts`, then run `node checks/go.mjs trials`.
 
@@ -38,11 +38,18 @@ For the Spitfire:
 - **Estimated:** tailplane, balance, blade shape, how blades hold on past the stall, exhaust thrust, heat flow.
 - **Fitted:** body drag, stalling angles, the Mach number where blade drag rises.
 
+For the Bf 109 G-6, pinned to W.Nr. 16 476 as Messerschmitt tested it in spring 1943 at 1.3 ata, without gun pods. Full throttle in the game is 1.42 ata, which was cleared later that year. Some trials are of a G-1 or G-2, with the drag of the later gun bulges taken off.
+- **Published:** wing area and span, weights, airscrew size, engine ratings. Positions and outline are measured off a drawing.
+- **Fitted:** body drag (speed at sea level), radiator flap drag, aileron stiffness (roll of an F-2), wing Mach numbers (the 1943 dives), stalling angles (the lift of an E in a glide, and speed left after a G-2's hard turns), engine power within about 1%.
+- **Estimated:** where the weight sits, blade shape, heat flow.
+- **Never adjusted to:** speed at height (within about 2%), and Finnish times for speeding up and slowing down (14%), the first outside check on how energy is kept, though quoted second hand.
+
 ## Known gaps
 
-- The 109 has not been through the wartime trials yet; its drag is only a stopgap that keeps it near IL-2's published figures.
+- Measured climbs of the 109 disagree with each other: W.Nr. 16 476 with gun pods climbs about 15% worse than ours, a Finnish G-2 about 12% better. They are shown, not judged.
+- The 109's quickest level circle takes about 21.6 s against 20 s quoted from a Soviet trial.
 - The Spitfire still climbs up to 9% too well between 14,000 and 22,000 ft, and about 7% too well at +25 lb.
 - No measured dive, zoom, acceleration or turning figures were found for this exact Spitfire. `energy` prints what the sim does but cannot judge it.
-- The 109 tail, both tailplanes, weight distribution, blade shape and some drag areas are estimates, and drag and stalling angles were fitted to match trials. Some targets are figures published for another sim (IL-2), not original trial reports.
+- The Spitfire tailplane, weight distribution, blade shape and some drag areas are estimates, and drag and stalling angles were fitted to match trials. Some targets are figures published for another sim (IL-2), not original trial reports.
 - Not modelled: buffeting loads, wing twist in detail, trim wheels, mixture, fuel by tank, pilot blackout, wind and gusts, carburettor cut-out.
 - Damage is simple hit points per part. The vortex wake is fixed to the body, so deep stalls and spins are plausible, not validated.
