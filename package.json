@@ -5,7 +5,7 @@
   "description": "WW2 air combat prototype: a flight simulation that does not know what it is flying",
   "scripts": {
     "build": "node build.mjs",
-    "typecheck": "tsc",
+    "typecheck": "tsc && tsc -p src/sim",
     "check": "node checks/go.mjs"
   },
   "dependencies": {

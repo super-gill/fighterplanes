@@ -27,7 +27,7 @@ How it feels to fly has checks of its own: `limits` compares the instructor with
 
 ## What goes in the engine
 
-How things behave goes in `src/sim/` and works for any vehicle. Facts about one aircraft are data in `src/vehicles/`. Drawing, camera, keys, words for the player and what an AI pilot decides stay outside, and reach a machine only through its inputs. If a rule needs the name of a part, the name goes in that vehicle's plan (`crew`, `needs`, `supplies`), not in the code. `checks/honest.ts` fails if the engine names a vehicle or one of its parts, or if anything outside changes a machine directly.
+The engine may be reused for other flying games, so it has to stand alone: `src/sim/` can be copied out as it is, and `npm run typecheck` also builds it by itself, without a browser. How things behave goes there and works for any vehicle. Facts about one aircraft are data in `src/vehicles/`. Drawing, camera, keys, words for the player and what an AI pilot decides stay outside, and reach a machine only through its inputs. If a rule needs the name of a part, the name goes in that vehicle's plan (`crew`, `needs`, `supplies`), not in the code. `checks/honest.ts` fails if the engine names a vehicle or one of its parts, or if anything outside changes a machine directly.
 
 ## How the flight model works
 
