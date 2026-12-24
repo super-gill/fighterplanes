@@ -13,9 +13,9 @@ export function rig(plan: Blueprint, alt: number, speed: number, throttle = 1.1)
   if (m.rotors[0]) m.rotors[0].pitch = 0.64; // as the game starts it: from flat blades the engine races and they overshoot into their own stall
   const pilot = new Instructor(m);
   /** hold constants so a figure belongs to one weight and height */
-  let fuel = m.stores.fuel; const hold = () => { fuel = m.stores.fuel; };
+  let fuel = m.stores.fuel; const hold = () => { fuel = m.stores.fuel; }, j = m.motors[0]?.part.inject?.store, full = j ? m.stores[j] : 0;
   const run = (secs: number, aim: (t: number) => V3, each?: (t: number) => void, keys = none) => {
-    for (let i = 0; i < secs * RATE; i++) { if (i % 4 === 0) pilot.fly(4 / RATE, aim(i / RATE), keys); w.step(); m.stores.fuel = fuel; m.motors[0].temp = 90; each?.(i / RATE); }
+    for (let i = 0; i < secs * RATE; i++) { if (i % 4 === 0) pilot.fly(4 / RATE, aim(i / RATE), keys); w.step(); m.stores.fuel = fuel; if (j) m.stores[j] = full; m.motors[0].temp = 90; each?.(i / RATE); }
   };
   return { w, m, pilot, run, hold };
 }
