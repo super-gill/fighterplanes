@@ -38,7 +38,9 @@ Every flight is recorded as it happens (`recorder.ts`, `track.ts`; `replay.ts` r
     node tools/duels.mjs 24 origin/main 0.45,0.9 zoomer,zoomed    two skills, starting just as the other zooms away
     node tools/duels.mjs 24 origin/main 0.9 rival fw190:p47,p47:fw190    other aircraft: ours, then the opponent's
 
-Between pilots of equal skill, small differences are luck: 24 fights only show big ones.
+Between pilots of equal skill, small differences are luck: 24 fights only show big ones. The older pilot is read from the ref with everything in `src/pilot` as it was then; the aircraft and the engine are the ones in your folder.
+
+How a pilot fights comes from what the two machines can do, never from their names. `know.ts` flies a spare copy of each to find out. One who is out-turned but has something over the other at speed fights in passes: straight on after the pass, and back only once there is room to come round and meet him nose to nose (`leaves` and `comeback` in `foresee.ts`). Everybody else looks ahead and picks the best way out.
 
 How it feels to fly has checks of its own: `limits` compares the instructor with the best the airframe can do, `wobble` lowers the nose, `handover` goes from a held key to the mouse, `rolling` rolls while pulling, at and after the stall, `camera` watches the view through loops, scissors and looking around, `smooth` replays hand movements, `mouse` replays a real mouse with the false movements the browser sometimes adds. In the game, F3 shows frame rate, controls and what limits the aircraft.
 - `src/render/` three.js. The eye stays at the origin and the world moves past it. `spitfire.ts`, `bf109.ts`, `fw190.ts` and `p47.ts` draw the aircraft from measured sizes with the tools in `kit.ts`; `checks/shape.ts` compares them with the outlines of the real ones and with the ones the sim flies. The 109's slats are drawn sliding out as the angle of attack rises; the angles are an estimate, and the sim itself treats them as a higher stalling angle.
@@ -101,7 +103,7 @@ What is left after hitting the ground follows from the blow: the speed into the 
 ## Known gaps
 
 - The sim's 109 loses its roll at about 650 km/h indicated and rolls the wrong way above that, because the wing twist figure was fitted to the roll of an F-2 at lower speeds. That looks too early for the real aircraft, and has not been checked against dive tests. AI pilots keep below it.
-- AI pilots are not much better than before at a plain turning fight from a level head on start. A 109 usually loses that to a Spitfire flown as well.
+- From a level head on start a 109 usually loses to a Spitfire flown as well: at 2,000 m ours turns worse and has nothing over it at speed, so there is no pass to make. An average Fw 190 or P-47 pilot still loses more often than not to a better turner. Fights in passes often end undecided, and the way out goes downhill, so a long one ends near the ground.
 - Measured climbs of the 109 disagree with each other: W.Nr. 16 476 with gun pods climbs about 15% worse than ours, a Finnish G-2 about 12% better. They are shown, not judged.
 - The 109's quickest level circle takes about 21.6 s against 20 s quoted from a Soviet trial.
 - The Fw 190 at emergency power is about 1.5% slow at sea level and 7% slow at 10 km. The British A-3 climbed far worse than ours at 3,250 ft and 11% worse at 16,000, which does not fit its own level speed or the maker's climb; they are shown, not judged. Its circle takes 24 s against 22 to 23 quoted from Soviet trials.

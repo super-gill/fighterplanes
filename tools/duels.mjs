@@ -6,8 +6,10 @@ import { cpus } from 'os';
 import { resolve } from 'path';
 const [n = '40', ref = 'origin/main', skills = '0.45,0.9', tests = 'rival,zoomer', pairs = 'spitfire:bf109,bf109:spitfire'] = process.argv.slice(2);
 mkdirSync('.tmp', { recursive: true });
-const was = execFileSync('git', ['show', `${ref}:src/pilot/pilot.ts`], { encoding: 'utf8' }), dir = resolve('src/pilot');
-const rival = { name: 'rival', setup(b) { b.onResolve({ filter: /^rival$/ }, () => ({ path: 'rival', namespace: 'rival' })); b.onLoad({ filter: /.*/, namespace: 'rival' }, () => ({ contents: was, loader: 'ts', resolveDir: dir })); } };
+// the old pilot comes with everything beside it as it was then: src/pilot is read from the ref, the rest from the folder
+const at = resolve('src/pilot'), rival = { name: 'rival', setup(b) {
+  b.onResolve({ filter: /^rival$/ }, () => ({ path: 'pilot', namespace: 'rival' })); b.onResolve({ filter: /^\.\/\w+$/, namespace: 'rival' }, (a) => ({ path: a.path.slice(2), namespace: 'rival' }));
+  b.onLoad({ filter: /.*/, namespace: 'rival' }, (a) => ({ contents: execFileSync('git', ['show', `${ref}:src/pilot/${a.path}.ts`], { encoding: 'utf8' }), loader: 'ts', resolveDir: at })); } };
 await build({ entryPoints: ['tools/duels.ts'], bundle: true, platform: 'node', format: 'esm', outfile: '.tmp/duels.mjs', logLevel: 'error', plugins: [rival] });
 const cores = Math.max(1, cpus().length), rows = [];
 await Promise.all(Array.from({ length: cores }, (_, k) => new Promise((done, fail) => {

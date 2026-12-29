@@ -8,7 +8,7 @@ import type { World } from '../sim/world';
 import { Instructor, nose } from './instructor';
 import { failing, type Lost } from '../sim/fate';
 import { know, type Know } from './know';
-import { foresee, slope, weigh, type Way } from './foresee';
+import { comeback, foresee, leaves, slope, weigh, type Way } from './foresee';
 
 const idle = { pitch: 0, roll: 0, yaw: 0 };
 /** Where to point so that a round and the target arrive together. */
@@ -24,7 +24,9 @@ export class Pilot {
   /** what he has settled on, or nothing: then he just points at the enemy and pulls, whatever that costs */
   course: Way | null = null; private readonly mine: Know;
   /** what he has wrong about the enemy's energy, m; whether he has stopped thinking; and until when. Both come with less skill */
-  private misread = 0; private rash = false; private mind = 0;
+  private misread = 0; private rash = false; private mind = 0; private nerve = 1; // `nerve`: how much of the room he needs he waits for before he turns back
+  /** when he fights in passes (`pass`): on his way out until then at the latest, 0 if not; and staying to fight until then */
+  private out = 0; private stay = 0;
   /** the load he would pull now if there were no reason to spare the speed */
   private most = 6;
   private think = 0; private until = 0; private aim: V3; private way: V3 = [0, 0, 0]; private clock = 0; private burst = 0; private wobble: V3 = [0, 0, 0]; private seed: number;
@@ -105,7 +107,7 @@ export class Pilot {
     if (way.run) {
       hands.gMost = Math.min(hands.gMost, way.hard * this.most);
       const r = sub(m.pos, him.pos), h = Math.hypot(r[0], r[2]) || 1, l = Math.hypot(f[0], f[2]) || 1, x = f[0] / l + 0.8 * r[0] / h, z = f[2] / l + 0.8 * r[2] / h, n = Math.hypot(x, z) || 1;
-      return unit([x / n, slope(m.ias, k), z / n]);
+      return unit([x / n, slope(m.ias, k, way.at), z / n]);
     }
     hands.gMost = Math.min(hands.gMost, way.hard ? way.hard * this.most : k.load(m.ias, 5));
     const c = dot(f, to), side = sub(to, mul(f, c)), a = len(side); if (c > 0 && a < 0.15) return to;
@@ -115,8 +117,23 @@ export class Pilot {
   /** Close behind him, or nose to nose, there is only aiming. Otherwise think. A weak pilot sees less far, misjudges the other's energy, and now and then forgets to think at all. */
   private ponder(w: World, him: Machine) {
     const m = this.m, r = sub(him.pos, m.pos), d = len(r), ahead = dot(nose(m), r) / d;
-    if (this.clock > this.mind) { this.mind = this.clock + 4 + 4 * w.random(); this.misread = (w.random() + w.random() - 1) * 500 * (1 - this.skill); this.rash = w.random() < (0.65 - this.skill) * 0.9; }
-    if (this.rash || d > 5000 || (d < weigh.reach && ahead > Math.cos(weigh.front)) || ahead > 0.97 && -dot(nose(him), r) / d > 0.9) { this.course = null; return; }
-    this.course = foresee(m, this.mine, him, know(him.plan), this.misread, this.most, weigh.ahead * (0.5 + 0.5 * this.skill), w.ground.height(m.pos[0], m.pos[2]) + 100, this.course);
+    if (this.clock > this.mind) { this.mind = this.clock + 4 + 4 * w.random(); this.misread = (w.random() + w.random() - 1) * 500 * (1 - this.skill); this.nerve = 1 - 0.6 * (1 - this.skill) * w.random(); this.rash = w.random() < (0.65 - this.skill) * 0.9; }
+    if ((d < weigh.reach && ahead > Math.cos(weigh.front)) || !this.out && (this.rash || d > 5000 || ahead > 0.97 && -dot(nose(him), r) / d > 0.9)) { this.course = null; return; }
+    const his = know(him.plan); this.course = this.pass(w, him, his, r, d, ahead) ??
+      foresee(m, this.mine, him, his, this.misread, this.most, weigh.ahead * (0.5 + 0.5 * this.skill), w.ground.height(m.pos[0], m.pos[2]) + 100, this.course);
+  }
+  /**
+   * Fighting in passes, for a pilot whose machine is out-turned but better at speed: go straight on after the pass, and turn back only once there is room to
+   * come round and meet him nose to nose. Until then there is nothing to be gained by turning. Null when it is time to turn and fight.
+   */
+  private pass(w: World, him: Machine, his: Know, r: V3, d: number, ahead: number): Way | null {
+    const m = this.m, at = leaves(this.mine, his); if (!at) { this.out = 0; return null; }
+    const on = -dot(nose(him), r) / d, behind = d < weigh.safe && on > 0.9, room = comeback(this.mine, m, this.most, him.speed) * this.nerve;
+    if (this.out) {
+      // room enough, or he has given up, or he is in range already and has to be fought off
+      if (behind || d > room || this.clock > this.out || (d > weigh.idle && on < -0.2)) { this.out = 0; this.stay = this.clock + (behind ? 4 : 12); }
+    } else if (this.clock > this.stay && !behind && ahead < weigh.gone && d < room * 0.8 && him.ias > his.slow * 1.5) this.out = this.clock + weigh.patience; // one who has run out of speed is worth staying for
+    if (!this.out) return null;
+    const low = m.pos[1] - w.ground.height(m.pos[0], m.pos[2]) < 700; return { run: true, high: 0, hard: 0.5, at: low ? Math.min(at, this.mine.level) : at };
   }
 }

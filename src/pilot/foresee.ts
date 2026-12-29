@@ -15,13 +15,13 @@ import type { Know } from './know';
  * A way out: `go` after him or `run` from him. `high` tips the turn over the top (above 0) or lets it fall (below), as a share of the pull that goes towards him.
  * `hard` is the share of the load the pilot will take; with 0 it is as much as costs no energy.
  */
-export interface Way { run: boolean; high: number; hard: number }
+export interface Way { run: boolean; /** when running: keep this speed, m/s indicated, rather than climb */ at?: number; high: number; hard: number }
 export const WAYS: readonly Way[] = [
   { run: false, high: 0, hard: 1 }, { run: false, high: 0.7, hard: 1 }, { run: false, high: 2, hard: 1 }, { run: false, high: -0.7, hard: 1 },
   { run: false, high: 0, hard: 0.6 }, { run: false, high: 0.7, hard: 0.6 }, { run: false, high: 2, hard: 0.6 }, { run: false, high: 0, hard: 0 }, { run: false, high: 0.7, hard: 0 }, { run: false, high: -0.7, hard: 0 }, { run: true, high: 0, hard: 0.5 },
 ];
 const DT = 0.5;
-export const weigh = { nose: 2.2, tail: 0.9, energy: 2, energyIn: 300, slow: 0.4, stiff: 1, shot: 2.8, shotAt: 2.1, near: 0.33, nearIn: 1200, late: 1.2, hold: 0.05, after: 0.9, ahead: 12, reach: 400, front: 0.65 };
+export const weigh = { nose: 2.2, tail: 0.9, energy: 2, energyIn: 300, slow: 0.4, stiff: 1, shot: 2.8, shotAt: 2.1, near: 0.33, nearIn: 1200, late: 1.2, hold: 0.05, after: 0.9, ahead: 12, reach: 400, front: 0.65, patience: 120, safe: 700, gone: 0.35, idle: 1100, down: 0.25 };
 
 /** somebody in the head: place, direction, speed, energy, and which way he pulls */
 interface Ghost { x: number; y: number; z: number; dx: number; dy: number; dz: number; v: number; e: number; px: number; py: number; pz: number }
@@ -39,7 +39,21 @@ function start(a: Ghost, m: Machine, extra = 0) {
 }
 
 /** the angle the path is held at while running: down to gain speed, then up at the speed that climbs best */
-export const slope = (ias: number, k: Know) => clamp((ias - k.climb * 1.12) * 0.02, -0.35, 0.5);
+export const slope = (ias: number, k: Know, at?: number) => at ? clamp((ias - at) * 0.012, -weigh.down, 0.25) : clamp((ias - k.climb * 1.12) * 0.02, -0.35, 0.5);
+/**
+ * The speed to go straight on at after a pass, m/s indicated, or 0 for a pilot who should stay and turn. Pilots of heavy fighters were told not to turn with a
+ * lighter one: make the pass, keep the speed, and come back when there is room. That needs a machine that turns worse, and has something over the other at speed.
+ * The answer is the speed where it has the most, between as fast as it goes level and as fast as it can still be rolled in a dive.
+ */
+export function leaves(k: Know, his: Know) {
+  if (his.turn < k.turn * 1.07) return 0; let at = 0, most = 1;
+  for (let v = k.level; v < Math.min(k.fast, k.level * 1.35); v += 4) { const more = k.spare(v, 1) - his.spare(v, 1); if (more > most) { most = more; at = v; } }
+  return at;
+}
+/** How far off he has to be for us to turn right round, at three quarters of the pull, and meet him nose to nose before he is in range */
+export function comeback(k: Know, m: Machine, most: number, his: number) {
+  const n = Math.max(1.5, Math.min(0.75 * most, 0.85 * (m.ias / k.slow) ** 2)), rate = G * Math.sqrt(n * n - 1) / Math.max(m.speed, 50); return weigh.safe + his * (Math.PI / rate + 1.2 / clamp(k.rolls(m.ias), 0.3, 2));
+}
 
 /** `misread` is what the pilot gets wrong about the other's energy, m; `most` the load he will pull; `ahead` how many seconds he thinks ahead */
 export function foresee(m: Machine, k: Know, him: Machine, his: Know, misread: number, most: number, ahead: number, floor: number, now: Way | null): Way {
