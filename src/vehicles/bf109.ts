@@ -22,6 +22,11 @@ const wingBuild: Build = { thick: 0.125, skin: 1.0 * DURAL, web: 0.45, wide: 0.0
 const tailBuild: Build = { thick: 0.1, skin: 0.6 * DURAL, web: 0.4, wide: 0.03, deep: 0.02, share: 0.6, down: 1, yields: 0.8 };
 /** Speed, m/s at sea level density, where the ailerons start to shake themselves off: 790 km/h, War Thunder's for this aircraft. The order of August 1942 stops at 750; ailerons of an F gave trouble from 850 true (quoted). */
 const SHAKES = 790 / 3.6;
+/**
+ * How far an aileron goes each way, degrees: the one going up goes twice as far as the one going down, whichever way it rolls. DVL trial of an F-2, quoted.
+ * Their effect and `twistQ`, the wind pressure at which the wing twists it all away, are fitted to the roll in that trial from 200 to 800 km/h (checks/trials/bf109g6.ts).
+ */
+const AILERON = { up: 22 + 40 / 60, down: 11 + 20 / 60 };
 /** Breaking loads for twist and for the tail, N m. Estimates */
 const WRING = 55000, REAR = 85000, TAIL = 10000;
 
@@ -95,7 +100,7 @@ export function bf109(fuel = 0.6): Blueprint {
         name: 'wing', root: [0, -0.42, 0], half: 4.96, strips: 8, area: 16.05, chord: (t) => (t < 0.85 ? 2.285 - 1.277 * t : 1.2 * ((1 - t) / 0.15) ** 0.2), twist: () => 1.7 * DEG,
         dihedral: 6.5 * DEG, section: (t) => (t < 0.5 ? root : slat), mass: 430, hp: 140, strength: 345000, wring: WRING, build: wingBuild,
         hinges: (t, side) => [
-          ...(t > 0.5 && t < 0.88 ? [{ on: 'ailerons', up: -side * 22 * DEG, down: side * 12 * DEG, tau: 0.36, stallGain: 0.4, drag: 0.012, cm: -0.55, twistQ: 19700, via: `aileron rods ${side > 0 ? 'R' : 'L'}`, flutter: SHAKES }] : []),
+          ...(t > 0.5 && t < 0.88 ? [{ on: 'ailerons', up: (side > 0 ? -AILERON.up : AILERON.down) * DEG, down: (side > 0 ? AILERON.down : -AILERON.up) * DEG, tau: 0.4, stallGain: 0.4, drag: 0.012, cm: -0.55, twistQ: 26000, via: `aileron rods ${side > 0 ? 'R' : 'L'}`, flutter: SHAKES }] : []),
           ...(t > 0.1 && t < 0.5 ? [{ on: 'flaps', up: 40 * DEG, down: 0, tau: 0.45, stallGain: 0.55, drag: 0.075, cm: -0.25 }] : [])],
       }),
       ...wing({

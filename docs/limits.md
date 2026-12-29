@@ -29,7 +29,7 @@ The Fw 190's tail wheel swings freely and is locked straight by holding the stic
 |---|---|---|
 | Drag near the speed of sound | see `checks/trials/`: dives of a PR XI and of a 109 F | in |
 | Stiff controls | the sim gives each control a wind pressure where the pilot's strength runs out. See the 109's elevator below | in |
-| Wing twist against aileron | Spitfire: roll reverses at 580 mph, quoted from Quill | in |
+| Wing twist against aileron | Spitfire: roll reverses at 580 mph, quoted from Quill. Bf 109: about 745 km/h indicated, from the roll of an F-2 up to 680 (DVL FB 1951, quoted [27]); other figures quoted are higher, see the README | in |
 
 ### The 109's elevator
 
@@ -141,3 +141,4 @@ Guns jamming under G or freezing; gyro gunsight and instruments toppling; canopy
 24. P-47 pilot's handbook, as given in the manual of A2A Simulations' P-47
 25. NACA ACR L6B21 (wing drag in flight), ACR L4I27 (highest lift against Mach) and ACR 5D20 (wind tunnel): ntrs.nasa.gov
 26. Wright Field report Eng-47-1652-A, 11 October 1943: wwiiaircraftperformance.org/p-47/p-47.html
+27. The DVL roll chart as posted and read on bbs.hitechcreations.com topic 160997; other reversal speeds in ww2aircraft.net, "Wing breakage: 109 or Spitfire?", posts 37 to 40
