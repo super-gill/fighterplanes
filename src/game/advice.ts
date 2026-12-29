@@ -100,6 +100,7 @@ function harm(m: Machine, book: Book | undefined, body: Body): Word[] {
       else if (!k.on && k.left < k.part.full * 0.2 && !m.motors.every((e) => m.dead[m.index[e.part.id]])) say(`${id} gone`, true, `${name} is gone`, end);
       if (id === 'coolant' && k.through.some((t) => t.shut)) say('valve', false, 'Radiator shut off', 'The leak has stopped, but the engine now has less to cool it. Throttle back if it gets hot. X opens it again.');
     } else if (!k.on) { const u = users(m, id); if (u.length) say(`${id} gone`, true, `${name} lost`, `On this aircraft it works the ${and(u).replace(/^the /, '')}. ${id === 'hydraulics' ? 'The wheels will still come down once.' : 'The engine does not need it.'}`); }
+    else if (id === 'current' && k.left <= k.part.least * k.part.full) { const u = users(m, id); if (u.length) say('battery gone', false, 'Battery lost', `The generator still makes all the current it takes to work the ${and(u).replace(/^the /, '')}, for as long as the engine turns it. If the engine or the generator stops too, they stop with it.`); }
   }
   // the frame
   const weak = m.foils.filter((f) => f.part.strength && f.part.group !== 'tailplane' && !m.gone[m.index[f.part.id]]).sort((a, b) => Math.min(a.top, a.low, a.sheet) - (a.set) * 0.5 - Math.min(b.top, b.low, b.sheet) + b.set * 0.5)[0];
@@ -120,7 +121,7 @@ export function damage(m: Machine): { what: string; state: string; bad: boolean 
   if (m.fires.some((f) => f > 0)) add('FIRE', 'burning', true);
   for (const k of m.supplies) {
     const left = k.left / k.part.full, id = k.part.id, name = { blood: 'BLOOD', coolant: 'COOLANT', oil: 'OIL', fuel: '', air: 'AIR', hydraulics: 'HYDRAULICS', current: 'CURRENT' }[id]; if (!name) { if (id === 'fuel' && k.out > 0.005) add('FUEL', 'leaking', true); continue; }
-    if (['air', 'hydraulics', 'current'].includes(id)) { if (!k.on) add(name, 'lost', true); } else if (left < 0.99) add(name, `${Math.round(left * 100)}%${k.out > k.part.full * 2e-5 ? ' leaking' : ''}`, left < 0.6);
+    if (['air', 'hydraulics', 'current'].includes(id)) { if (!k.on) add(name, 'lost', true); else if (id === 'current' && k.left <= k.part.least * k.part.full) add('BATTERY', 'lost', false); } else if (left < 0.99) add(name, `${Math.round(left * 100)}%${k.out > k.part.full * 2e-5 ? ' leaking' : ''}`, left < 0.6);
     if (k.through.some((t) => t.shut)) add('RADIATOR', 'one shut', false);
   }
   if (m.strong < 0.97) add('WINGS', `${Math.round(m.strong * 100)}% strength`, m.strong < 0.7);
