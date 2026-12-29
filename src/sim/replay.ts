@@ -35,7 +35,7 @@ export class Replay {
     for (const s of m.plan.stores) line(`store.${s.id}`, (v) => { m.stores[s.id] = v; });
     for (const k of m.supplies) { line(`left.${k.part.id}`, (v) => { k.left = v * k.part.full; }); line(`out.${k.part.id}`, (v) => { k.out = v; }); }
     m.shafts.forEach((s, j) => line(`shaft.${j}`, (v) => { s.omega = v; }));
-    m.motors.forEach((e, j) => { line(`power.${j}`, (v) => { e.power = v; }); line(`temp.${j}`, (v) => { e.temp = v; }); line(`wear.${j}`, (v) => { e.wear = v; }); e.ratings.forEach((r, n) => line(`spent.${j}.${n}`, (v) => { r.spent = v; })); });
+    m.motors.forEach((e, j) => { line(`power.${j}`, (v) => { e.power = v; e.running = v > 0; }); line(`temp.${j}`, (v) => { e.temp = v; }); line(`wear.${j}`, (v) => { e.wear = v; }); e.ratings.forEach((r, n) => line(`spent.${j}.${n}`, (v) => { r.spent = v; })); });
     line('strong', (v) => { m.strong = v; }); line('strain', (v) => { m.strain = v; });
     const b = m.body; if (b) { line('sight', (v) => { b.sight = v; }); line('red', (v) => { b.red = v; }); line('fresh', (v) => { b.fresh = v; }); line('asleep', (v) => { b.asleep = v; }); }
     return out;
@@ -57,7 +57,7 @@ export class Replay {
 
   /** What the recording leaves to be worked out: which motors run (with the throttle shut one gives no power and still runs) and which supplies get through. */
   private work(m: Machine) {
-    for (const e of m.motors) { const p = e.part; e.running = e.power > 0 || (!m.dead[m.index[p.id]] && m.stores[p.fuel] > 0 && m.inputs[p.ignition] > 0.5 && m.shaft(p.shaft).omega * p.gear > 0.06 * p.rated); }
+    for (const e of m.motors) { const p = e.part; e.running ||= !m.dead[m.index[p.id]] && m.stores[p.fuel] > 0 && m.inputs[p.ignition] > 0.5 && m.shaft(p.shaft).omega * p.gear > 0.06 * p.rated; }
     for (const k of m.supplies) k.on = m.reaches(k);
   }
 
