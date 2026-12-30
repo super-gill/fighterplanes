@@ -75,7 +75,7 @@ function setUp() {
     const f = FIELDS[side], c = Math.cos(f.heading), s = Math.sin(f.heading), back = f.length / 2 - 60, pos: V3 = [f.x - c * back, f.h + (wheels ? 0.75 : 0.05 - Math.min(...craft.make().parts.map((p) => (p.kind === 'contact' && p.out ? p.at[1] : 0)))), f.z - s * back];
     me = new Machine(craft.make(), pos, attitude(f.heading, wheels ? 0 : 0.21)).vary(w.random); if (!wheels) me.preset('gear', 1); w.machines.push(me); names.set(me, { m: me, friend: true, name: 'You' });
     chase.reset([c, 0.06, s]);
-  } else { me = put(craft.make, place(mine, 0), mine.way, mine.fast, side, 'You', /* so fast that level would be a jolt */ scene.range ? new Machine(craft.make(), [0, mine.high, 0], [0, 0, 0, 1]).carries(mine.fast) : 0); chase.reset([Math.cos(mine.way), 0, Math.sin(mine.way)]); me.inputs.throttle = 1; }
+  } else { me = put(craft.make, place(mine, 0), mine.way, mine.fast, side, 'You', /* so fast that level would be a jolt */ scene.range ? new Machine(craft.make(), [0, mine.high, 0], [0, 0, 0, 1]).bearing(mine.fast) : 0); chase.reset([Math.cos(mine.way), 0, Math.sin(mine.way)]); me.inputs.throttle = 1; }
   range = null; if (scene.range && !wheels) { const all = bests.get(high) ?? new Map<string, Best>(); bests.set(high, all); range = new Range(me, craft.name, high, all); }
   hands = new Instructor(me); hands.gMost = 8; seat = new Pilot(me, side, 1); pilots.push(seat);
   if (!wheels) {

@@ -22,7 +22,7 @@ const put = (w: World, plan: Blueprint, s: Start, pitch = 0) => { const m = new 
 const starts: [string, Start][] = SCENES.filter((s) => !s.ground && !s.range).flatMap((s) => [[s.name, s.mine], [s.name, s.theirs]] as [string, Start][]);
 for (const h of HEIGHTS) for (const k of speeds(h)) starts.push([`range at ${h} m, ${k.ias} km/h`, { x: 0, high: h, fast: k.fast, way: 0 }]);
 const poor: string[] = []; for (const [name, s] of starts) for (const f of CRAFT) {
-  const w = new World(land, 1), m = put(w, f(), s, name.startsWith('range') ? new Machine(f(), [0, s.high, 0], [0, 0, 0, 1]).carries(s.fast) : 0), hands = new Instructor(m), c = Math.cos(s.way); let worst = 0, hard = 0, top = 0;
+  const w = new World(land, 1), m = put(w, f(), s, name.startsWith('range') ? new Machine(f(), [0, s.high, 0], [0, 0, 0, 1]).bearing(s.fast) : 0), hands = new Instructor(m), c = Math.cos(s.way); let worst = 0, hard = 0, top = 0;
   for (let i = 0; i < 6 * RATE; i++) { if (i % 4 === 0) hands.fly(4 / RATE, [c, clamp((s.high - m.pos[1]) * 0.002 - m.vel[1] * 0.008, -0.2, 0.2), 0], none); w.step(); worst = Math.max(worst, Math.abs(m.pos[1] - s.high)); hard = Math.max(hard, Math.abs(m.load[1] - 1)); top = Math.max(top, m.alpha / hands.touch.most); }
   if (worst > 40 || hard > 2 || top > 0.9) poor.push(`${m.plan.name}, ${name}: off by ${worst.toFixed(0)} m, ${hard.toFixed(1)} g, ${(top * 100).toFixed(0)}% of the stalling angle`);
 }

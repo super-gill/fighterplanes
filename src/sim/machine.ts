@@ -734,7 +734,7 @@ export class Machine {
   /** Lift in g with the flow meeting it at this angle and speed, found by trying it. */
   lift(alpha: number, speed: number) { return this.blow(alpha, speed)[0] / (this.mass * G); }
   /** The angle to the flow at which its lift carries its weight at this speed, radians: for starting one off in steady flight. Ask a spare one, because it moves the flow about. */
-  carries(speed: number) { let low = -0.1, high = 0.3; for (let i = 0; i < 12; i++) { const a = (low + high) / 2; if (this.lift(a, speed) < 1) low = a; else high = a; } return (low + high) / 2; }
+  bearing(speed: number) { let low = -0.1, high = 0.3; for (let i = 0; i < 12; i++) { const a = (low + high) / 2; if (this.lift(a, speed) < 1) low = a; else high = a; } return (low + high) / 2; }
   /** Held still in a stream of air, as in a wind tunnel: lift and drag in N, without motors or rotors. */
   blow(alpha: number, speed: number): [number, number] {
     airAt(this.pos[1], this.air); this.vb = [speed * Math.cos(alpha), -speed * Math.sin(alpha), 0]; this.speed = speed; this.mach = speed / this.air.a;
