@@ -25,7 +25,7 @@ import { After } from './game/after';
 import { Diary } from './game/diary';
 import { limitText } from './game/limit';
 import type { Flight } from './sim/recorder';
-import { SCENES, place, type Scene } from './game/scenes';
+import { SCENES, place } from './game/scenes';
 import { Range, HEIGHTS, speeds, type Best } from './game/range';
 import { spitfireBook, bf109Book, fw190Book, p47Book } from './vehicles/book';
 
@@ -47,7 +47,7 @@ const PRESETS = [
 const view = new View($<HTMLCanvasElement>('gl')), hud = new Hud($<HTMLCanvasElement>('hud')), chase = new Chase(), sound = new Sound();
 /** what the enemy flies: an id from the list, or nothing for one of each in turn */
 let foe = '';
-let craft: (typeof CRAFT)[number] = CRAFT[0], scene: Scene = SCENES[0], preset = 0, playing = false, miles = false, full = false;
+let craft: (typeof CRAFT)[number] = CRAFT[0], scene: (typeof SCENES)[number] = SCENES[0], preset = 0, playing = false, miles = false, full = false;
 let w: World, me: Machine, hands: Instructor, pilots: Pilot[] = [], seat: Pilot, names = new Map<Machine, Tag>(), flap = 0, stick: [number, number] = [0, 0], notes: { t: number; s: string }[] = [], tick = 0, over = 0, banner: [string, string] | undefined, lastHit = new Map<Machine, Machine>(), downed = new Set<Machine>(), nearView = false, fade = 0, cause = '', bump = 0, trail: V3 | null = null, stall = 0, probing = false;
 /** the flights since the page was opened, newest first: one that went wrong is still there after starting again */
 let diary: Diary, flights: Flight[] = [], marks = 0, shown = 0, remark = false;
