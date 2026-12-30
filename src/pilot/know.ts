@@ -5,12 +5,15 @@
 import { type V3, attitude, clamp, table } from '../sim/math';
 import { World } from '../sim/world';
 import { Machine } from '../sim/machine';
-import { G } from '../sim/air';
+import { G, RHO0, airAt } from '../sim/air';
 import type { Blueprint } from '../sim/parts';
 import { Instructor } from './instructor';
 
-/** where it is tried: a middling height for a fight. Speeds are kept as indicated, which carries most of the change with height */
-const HIGH = 2000, FROM = 60, STEP = 30, TRIES = 6, HARD = 4;
+/**
+ * Where it is tried: a middling height for a fight, and one high up. Speeds are kept as indicated, which carries most of the change with height, but not
+ * what the engine does: a blower or turbo made for thin air can turn the order of two machines round.
+ */
+const HIGH = 2000, THIN = 8000, BETWEEN = 5000, FROM = 60, STEP = 30, TRIES = 6, HARD = 4;
 const idle = { pitch: 0, roll: 0, yaw: 0 }, open = { height: () => -1e6, firm: () => 1 };
 export interface Know {
   /** slowest speed that carries it at 1 g, and the speed it climbs best at, m/s indicated */
@@ -29,12 +32,15 @@ export interface Know {
   load(ias: number, rate: number): number;
 }
 const known = new Map<string, Know>();
-export function know(plan: Blueprint): Know {
-  const had = known.get(plan.name); if (had) return had;
+/** Which of the two heights to go by. */
+export const layer = (height: number) => (height > BETWEEN ? THIN : HIGH);
+/** The first time takes a fifth of a second or so for each height, so ask before the fight for whatever will be needed in it. */
+export function know(plan: Blueprint, high = HIGH): Know {
+  const key = `${plan.name} ${high}`, had = known.get(key); if (had) return had; const tas = high === HIGH ? 1.103 : Math.sqrt(RHO0 / airAt(high, { rho: 0, p: 0, T: 0, a: 0 }).rho); // true speed for each m/s indicated
   const level: [number, number][] = [], cost: [number, number][] = [], roll: [number, number][] = []; let slow = 50;
   for (let k = 0; k < TRIES; k++) {
     const got = [1, HARD].map((load) => {
-      const ias = FROM + k * STEP, w = new World(open), m = new Machine(plan, [0, HIGH, 0], attitude(0, 0.03, load > 1 ? 1.3 : 0), [ias * 1.103, 0, 0]), hands = new Instructor(m);
+      const ias = FROM + k * STEP, w = new World(open), m = new Machine(plan, [0, high, 0], attitude(0, 0.03, load > 1 ? 1.3 : 0), [ias * tas, 0, 0]), hands = new Instructor(m);
       if (!k) slow = 110 / Math.sqrt(Math.max(1, new Machine(plan, [0, 1000, 0], [0, 0, 0, 1], [110, 0, 0]).lift(hands.touch.most, 110))) * 0.953; // 0.953: from the density at 1,000 m
       m.running(0.95, 85); m.inputs.throttle = 1.1; w.machines.push(m); hands.gMost = load; let e = 0, g2 = 0, v = 0, n = 0;
       for (let i = 0; i < 216; i++) {
@@ -50,9 +56,9 @@ export function know(plan: Blueprint): Know {
   let climb = 0, most = -1e9, turn = 0, turnAt = 0;
   for (let v = slow * 1.2; v < 200; v += 2) {
     const s = spare(v, 1); if (s > most) { most = s; climb = v; }
-    const n = Math.min(load(v, 0), (v / slow) ** 2), rate = G * Math.sqrt(Math.max(0, n * n - 1)) / (v * 1.103); if (rate > turn) { turn = rate; turnAt = v; }
+    const n = Math.min(load(v, 0), (v / slow) ** 2), rate = G * Math.sqrt(Math.max(0, n * n - 1)) / (v * tas); if (rate > turn) { turn = rate; turnAt = v; }
   }
   const rolls = (ias: number) => table(roll, ias); let top = climb; while (top < 230 && spare(top, 1) > 0) top++;
   let fast = roll.reduce((a, b) => b[1] > a[1] ? b : a)[0]; while (fast < 230 && rolls(fast) > 0.5) fast += 2; // from where it rolls best: a heavy one is slow to roll when it flies slowly too
-  const k = { level: top, slow, rolls, fast, climb: clamp(climb, slow * 1.35, 200), turn, turnAt, spare, load }; known.set(plan.name, k); return k;
+  const k = { level: top, slow, rolls, fast, climb: clamp(climb, slow * 1.35, 200), turn, turnAt, spare, load }; known.set(key, k); return k;
 }

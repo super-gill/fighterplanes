@@ -7,7 +7,7 @@ import { Machine } from '../sim/machine';
 import type { World } from '../sim/world';
 import { Instructor, nose } from './instructor';
 import { failing, type Lost } from '../sim/fate';
-import { know, type Know } from './know';
+import { know, layer, type Know } from './know';
 import { comeback, foresee, leaves, slope, weigh, type Way } from './foresee';
 
 const idle = { pitch: 0, roll: 0, yaw: 0 };
@@ -20,9 +20,11 @@ export function lead(me: Machine, him: Machine, speed: number): V3 {
 export class Pilot {
   readonly hands: Instructor; private bold: number; private saving = false;
   target: Pilot | null = null;
-  mood: 'hunt' | 'break' | 'climb' | 'pull up' | 'home' = 'hunt';
+  mood: 'hunt' | 'break' | 'climb' | 'pull up' | 'home' | 'unaware' = 'hunt';
+  /** m within which he first sees an enemy, for somebody who is to be surprised: until then, or until rounds go past him, he flies straight on as he was. Once awake it stays Infinity */
+  sees = Infinity; private cruise = 0;
   /** what he has settled on, or nothing: then he just points at the enemy and pulls, whatever that costs */
-  course: Way | null = null; private readonly mine: Know;
+  course: Way | null = null; private mine: Know; /** the heights he has learned about: only the low one, unless he starts high up; then both, so that nothing has to be learned in mid fight */ private readonly aloft: boolean;
   /** what he has wrong about the enemy's energy, m; whether he has stopped thinking; and until when. Both come with less skill */
   private misread = 0; private rash = false; private mind = 0; private nerve = 1; // `nerve`: how much of the room he needs he waits for before he turns back
   /** when he fights in passes (`pass`): on his way out until then at the latest, 0 if not; and staying to fight until then */
@@ -32,7 +34,7 @@ export class Pilot {
   private think = 0; private until = 0; private aim: V3; private way: V3 = [0, 0, 0]; private clock = 0; private burst = 0; private wobble: V3 = [0, 0, 0]; private seed: number;
   /** skill 0 to 1 */
   constructor(readonly m: Machine, readonly side: number, public skill = 0.6) {
-    this.hands = new Instructor(m); this.mine = know(m.plan); this.hands.gMost = this.bold = 5.5 + 2 * skill; this.hands.edge = 0.8 + 0.12 * skill; this.aim = nose(m); this.seed = (Math.abs(m.pos[0] * 13 + m.pos[2] * 7) % 100) / 10;
+    this.hands = new Instructor(m); this.mine = know(m.plan); this.aloft = layer(m.pos[1]) !== layer(0); if (this.aloft) this.mine = know(m.plan, layer(m.pos[1])); this.hands.gMost = this.bold = 5.5 + 2 * skill; this.hands.edge = 0.8 + 0.12 * skill; this.aim = nose(m); this.seed = (Math.abs(m.pos[0] * 13 + m.pos[2] * 7) % 100) / 10;
   }
   get alive() { return !this.m.brainless && this.m.awake; }
   /** why he jumped, if he did */
@@ -41,6 +43,7 @@ export class Pilot {
   fly(dt: number, w: World, everyone: Pilot[]) {
     const m = this.m; if (!this.alive) return;
     this.clock += dt; this.think -= dt;
+    if (this.sees < Infinity && !this.wakes(w, everyone)) { this.stroll(dt); return; }
     if (this.think <= 0) { this.think = 0.35 - 0.2 * this.skill + 0.1 * w.random(); this.decide(w, everyone); }
     const i = m.inputs; let want = this.aim, b = m.body;
     // shut off what leaks, and get out a few seconds after there is nothing left to save
@@ -78,6 +81,18 @@ export class Pilot {
     this.hands.fly(dt, want, idle);
   }
 
+  /** Has he noticed anybody yet? */
+  private wakes(w: World, all: Pilot[]) {
+    const p = this.m.pos, near = all.some((q) => q.side !== this.side && q.alive && len(sub(q.m.pos, p)) < this.sees);
+    if (!near && !w.rounds.some((r) => r.from !== this.m && len(sub(r.pos, p)) < 60)) return false;
+    this.sees = Infinity; this.think = 0; return true;
+  }
+  /** Straight and level at the height and speed he had. */
+  private stroll(dt: number) {
+    const m = this.m, i = m.inputs; if (this.mood !== 'unaware') { this.mood = 'unaware'; this.cruise = m.speed; const l = Math.hypot(m.vel[0], m.vel[2]) || 1; this.way = [m.vel[0] / l, m.pos[1], m.vel[2] / l]; }
+    i.throttle = clamp(0.7 + (this.cruise - m.speed) * 0.05, 0.3, 1); i.gear = i.flaps = i.guns = i.cannon = 0;
+    this.hands.fly(dt, unit([this.way[0], clamp((this.way[1] - m.pos[1]) * 0.002 - m.vel[1] * 0.008, -0.1, 0.1), this.way[2]]), idle);
+  }
   private decide(w: World, all: Pilot[]) {
     const m = this.m, f = nose(m); let best = 1e9, threat: Pilot | null = null, danger = 0;
     let pick: Pilot | null = null;
@@ -119,7 +134,7 @@ export class Pilot {
     const m = this.m, r = sub(him.pos, m.pos), d = len(r), ahead = dot(nose(m), r) / d;
     if (this.clock > this.mind) { this.mind = this.clock + 4 + 4 * w.random(); this.misread = (w.random() + w.random() - 1) * 500 * (1 - this.skill); this.nerve = 1 - 0.6 * (1 - this.skill) * w.random(); this.rash = w.random() < (0.65 - this.skill) * 0.9; }
     if ((d < weigh.reach && ahead > Math.cos(weigh.front)) || !this.out && (this.rash || d > 5000 || ahead > 0.97 && -dot(nose(him), r) / d > 0.9)) { this.course = null; return; }
-    const his = know(him.plan); this.course = this.pass(w, him, his, r, d, ahead) ??
+    const high = this.aloft ? layer(m.pos[1]) : undefined, his = know(him.plan, high); this.mine = know(m.plan, high); this.course = this.pass(w, him, his, r, d, ahead) ??
       foresee(m, this.mine, him, his, this.misread, this.most, weigh.ahead * (0.5 + 0.5 * this.skill), w.ground.height(m.pos[0], m.pos[2]) + 100, this.course);
   }
   /**
