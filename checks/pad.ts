@@ -58,8 +58,9 @@ for (const make of makes) { // pulling hard, then L2, with the thumb staying put
     ok &&= low > g0 * 0.55 && roll < 0.35 && last < 95 && off < 20.5; out.push(`thumb ${keep ? 'kept' : 'let go'}: ${g0.toFixed(1)} g goes to ${low.toFixed(1)} at least, rolls at ${last.toFixed(0)} deg/s at most, ailerons step ${roll.toFixed(2)}`);
   } say(ok, `${make().name}, from a hard turn to aiming and back, ${out.join('; ')}`);
 }
-for (const make of makes) { // the last bit of the travel stalls it, and easing off gets it back; short of that it does not
-  const out = [EDGE, 1].map((y) => { const { m, w, pilot, run } = rig(make(), 3500, 130, 1), th = new Thumbs(m, pilot, new Chase()); run(1, () => unit([1, 0.02, 0])); let most = 0, after = 0; for (let i = 0; i < 5 * 60; i++) { const t = i / 60; th.fly(1 / 60, hand(0, t < 2.5 ? y : 0), false); for (let k = 0; k < RATE / 60; k++) w.step(); if (t < 2.5) most = Math.max(most, m.alpha / pilot.touch.most); if (t > 4) after = Math.max(after, Math.abs(m.alpha) / pilot.touch.most); } return [most, after]; });
+for (const make of makes) { // the last bit of the travel stalls it, and easing off gets it back; short of that it does not. Two seconds of full stick is a flick roll and a
+  // turn of a spin by then, and the trainer NACA spun took one to two turns to come out (checks/spin.ts), so it has a little over two seconds to do it
+  const out = [EDGE, 1].map((y) => { const { m, w, pilot, run } = rig(make(), 3500, 130, 1), th = new Thumbs(m, pilot, new Chase()); run(1, () => unit([1, 0.02, 0])); let most = 0, after = 0; for (let i = 0; i < 5.5 * 60; i++) { const t = i / 60; th.fly(1 / 60, hand(0, t < 2.5 ? y : 0), false); for (let k = 0; k < RATE / 60; k++) w.step(); if (t < 2.5) most = Math.max(most, m.alpha / pilot.touch.most); if (t > 4.7) after = Math.max(after, Math.abs(m.alpha) / pilot.touch.most); } return [most, after]; });
   say(out[0][0] < 1.03 && out[1][0] > 1.3 && out[1][1] < 0.7, `${make().name}: back to the edge reaches ${(out[0][0] * 100).toFixed(0)}% of the stalling angle, all the way ${(out[1][0] * 100).toFixed(0)}%; let go, it flies again at ${(out[1][1] * 100).toFixed(0)}%`);
 }
 for (const make of makes) for (const axis of [0, 1]) { // the circle stops when the thumb lets go, and the nose should too

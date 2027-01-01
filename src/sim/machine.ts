@@ -48,6 +48,7 @@ interface LauncherState { part: Launcher; wait: number; count: number }
 interface FoilState {
   part: Foil; span: number; side: V3;
   /** push of a stream square on to it, as a share of its pressure and area */ broad: number;
+  /** the dead air behind all foils of one sheet: mean push on the stalled part of them over the density / 2, and what is being added up for it */ wake: { mean: number; sum: number; area: number }; /** where along the sheet it is, m from the middle, and half the sheet's length */ out: number; half: number;
   attached: number; /** what `attached` would settle at if this strip were on its own */ holds: number; /** the strips it shares its flow with, itself among them, and how much each counts */ near: { f: FoilState; much: number }[]; gamma: number; alpha: number; mach: number; force: number; moment: number;
   /** [rotor index, share inside the wash, offset across the wash] */
   wash: { rotor: number; share: number; off: V3 }[];
@@ -173,7 +174,11 @@ export class Machine {
     this.needy = plan.actuators.map((a) => ({ by: (a.by ?? []).map((id) => this.supplies.findIndex((k) => k.part.id === id)), hand: at(a.hand), via: at(a.via) })); if (this.supplies.length) this.inputs.cut ??= 0;
     this.web = this.weave();
     for (const f of this.foils) f.near = this.foils.filter((g) => g.part.group === f.part.group).map((g) => ({ f: g, much: g.span * Math.exp(-((len(sub(g.part.at, f.part.at)) / (PATCH * f.part.chord)) ** 2)) })).filter((k) => k.much > 0.01 * f.span);
-    for (const f of this.foils) { const all = this.foils.filter((g) => g.part.group === f.part.group), span = all.reduce((n, g) => n + g.span, 0); f.broad = 1.11 + 0.018 * span * span / all.reduce((n, g) => n + g.part.area, 0); }
+    for (const group of new Set(this.foils.map((f) => f.part.group))) {
+      const all = this.foils.filter((f) => f.part.group === group), span = all.reduce((n, f) => n + f.span, 0), area = all.reduce((n, f) => n + f.part.area, 0), wake = { mean: 0, sum: 0, area: 0 };
+      const way = all[0].side, mid = all.reduce((n, f) => n + f.part.area * dot(f.part.at, way), 0) / area;
+      for (const f of all) { f.broad = 1.21 + 0.018 * span * span / area; f.wake = wake; f.out = dot(f.part.at, way) - mid; f.half = span / 2; }
+    }
     this.weigh();
     if (len(vel) > 5) this.settle();
     if (plan.crew) { this.body = new Body(); this.live(0); }
@@ -225,7 +230,7 @@ export class Machine {
       if (inside) wash.push({ rotor: k, share: inside / N, off: [0, off[1] / inside, off[2] / inside] });
     });
     return {
-      part: p, span: 2 * len(p.half), side: cross(p.fwd, p.up), attached: 1, holds: 1, broad: 1.2, near: [], gamma: 0, alpha: 0, mach: 0, force: 0, moment: 0, wash,
+      part: p, span: 2 * len(p.half), side: cross(p.fwd, p.up), attached: 1, holds: 1, broad: 1.3, wake: { mean: 0, sum: 0, area: 0 }, out: 0, half: 1, near: [], gamma: 0, alpha: 0, mach: 0, force: 0, moment: 0, wash,
       hinges: (p.hinges ?? []).map((h) => ({ act: this.actIndex[h.on], hinge: h, via: -1, off: false, shake: 0, rate: 7 + 3 * (n % 3), loose: 1 })), parent: -1, shear: 0, bend: 0, twist: 0, top: 1, low: 1, sheet: 1, set: 0, bent: 1, root: -1,
     };
   }
@@ -699,6 +704,7 @@ export class Machine {
   }
 
   private flow(dt: number, F: V3, T: V3, env: Surroundings) {
+    for (const f of this.foils) { const k = f.wake; if (k.area) { k.mean = k.sum / k.area; k.sum = k.area = 0; } }
     const n = this.foils.length, web = this.web, fs = this.foils, vb = this.vb, w = this.omega, cg = this.cg, rho = this.air.rho, act = this.act;
     if (this.speed < 0.5 && !this.rotors.length) return; const real = env !== Machine.quiet, along = clamp(vb[0] / Math.max(this.speed, 1), 0, 1);
     for (let i = 0; i < n; i++) {
@@ -728,7 +734,10 @@ export class Machine {
       f.holds = settled(p.section, alpha, M, shift, gain);
       let sum = 0, all = 0; for (const k of f.near) { sum += k.much * k.f.holds; all += k.much; }
       f.attached += (sum / all - f.attached) * Math.min(1, dt * V / (3.5 * p.chord));
-      coefficients(p.section, alpha, M, shift, gain, f.attached, f.broad);
+      const k = f.wake, loose = (1 - f.attached) * p.area, own = plate(Math.sin(alpha), f.broad), turn = w[0] * u[0] + w[1] * u[1] + w[2] * u[2], vs = x * f.side[0] + y * f.side[1] + z * f.side[2];
+      k.sum += loose * own * V2; k.area += loose;
+      const more = SHARED * (k.mean / Math.max(V2, 1) - own) + Math.sign(alpha) * turn * turn * Math.max(0, f.half * f.half - f.out * f.out) / Math.max(V2, 1) + LEADS * Math.atan2(vs, Math.abs(vn)) * f.out / (2 * f.half) * own;
+      coefficients(p.section, alpha, M, shift, gain, f.attached, f.broad, more);
       const torn = 1 - f.sheet, cl = CL * (1 - 0.6 * torn), cd = CD + dcd + torn * 0.12 + f.set * 0.02;
       f.gamma += (0.5 * V * p.chord * cl - f.gamma) * Math.min(0.22, dt * V / p.chord);
       const q = 0.5 * rho * V * p.area, l = q * cl, d = q * cd;
@@ -942,13 +951,13 @@ export class Machine {
   /** Angular acceleration per unit of an input at the present flow, found by trying it. For whoever holds the controls. */
   feel(input: string, axis: 0 | 1 | 2): number {
     matFrom(this.q, this.R); airAt(this.pos[1], this.air); this.vb = toBody(this.R, this.vel); this.readings([0, 0, 0]);
-    const keep = [...this.act], g = this.foils.map((f) => [f.gamma, f.attached]), out: number[] = [];
+    const keep = [...this.act], g = this.foils.map((f) => [f.gamma, f.attached, f.wake.mean]), out: number[] = [];
     for (const s of [-0.3, 0.3]) {
       this.plan.actuators.forEach((a, i) => { if (a.input === input) this.act[i] = s; });
       let T: V3 = [0, 0, 0];
       for (let i = 0; i < 60; i++) { T = [0, 0, 0]; this.flow(1 / 240, [0, 0, 0], T, Machine.quiet); }
       out.push(this.inv[axis * 4] * T[axis]);
-      keep.forEach((k, i) => { this.act[i] = k; }); this.foils.forEach((f, i) => { [f.gamma, f.attached] = g[i]; });
+      keep.forEach((k, i) => { this.act[i] = k; }); this.foils.forEach((f, i) => { [f.gamma, f.attached, f.wake.mean] = g[i]; });
     }
     return (out[1] - out[0]) / 0.6;
   }
@@ -963,6 +972,16 @@ const USUAL: [number, number] = [0.12, 0.6];
  * whole plate times its share of the chord. A hinge that shifts the zero lift angle by 0.58 of its travel takes up 0.4 of the chord, so 2.3 * 0.4 / 0.58.
  */
 const HINGED = 1.6;
+/** What a stream pushes a plate with, square to it, as a share of its pressure and area, from the sine of the angle between them and the push when square on. */
+const plate = (sn: number, broad: number) => { const a = 0.56 + 0.43 * (broad - 1.32); return broad * sn / (a + (1 - a) * Math.abs(sn)); };
+/**
+ * What foils of one sheet do to each other once the flow has let go. All three are held against foils turned on NACA's spinning balance (TN 633, tables I and II: 30 to 70 degrees,
+ * turning at a quarter to three quarters of the span speed), which is how well they are known: checks/spin.ts.
+ * SHARED: the dead air behind is one space, so about half of the push, the suction on the back, is the same all along it, whatever angle each piece meets the stream at. Taking every piece
+ * by itself resists a roll twice as much as the real thing. LEADS: the middle of the push lies towards the end that goes first, as it does towards the front edge, by this share of the
+ * length over 12 for each radian. And dead air that turns with the foil is thrown out along it, which needs no figure: it lowers the pressure by what a turning column of air does.
+ */
+const SHARED = 0.5, LEADS = 0.84;
 /** How much of the flow stays attached once things have settled, 0 to 1. */
 function settled(s: Section, alpha: number, M: number, shift: number, gain: number) {
   const [from, loss] = s.stallMach ?? USUAL, e = alpha - s.zero + shift, thin = M > from ? Math.max(0.3, 1 - loss * Math.min(M - from, 0.6)) : 1;
@@ -972,16 +991,16 @@ function settled(s: Section, alpha: number, M: number, shift: number, gain: numb
 }
 /**
  * Lift, drag and moment of a section, blended between attached flow and a plate. Results in CL, CD, CM.
- * Flow that has let go can only push square to the surface, hardly along it: a NACA 0012 measured right round (Sandia SAND80-2114, table 2) has 1.08, 1.53 and 1.71 square
- * to the chord at 30, 45 and 60 degrees and under 0.07 along it; this gives 1.11, 1.50 and 1.76. A force along it would drive a flat spin for ever.
- * `broad` is the push when square on: about 1.95 between walls, 1.2 for a foil of ordinary length, as air slips round the ends (Viterna's fit, 1.11 + 0.018 times the aspect ratio).
- * The middle of the push moves back from about a third of the chord to 0.45 of it when square on, fitted to figure 28 there.
+ * Flow that has let go can only push square to the surface, hardly along it: a NACA 0012 measured right round has under 0.07 of it along the chord (Sandia SAND80-2114, table 2).
+ * A force along it would drive a flat spin for ever. `plate` is Hoerner's fit for flat plates, less round between walls, where that NACA 0012 has 1.08, 1.53 and 1.71 at 30, 45 and 60 degrees; `broad` is the push when square on, 2.06 between walls and 1.32 for one six times as long
+ * as deep, as air slips round the ends. With that it gives the lift and drag of NACA 4412 foils of that length from 30 to 60 degrees within 0.06 (Ostowari and Naik, SERI, figure A.43).
+ * `more` is what the rest of the sheet adds. The middle of the push moves back from about a third of the chord to 0.45 of it when square on, fitted to Sandia's figure 28.
  */
-function coefficients(s: Section, alpha: number, M: number, shift: number, _gain: number, f: number, broad = 1.95) {
+function coefficients(s: Section, alpha: number, M: number, shift: number, _gain: number, f: number, broad = 1.95, more = 0) {
   const m = Math.min(M, 0.78), pg = 1 / Math.sqrt(1 - m * m), sn = Math.sin(alpha), cs = Math.cos(alpha);
   const past = M - (s.mach - s.machLift * Math.abs(CL)); // last value is close enough
   let slope = s.slope * pg; if (past > 0.08) slope *= Math.max(0.45, 1 - 2.2 * (past - 0.08));
-  const lin = slope * Math.sin(clamp(alpha - s.zero + shift, -1.2, 1.2)), push = sn * (2.3 - (2.3 - broad) * sn * sn) + HINGED * shift * cs, flat = push * cs;
+  const lin = slope * Math.sin(clamp(alpha - s.zero + shift, -1.2, 1.2)), push = plate(sn, broad) + more + HINGED * shift * cs, flat = push * cs;
   CL = f * lin + (1 - f) * flat;
   const wave = M - (s.mach - s.machLift * Math.abs(CL)), rise = wave > 0 ? Math.min(0.12, 14 * wave * wave * wave + 0.05 * wave) : 0;
   CD = s.cd0 + s.cdLift * CL * CL * f + rise + (1 - f) * (0.02 + push * sn);

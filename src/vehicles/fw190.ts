@@ -17,7 +17,7 @@ import { DEG, HP, strip, wing } from './shape';
 import { belt151, belt17, beltFFM, blood, box, built, CORE, CRASH, crew, DURAL, ENGINE, FLESH, FUEL, GLASS, needs, pilot, plate, pours } from './materials';
 
 const root: Section = { slope: 5.9, zero: -1.2 * DEG, stall: 17.5 * DEG, stallNeg: 13 * DEG, soft: 1.3 * DEG, cd0: 0.0082, cdLift: 0.026, cm: -0.012, mach: 0.67, machLift: 0.16 };
-const tip: Section = { ...root, stall: 16.5 * DEG, stallNeg: 12 * DEG, soft: 1.1 * DEG, cd0: 0.0076, mach: 0.72 };
+const tip: Section = { ...root, stall: 17 * DEG, stallNeg: 12 * DEG, soft: 1.1 * DEG, cd0: 0.0076, mach: 0.72 };
 const plain: Section = { slope: 5.7, zero: 0, stall: 14 * DEG, stallNeg: 14 * DEG, soft: 1.2 * DEG, cd0: 0.008, cdLift: 0.008, cm: 0, mach: 0.77, machLift: 0.15 };
 const blade: Section = { slope: 5.8, zero: -3.2 * DEG, stall: 18 * DEG, stallNeg: 11 * DEG, soft: 2.5 * DEG, cd0: 0.02, cdLift: 0.013, cm: 0, mach: 0.91, machLift: 0.14 };
 
