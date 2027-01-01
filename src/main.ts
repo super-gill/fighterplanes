@@ -32,6 +32,7 @@ import { After } from './game/after';
 import { Diary } from './game/diary';
 import { limitText } from './game/limit';
 import type { Flight } from './sim/recorder';
+import { MIXES, skilled } from './game/ranks';
 import { SCENES, place } from './game/scenes';
 import { Range, HEIGHTS, speeds, type Best } from './game/range';
 import { SEAS, sail, spot, astern } from './game/seas';
@@ -109,8 +110,8 @@ function setUp() {
   lookout.reset(); hands = new Instructor(me); thumbs = new Thumbs(me, hands, chase); hands.gMost = 8; seat = new Pilot(me, side, 1); pilots.push(seat);
   if (!wheels && !ship) {
     const rivals = against(side), pick = rivals.filter((c) => c.id === foe), fly = pick.length ? pick : rivals, home = FIELDS[1 - side], theirs = scene.ground ? { ...scene.theirs, x: home.x } : scene.theirs;
-    for (let i = 1; i <= scene.friends; i++) pilots.push(new Pilot(put(craft.make, place(mine, i), mine.way, mine.fast, side, `Friend ${i}`), side, 0.55));
-    for (let i = 0; i < scene.foes; i++) { const c = fly[i % fly.length], p = new Pilot(put(c.make, place(theirs, i, scene.ground ? home.z : 0), theirs.way, theirs.fast, 1 - side, c.name.replace(/ (LF|G-|A-).*|(?<=P-47).*/, '')), 1 - side, skill); p.sees = scene.sees ?? Infinity; pilots.push(p); }
+    for (let i = 1; i <= scene.friends; i++) pilots.push(new Pilot(put(craft.make, place(mine, i), mine.way, mine.fast, side, `Friend ${i}`), side, skilled(0.45, i, scene.friends + 1, MIXES[side], w.random)));
+    for (let i = 0; i < scene.foes; i++) { const c = fly[i % fly.length], p = new Pilot(put(c.make, place(theirs, i, scene.ground ? home.z : 0), theirs.way, theirs.fast, 1 - side, c.name.replace(/ (LF|G-|A-).*|(?<=P-47).*/, '')), 1 - side, skilled(skill, i, scene.foes, MIXES[1 - side], w.random)); p.sees = scene.sees ?? Infinity; pilots.push(p); }
   }
   diary = new Diary(w, me, { build: $('stamp').textContent, at: new Date().toISOString(), scene: scene.name, craft: craft.name, seed, keys: PRESETS[preset].name, mouse: +$<HTMLInputElement>('gain').value, skill, screen: [innerWidth, innerHeight], card: view.gpu });
   const theirs = (n: string) => [...names.values()].filter((t) => !t.friend && t.name === n); // several of one name are told apart by number here

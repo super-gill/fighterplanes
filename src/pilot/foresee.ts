@@ -21,7 +21,7 @@ export const WAYS: readonly Way[] = [
   { run: false, high: 0, hard: 0.6 }, { run: false, high: 0.7, hard: 0.6 }, { run: false, high: 2, hard: 0.6 }, { run: false, high: 0, hard: 0 }, { run: false, high: 0.7, hard: 0 }, { run: false, high: -0.7, hard: 0 }, { run: true, high: 0, hard: 0.5 },
 ];
 const DT = 0.5;
-export const weigh = { nose: 2.2, tail: 0.9, energy: 2, energyIn: 300, slow: 0.4, stiff: 1, shot: 2.8, shotAt: 2.1, near: 0.33, nearIn: 1200, late: 1.2, hold: 0.05, after: 0.9, ahead: 12, reach: 400, front: 0.65, patience: 120, safe: 700, gone: 0.35, idle: 1100, down: 0.25, perch: 40, rest: 6, stoop: 400, lost: 0.3, turnback: 1500 };
+export const weigh = { nose: 2.2, tail: 0.9, energy: 2, energyIn: 300, slow: 0.4, stiff: 1, shot: 2.8, shotAt: 2.1, near: 0.33, nearIn: 1200, late: 1.2, hold: 0.05, after: 0.9, ahead: 12, reach: 400, front: 0.65, patience: 120, safe: 700, gone: 0.35, idle: 1100, down: 0.25, perch: 40, rest: 6, stoop: 400, lost: 0.3, turnback: 1500, unseen: 5 };
 
 /** somebody in the head: place, direction, speed, energy, and which way he pulls */
 interface Ghost { x: number; y: number; z: number; dx: number; dy: number; dz: number; v: number; e: number; px: number; py: number; pz: number }

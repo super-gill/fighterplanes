@@ -40,6 +40,8 @@ Every flight is recorded as it happens (`recorder.ts`, `track.ts`; `replay.ts` r
 
 Between pilots of equal skill, small differences are luck: 24 fights only show big ones. The older pilot is read from the ref with everything in `src/pilot` as it was then; the aircraft and the engine are the ones in your folder.
 
+In a fight with several on a side, `src/game/ranks.ts` says who is good: each four has a leader well above the slider, a second leader a little above it, and two beginners. It is data, one mix for each side. Beginners shoot badly, take the bait, and are seconds late to see who is behind them.
+
 The situations on the menu are data in `src/game/scenes.ts`: where each side starts, how high, how fast and which way, and how close somebody has to come before the other side notices (`sees`, for a bounce). `scenes` checks that everybody starts flying well in each of them.
 
 The test range (`src/game/range.ts`) measures climb, turn and roll as the player flies and keeps the best of each aircraft at each starting height, until the page is closed. Only what is flown within 500 m of that height counts. Climb is over 10 s with speed gained counted as height, so a zoom does not count for more than it is; a full circle may cost 30 m of height or speed; roll is over half a second. A circle flown by hand can still be a little quicker than the steady ones in the trials, because of those 30 m.
