@@ -4,6 +4,7 @@
  * touchpad as button 17 (Chromium, device/gamepad/gamepad_standard_mappings_win.cc, MapperDualSense).
  */
 import { clamp } from '../sim/math';
+import { isSony, type Sony } from './sony';
 
 /** Every button by its place. Those without a job are free: give one an entry in `act` in main.ts and a line in HELP. */
 export const BUTTONS = ['PadCross', 'PadCircle', 'PadSquare', 'PadTriangle', 'PadL1', 'PadR1', 'PadL2', 'PadR2', 'PadCreate', 'PadOptions', 'PadL3', 'PadR3', 'PadUp', 'PadDown', 'PadLeft', 'PadRight', 'PadHome', 'PadTouch'] as const;
@@ -42,7 +43,7 @@ export class Pad {
   push = false; shakes = true; now: Hands = REST;
   readonly held = new Set<string>();
   private index = -1; private next = 0; private strength = 0; private shoved = 0; private shoveEnds = 0;
-  constructor(private press: (code: string) => void, private release: (code: string) => void) {}
+  constructor(private press: (code: string) => void, private release: (code: string) => void, private sony?: Sony) {}
   /** Has somebody got hold of it? More than a resting or worn stick gives. */
   private static busy(p: Gamepad) { return p.buttons.some((b) => b.pressed || b.value > 0.3) || p.axes.slice(0, 4).some((a) => Math.abs(a) > 0.4); }
   /** The keys or the mouse took over. Whatever is still held on the controller then does not take it straight back. */
@@ -63,13 +64,32 @@ export class Pad {
     });
     return taken;
   }
-  private motor(all: readonly (Gamepad | null)[]) { return (all[this.index] as { vibrationActuator?: Shaker } | null | undefined)?.vibrationActuator; }
+  /** The way to its motors, if there is one: straight to a PS5 controller, otherwise through the browser. */
+  private motor(all: readonly (Gamepad | null)[]): ((low: number, high: number) => void) | undefined {
+    const p = all.find((k) => k?.index === this.index) ?? all.find((k) => k); if (p && this.sony?.linked && isSony(p.id)) return (low, high) => this.sony!.play(low, high);
+    const m = (p as { vibrationActuator?: Shaker } | null | undefined)?.vibrationActuator; if (!m?.playEffect) return;
+    return (low, high) => void (low || high ? m.playEffect!('dual-rumble', { startDelay: 0, duration: 140, strongMagnitude: low, weakMagnitude: high }) : m.reset?.())?.catch?.(() => 0);
+  }
+  /** A PS5 controller that nothing can shake until the player lets the game at it. */
+  mute(all: readonly (Gamepad | null)[]) { return !!this.sony?.can && !this.sony.linked && (!all.some((p) => p) || all.some((p) => p && isSony(p.id) && !(p as { vibrationActuator?: Shaker }).vibrationActuator)); }
   /** One knock, such as a hit. */
   shove(much: number, secs: number, t: number) { if (much >= this.shoved || t > this.shoveEnds) { this.shoved = much; this.shoveEnds = t + secs; this.next = 0; } }
-  /** What goes on all the while, 0 to 1: `low` is the heavy motor, `high` the light one. `t` in seconds. */
-  shake(all: readonly (Gamepad | null)[], low: number, high: number, t: number) {
-    const m = this.motor(all); if (!m?.playEffect) return; const knock = t < this.shoveEnds ? this.shoved : 0, on = this.on && this.shakes ? 1 : 0; low = clamp(Math.max(low, knock), 0, 1) * on; high = clamp(Math.max(high, knock * 0.6), 0, 1) * on; const most = Math.max(low, high);
-    if (most < 0.02) { if (this.strength) { this.strength = 0; void m.reset?.()?.catch?.(() => 0); } return; }
-    if (t < this.next) return; this.next = t + 0.08; this.strength = most; void m.playEffect('dual-rumble', { startDelay: 0, duration: 140, strongMagnitude: low, weakMagnitude: high })?.catch?.(() => 0);
+  /** What goes on all the while, 0 to 1: `low` is the heavy motor, `high` the light one. `t` in seconds. `test`: from the menu, whoever flies. */
+  shake(all: readonly (Gamepad | null)[], low: number, high: number, t: number, test = false) {
+    const m = this.motor(all); if (!m) return; const knock = t < this.shoveEnds ? this.shoved : 0, on = test || (this.on && this.shakes) ? 1 : 0; low = clamp(Math.max(low, knock), 0, 1) * on; high = clamp(Math.max(high, knock * 0.6), 0, 1) * on; const most = Math.max(low, high);
+    if (most < 0.02) { if (this.strength) { this.strength = 0; m(0, 0); } return; }
+    if (t < this.next) return; this.next = t + 0.03; this.strength = most; m(low, high);
   }
+  /** Stop at once. */
+  quiet(all: readonly (Gamepad | null)[]) { this.shoveEnds = 0; this.strength = 0; this.motor(all)?.(0, 0); }
 }
+/**
+ * The shudder of a wing close to its stall, for the heavy motor. `near`: its angle as a share of the one where it stalls. It starts at four fifths and is
+ * everything at the stall, quicker and harder all the way, and uneven, so that it is never taken for the steady guns. It copies the kind of warning
+ * NACA's pilots had from a real Spitfire, a violent shaking; where it starts and how it beats are chosen for the hand, not measured.
+ */
+export function shudder(near: number, t: number): number {
+  const a = clamp((near - 0.8) / 0.2, 0, 1); if (!a) return 0; const beat = Math.sin(t * 52) + 0.6 * Math.sin(t * 33 + 1); return (0.2 + 0.8 * a * a) * (beat > 0 ? 1 : 0.35 * a);
+}
+/** The guns: a light steady buzz, and heavier with cannon. `firing`: 0 none, 1 machine guns, 2 cannon too. Heavy motor, light motor. */
+export const recoil = (firing: number): [number, number] => (firing > 1 ? [0.18, 0.6] : firing ? [0, 0.4] : [0, 0]);

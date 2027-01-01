@@ -17,7 +17,8 @@ import { Pace } from './game/pace';
 import { land, FIELDS } from './game/land';
 import { Chase } from './game/chase';
 import { Mouse } from './game/mouse';
-import { Pad, HELP, told as padded } from './game/pad';
+import { Pad, HELP, recoil, shudder, told as padded } from './game/pad';
+import { Sony } from './game/sony';
 import { Thumbs } from './game/thumbs';
 import { Lookout } from './game/lookout';
 import { Hud, type Tag } from './game/hud';
@@ -78,8 +79,8 @@ let ship: Platform | null = null, sea = 1, chocks = 0, told = '', toldFor = 0, t
 const advice = new Advice(), pace = new Pace(), rawKeys = { pitch: 0, roll: 0, yaw: 0 };
 const held = new Set<string>();
 /** the controller: its buttons go through the same list of actions as the keys, and its sticks are read in thumbs.ts */
-const pad = new Pad((code) => { if (playing) { diary.key(instant(), code, true); act[code]?.(); } else atRest[code]?.(); }, (code) => { if (playing) diary.key(instant(), code, false); });
-let thumbs: Thumbs; const lookout = new Lookout(), gamepads = () => { try { return navigator.getGamepads?.() ?? []; } catch { return []; } };
+const sony = new Sony(() => { if (!playing) list(); }); const pad = new Pad((code) => { if (playing) { diary.key(instant(), code, true); act[code]?.(); } else atRest[code]?.(); }, (code) => { if (playing) diary.key(instant(), code, false); }, sony);
+let thumbs: Thumbs; const lookout = new Lookout(), gamepads = () => { try { return sony.amid(navigator.getGamepads?.() ?? []); } catch { return []; } };
 try { const s = JSON.parse(localStorage.getItem('fighterplanes') ?? '{}'); preset = s.preset ? 1 : 0; miles = !!s.miles; pad.push = !!s.push; pad.shakes = s.shakes !== false; if (s.gain) $<HTMLInputElement>('gain').value = s.gain; if (s.skill) $<HTMLInputElement>('skill').value = s.skill; } catch { /* first visit, or storage is off */ }
 const save = () => { try { localStorage.setItem('fighterplanes', JSON.stringify({ preset, miles, push: pad.push, shakes: pad.shakes, gain: $<HTMLInputElement>('gain').value, skill: $<HTMLInputElement>('skill').value })); } catch { /* not kept */ } };
 const note = (s: string) => { notes.unshift({ t: 7, s }); notes.length = Math.min(notes.length, 7); };
@@ -187,7 +188,7 @@ function frame(real: number, budget = 4) {
   // everything goes to the debrief; the screen gets one line, and nothing that can already be heard or seen. With the sound off, what would be heard is written
   const now = !me.body || downed.has(me) || me.brainless ? [] : words(me, me.body, craft.book, miles), up3 = advice.step(dt, now.filter((k) => k.by !== 'eye' && (k.by !== 'ear' || !sound.heard))); diary.warned(now); diary.said(up3);
   diary.frame({ t: w.time + over, dt: real, me, chase, eye, full, near: nearView, zoom, stick, keys: full ? rawKeys : hands.hand, limit: hands.limit, flap, ms: t2 - t0 }); shown = performance.now(); if (pad.on) diary.pad(w.time + over, pad.now);
-  rumble(firing, wheels ? 0 : stall, loose, dt);
+  rumble(firing, wheels || me.touching || me.q̄ < 300 ? 0 : me.alpha / hands.touch.most, loose);
   hud.draw({ me, eye, aim: full || wheels || (pad.on && !thumbs.aiming) ? null : chase.aim, stick: full && !wheels && !pad.on ? stick : null, tags: [...names.values()].filter((t) => t.m !== me && !downed.has(t.m)), notes: notes.map((k) => k.s), flaps: craft.flapNames[flap], miles, banner: banner && pad.on ? [banner[0], padded(banner[1])] : banner, status: pad.on ? padded(status) : status, ship: ship && { name: 'Carrier', at: ship.place([0, 30, 0]) }, range: range && !downed.has(me) ? range.table(miles) : null, ground, ahead: over, limit, probe: probing ? probe() : null, harm: damage(me), line: up3 && { text: line(up3), bad: up3.bad }, dark: me.body && me.awake ? 1 - me.body.sight : 0, red: me.awake ? me.body?.red ?? 0 : 0 }, view);
   pace.note(t1 - t0, t2 - t1, performance.now() - t2);
 }
@@ -196,9 +197,20 @@ function frame(real: number, budget = 4) {
 const others = () => [...names.values()].filter((t) => !t.friend && !downed.has(t.m)).map((t) => t.m);
 /** What the hands feel: the shudder before the stall, a surface about to go, the guns and being hit. All of it is there to be seen or heard as well. */
 let wounds = 0;
-function rumble(firing: number, stall: number, loose: number, dt: number) {
+function rumble(firing: number, near: number, loose: number) {
   if (!pad.on) return; const all = diary.rec.flight.entries, fresh = all.slice(wounds).some((e) => e.type === 'hit' && w.machines[e.who!] === me); wounds = all.length;
-  const t = performance.now() / 1000, out = downed.has(me) || !!me.body?.out; if (fresh) pad.shove(0.9, 0.16, t); pad.shake(gamepads(), out ? 0 : Math.max(0.35 * firing / 2, loose > 0.02 ? 0.3 + 0.5 * Math.min(1, loose) : 0), out ? 0 : Math.max(firing ? 0.3 : 0, 0.55 * stall), t);
+  const t = performance.now() / 1000, out = downed.has(me) || !!me.body?.out, [low, high] = recoil(firing); if (fresh) pad.shove(1, 0.16, t); pad.shake(gamepads(), out ? 0 : Math.max(low, shudder(near, t), loose > 0.02 ? 0.3 + 0.5 * Math.min(1, loose) : 0), out ? 0 : high, t);
+}
+/** From the menu: the shudder building up to a stall, then the guns, then a hit. */
+let testing = 0;
+async function feel() {
+  if (pad.mute(gamepads()) && !(await sony.ask())) { $('felt').textContent = 'No controller was picked. Close anything else that uses it, such as Steam, and try again.'; return; }
+  list(); clearInterval(testing); const t0 = performance.now() / 1000; let hit = false; $('felt').textContent = 'Close to a stall...';
+  testing = setInterval(() => {
+    const t = performance.now() / 1000, s = t - t0; if (s > 5.5 || playing) { clearInterval(testing); pad.quiet(gamepads()); if (!playing) $('felt').textContent = 'That was all three. If nothing shook, tell us: cable or Bluetooth, and which browser.'; return; }
+    if (s > 4.8 && !hit) { hit = true; pad.shove(1, 0.16, t); $('felt').textContent = 'Hit'; } else if (s > 3.2 && s < 4.3) $('felt').textContent = 'Guns';
+    const [low, high] = recoil(s > 3.2 && s < 4.3 ? 1 : 0); pad.shake(gamepads(), Math.max(low, s < 2.8 ? shudder(0.8 + 0.2 * s / 2.5, t) : 0), high, t, true);
+  }, 30) as unknown as number;
 }
 
 /** What to do next on or near the ship. A call stays up for a second at least, so that it can be read. */
@@ -245,7 +257,7 @@ addEventListener('mousedown', (e) => { if (!playing) return; if (document.pointe
 const mouse = new Mouse();
 /** Back to keys and mouse as soon as they are used to fly. A knock against the mouse does not count: it has to be moved on purpose. */
 const KEYS = new Set([...PRESETS.flatMap((p) => [...p.pitchUp, ...p.pitchDown, ...p.up, ...p.down]), 'KeyA', 'KeyD', 'KeyQ', 'KeyE', 'KeyC', 'ArrowLeft', 'ArrowRight']); let nudge = 0, nudged = 0;
-const down = () => { if (!pad.on) return; pad.shakes && void gamepads().forEach((g) => (g as any)?.vibrationActuator?.reset?.()?.catch?.(() => 0)); pad.leave(); document.body.classList.remove('pad'); stick = [0, 0]; };
+const down = () => { if (!pad.on) return; pad.quiet(gamepads()); pad.leave(); document.body.classList.remove('pad'); stick = [0, 0]; };
 addEventListener('keydown', (e) => { if (playing && KEYS.has(e.code)) down(); }); addEventListener('mousedown', () => { if (playing) down(); });
 addEventListener('mousemove', (e) => { if (!playing || !pad.on) return; if (e.timeStamp - nudged > 300) { nudge = 0; nudged = e.timeStamp; } nudge += Math.hypot(e.movementX, e.movementY); if (nudge > 80) down(); });
 addEventListener('mousemove', (e) => { if (!playing || pad.on || !document.pointerLockElement) return; const real = mouse.real(e.timeStamp / 1000, e.movementX, e.movementY, innerWidth, innerHeight); diary.moved(instant(), e.movementX, e.movementY, real); if (!real) return; const g = +$<HTMLInputElement>('gain').value; if (full && !chase.free && craft.id !== 'truck') { stick = [clamp(stick[0] + e.movementX * 0.0025 * g, -1, 1), clamp(stick[1] + e.movementY * 0.0025 * g, -1, 1)]; } else chase.mouse(e.movementX, e.movementY, g); });
@@ -254,7 +266,7 @@ addEventListener('wheel', (e) => { if (!playing || craft.id === 'truck') return;
 addEventListener('beforeunload', (e) => { if (playing) { e.preventDefault(); e.returnValue = ''; } });
 const lock = () => { try { const p = $('gl').requestPointerLock() as unknown as Promise<void> | undefined; p?.catch?.(() => 0); } catch { /* needs a click */ } };
 document.addEventListener('pointerlockchange', () => { mouse.reset(); if (!document.pointerLockElement && playing) pause(); });
-function pause() { if (!playing) return; playing = false; sound.stop(); diary.mark('pause', { why: 'menu' }); held.clear(); chase.free = false; document.exitPointerLock?.(); $('menu').hidden = false; list(); $('go').textContent = 'Carry on'; }
+function pause() { if (!playing) return; playing = false; sound.stop(); diary.mark('pause', { why: 'menu' }); held.clear(); chase.free = false; document.exitPointerLock?.(); $('menu').hidden = false; $('felt').textContent = ''; pad.quiet(gamepads()); list(); $('go').textContent = 'Carry on'; }
 async function play(fresh: boolean) {
   save(); if (fresh) setUp(); enlist(); $('menu').hidden = true; playing = true; sound.start(); last = performance.now(); pace.reset();
   try { await document.documentElement.requestFullscreen(); await (navigator as any).keyboard?.lock?.(['KeyW', 'KeyS', 'KeyA', 'KeyD', 'KeyQ', 'KeyE', 'KeyF', 'KeyG', 'KeyH', 'KeyR', 'KeyT', 'KeyB', 'KeyJ', 'ControlLeft', 'ShiftLeft']); } catch { /* fine in a window */ } lock();
@@ -270,7 +282,7 @@ function list() {
   $('from').hidden = !scene.range; const quick = offered(); if (!quick.some((k) => k.ias === brisk)) brisk = quick[quick.length - 1].ias;
   $('high').replaceChildren(...HEIGHTS.map((h) => new Option(miles ? `${(h * 3.281 / 100).toFixed(0)}00 ft` : `${h.toLocaleString('en-GB')} m`, String(h), false, h === high))); $('fast').replaceChildren(...quick.map((k) => new Option(miles ? `${(k.ias / 1.609).toFixed(0)} mph` : `${k.ias} km/h`, String(k.ias), false, k.ias === brisk)));
   const a = preset ? 'W / S' : 'Left Shift / Left Ctrl', b = preset ? 'Left Ctrl / Left Shift' : 'S / W';
-  $('handed').textContent = pad.strange ? 'Controller found, but this browser does not know its buttons. Use Chrome or Edge.' : pad.found ? pad.on ? 'For the controller. Use the keys or the mouse in flight to change back.' : 'Controller found. Move a stick or press a button to fly with it.' : 'To fly with a controller, plug it in or pair it and press a button.'; $('padset').hidden = !pad.found; $<HTMLSelectElement>('push').value = pad.push ? '1' : ''; $<HTMLInputElement>('shakes').checked = pad.shakes;
+  $('handed').textContent = pad.strange ? 'Controller found, but this browser does not know its buttons. Use Chrome or Edge.' : pad.found ? pad.on ? 'For the controller. Use the keys or the mouse in flight to change back.' : 'Controller found. Move a stick or press a button to fly with it.' : 'To fly with a controller, plug it in or pair it and press a button.'; $('padset').hidden = !pad.found; $('feel').hidden = !pad.found && !pad.mute([]); $('feel').textContent = pad.mute(gamepads()) ? pad.found ? 'Turn on vibration' : 'Connect a PS5 controller' : 'Test vibration'; $<HTMLSelectElement>('push').value = pad.push ? '1' : ''; $<HTMLInputElement>('shakes').checked = pad.shakes;
   $('keys').replaceChildren(...(pad.on ? HELP(pad.push) : [['Mouse', 'point where to fly'], ['Left button', 'all guns (1 machine guns, 2 cannon)'], ['Right button or Z', 'zoom'], ['Hold C', 'look around'], [a, 'throttle up and down, or the wheel'], [b, 'pull and push'], ['A / D', 'roll'], ['Q / E', 'rudder'], ['F, G, B', 'flaps, wheels, brakes'], ['H', 'hook, on the carrier'], ['X', 'shut off a leaking radiator (109)'], ['T', 'instructor on or off'], ['K', `swap keys (now: ${PRESETS[preset].name})`], ['V, U, M, I', 'view, units, sound, engine'], ['R, P', 'start again, pause'], ['J, F8', 'after action, mark a moment for it'], ['F3', 'frame rate and what limits you']]).flatMap(([k, v]) => { const t = document.createElement('dt'), d = document.createElement('dd'); t.textContent = k; d.textContent = v; return [t, d]; }));
 }
 $('after').onclick = () => after.open(flights); $('open').onclick = () => $('file').click();
@@ -279,7 +291,7 @@ $('sea').onchange = () => { sea = +$<HTMLSelectElement>('sea').value; dirty = tr
 for (const id of ['high', 'fast']) $(id).onchange = () => { high = +$<HTMLSelectElement>('high').value; brisk = +$<HTMLSelectElement>('fast').value; dirty = true; list(); setUp(); };
 $('go').onclick = () => { const f = dirty; dirty = false; void play(f); };
 for (const id of ['gain', 'skill']) $(id).onchange = save;
-$('push').onchange = () => { pad.push = !!$<HTMLSelectElement>('push').value; save(); list(); }; $('shakes').onchange = () => { pad.shakes = $<HTMLInputElement>('shakes').checked; save(); };
+$('push').onchange = () => { pad.push = !!$<HTMLSelectElement>('push').value; save(); list(); }; $('shakes').onchange = () => { pad.shakes = $<HTMLInputElement>('shakes').checked; save(); }; $('feel').onclick = () => void feel(); void sony.find();
 
 let sharp = 1;
 function size() { const r = Math.min(devicePixelRatio || 1, 2) * sharp; view.size(innerWidth, innerHeight, r); hud.size(innerWidth, innerHeight, Math.min(devicePixelRatio || 1, 2)); }

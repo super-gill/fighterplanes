@@ -5,7 +5,8 @@
 import { rig, RATE } from './_lab';
 import { type V3, clamp, dot, toBody, unit } from '../src/sim/math';
 import { Chase } from '../src/game/chase';
-import { Pad, curve, pedal, flying, type Hands } from '../src/game/pad';
+import { Pad, curve, pedal, flying, recoil, shudder, type Hands } from '../src/game/pad';
+import { crc, motors, told } from '../src/game/sony';
 import { EDGE, Thumbs } from '../src/game/thumbs';
 import { Lookout } from '../src/game/lookout';
 import { nose } from '../src/pilot/instructor';
@@ -25,6 +26,14 @@ const hand = (x = 0, y = 0, yaw = 0): Hands => ({ x, y, yaw, lever: 0, look: [0,
   const log: string[] = [], p = new Pad((c) => log.push('+' + c), (c) => log.push('-' + c)), made = (axes: number[], on: number[] = [], mapping = 'standard') => [null, { index: 1, connected: true, mapping, axes, buttons: Array.from({ length: 18 }, (_, i) => ({ pressed: on.includes(i), value: on.includes(i) ? 1 : 0 })) }] as unknown as (Gamepad | null)[], still = [0.05, 0.02, -0.04, 0.03];
   p.poll(made(still)); const idle = p.on; p.poll(made(still, [7, 17])); p.poll(made(still, [7, 17])); const on = p.on; p.leave(); p.poll(made([0, 1, 0, 0])); const kept = p.on; p.poll(made(still)); p.poll(made([0, 1, 0, 0])); const again = p.on, pull = p.now.y; p.push = true; p.poll(made([0, 1, 0, 0])); const other = p.now.y; p.poll([null, null]); const gone = p.on; p.poll(made(still, [], ''));
   say(!idle && on && !kept && again && !gone && p.strange && log.join() === '+PadR2,+PadTouch,-PadR2,-PadTouch' && pull === 1 && other === -1, `a resting controller changes nothing, a press takes over, keys take back even with the stick held, unplugging lets go: ${log.join(' ')}`);
+}
+{ // straight to a PS5 controller: the messages as Linux's driver writes and reads them, and the sum under them against the standard's own test
+  const sum = crc([...'123456789'].map((c) => c.charCodeAt(0))), usb = motors(1, 0.4, false, true, 0), old = motors(1, 0.4, false, false, 0), bt = motors(1, 0.4, true, true, 17);
+  say(sum === 0xcbf43926 && usb.length === 47 && usb[0] === 2 && usb[2] === 102 && usb[3] === 255 && usb[38] === 4 && old[0] === 3 && !old[38] && bt.length === 77 && bt[0] === 16 && bt[1] === 16 && bt[5] === 255 && bt[40] === 4 && new DataView(bt.buffer).getUint32(73, true) === crc([0xa2, 0x31, ...bt.subarray(0, 73)]), 'the message for the motors has everything in its place, by cable and by Bluetooth');
+  const d = new DataView(new ArrayBuffer(77)); [1, 255, 128, 0, 128, 0, 255, 9, 2 | 32, 1 | 128, 2].forEach((v, i) => d.setUint8(i, v)); const g = told(d), on = g.buttons.flatMap((b, i) => (b.pressed ? [i] : []));
+  say(g.axes[0] === 1 && g.axes[3] < 0.01 && g.axes[2] === -1 && on.join() === '0,4,7,11,15,17', `its full Bluetooth message is read: buttons ${on.join(' ')}`);
+  const part = (near: number, f: (v: number[]) => number) => f(Array.from({ length: 300 }, (_, i) => shudder(near, i / 100))), mean = (v: number[]) => v.reduce((a, b) => a + b) / v.length, top = (v: number[]) => Math.max(...v), at = [0.82, 0.88, 0.93, 1].map((n) => part(n, mean));
+  say(!part(0.79, top) && at.every((v, i) => !i || v > at[i - 1] * 1.2) && part(1, top) > 0.999 && part(0.93, top) < 0.7 && recoil(2)[0] < 0.3 && recoil(1)[0] === 0, `the shudder starts at 80% of the stalling angle and grows: on average ${at.map((v) => v.toFixed(2)).join(', ')} at 82, 88, 93 and 100%; the guns are in the other motor`);
 }
 const makes = [spitfire, bf109, fw190, p47, a6m2], bankOf = (m: { R: ArrayLike<number> }) => Math.atan2(-m.R[5], m.R[4]) * deg;
 for (const make of makes) {
