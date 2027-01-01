@@ -115,7 +115,7 @@ export function bf109(fuel = 0.6): Blueprint {
       ...([1, -1] as const).map((s) => ({ kind: 'launcher' as const, id: s > 0 ? 'MG 131 R' : 'MG 131 L', at: [0.77, 0.51, s * 0.13] as [number, number, number], mass: 17, hp: 15, stays: true, zone: { at: [0.3, 0.42, s * 0.14] as [number, number, number], size: [0.9, 0.12, 0.1] as [number, number, number] }, by: ['current'], box: s > 0 ? '13 mm box R' : '13 mm box L', trigger: 'guns', store: '13 mm', speed: 730, rate: 13,
         dir: [1, 0.009, 0] as [number, number, number], scatter: 0.0012, belt: belt131 })),
       ...([1, -1] as const).map((s) => ({ kind: 'contact' as const, id: s > 0 ? 'wheel R' : 'wheel L', at: [0.43, -1.67, s * 1.03] as [number, number, number], k: 115000, c: 8500, travel: 0.25, grip: 0.75, roll: 0.025,
-        brake: { on: s > 0 ? 'brake R' : 'brake L', grip: 0.4 }, out: 'gear', hp: 55, limit: 76000, breaks: [s > 0 ? 'wheel R' : 'wheel L', s > 0 ? 'wing R1' : 'wing L1'] })),
+        brake: { on: s > 0 ? 'brake R' : 'brake L', grip: 0.4 }, out: 'gear', hp: 55, limit: 76000, breaks: [s > 0 ? 'wheel R' : 'wheel L'] })),
       { kind: 'contact', id: 'tail wheel', parent: 'rear body', at: [-5.54, -0.25, 0], k: 50000, c: 3000, travel: 0.2, grip: 0.7, roll: 0.03, castor: true, limit: 45000, breaks: ['rear body'] },
       { kind: 'contact', id: 'nose skid', at: [2.5, -0.75, 0], k: 160000, c: 9000, travel: 0.2, grip: 0.5, limit: 70000, breaks: ['airscrew', 'engine', 'pilot'] },
       { kind: 'contact', id: 'belly', at: [-0.4, -0.85, 0], k: 220000, c: 16000, travel: 0.2, grip: 0.45, limit: 150000, breaks: ['radiator R', 'radiator L', 'oil cooler', 'pilot', 'fuel tank under the seat'] },
