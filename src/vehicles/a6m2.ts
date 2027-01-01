@@ -91,7 +91,7 @@ export function a6m2(fuel = 0.6): Blueprint {
       { kind: 'lump', id: 'pilot', at: [-0.72, 0.2, 0], mass: 88, size: [0.45, 0.95, 0.5], hp: 14, stays: true, dense: FLESH, brain: true, zone: { at: [-0.84, 0.25, 0], size: [0.24, 0.55, 0.36] } },
       { kind: 'lump', id: 'radio and fittings', at: [-1.5, 0.05, 0], mass: 75, size: [1.2, 0.7, 0.5] },
       // the body behind the seat: a shell of 0.5 mm sheet (published) over frames and stringers, carrying the tail
-      { kind: 'lump', id: 'rear body', at: [-3.7, 0.02, 0], mass: 62, size: [3.4, 0.6, 0.45], hp: 85, strength: REAR, skin: 0.55 * DURAL, zone: { at: [-3.9, 0.0, 0], size: [3.4, 0.75, 0.55] } },
+      { kind: 'lump', id: 'rear body', at: [-3.7, 0.02, 0], mass: 56, size: [3.4, 0.6, 0.45], hp: 85, strength: REAR, skin: 0.55 * DURAL, zone: { at: [-3.9, 0.0, 0], size: [3.4, 0.75, 0.55] } },
       ...([1, -1] as const).map((s) => ({ kind: 'lump' as const, id: `20 mm rounds ${side(s)}`, at: [-0.2, -0.25, s * 1.95] as V3, mass: 10, size: [0.35, 0.15, 0.35] as V3, store: `20 mm ${side(s)}` })),
       { kind: 'lump', id: '7.7 mm rounds', at: [0.3, 0.3, 0], mass: 8, size: [0.4, 0.25, 0.6], store: '7.7 mm' },
       { kind: 'lump', id: 'wheels', at: [0.25, -0.45, 0], mass: 150, size: [0.5, 0.25, 2.4], dragOn: { on: 'gear', area: 0.4 } },
