@@ -53,9 +53,11 @@ const f = unpack(pack(B.rec.flight));
 }
 // 4. and it can be run again
 {
+  // in the tenth of a second before it smashes into the ground, the curve between two looks already bends towards where it lies still
+  const ending = (i: number, t: number) => f.entries.some((e) => e.type === 'wreck' && e.who === i && e.t >= t && e.t < t + 24 / RATE);
   const r = new Replay(f, land, plans); let far = 0, turn = 0, rounds = 0, wide = 0, other = 0;
   for (const s of [...seen].reverse()) {
-    r.go(s.t); r.world.machines.forEach((m, i) => { if (m.touching || B.w.machines[i].gone.some((g) => g)) return; far = Math.max(far, Math.hypot(...[0, 1, 2].map((k) => m.pos[k] - s.pos[i][k]))); turn = Math.max(turn, 2 * Math.acos(Math.min(1, Math.abs(m.q.reduce((n, x, k) => n + x * s.q[i][k], 0)))) * 57.3); });
+    r.go(s.t); r.world.machines.forEach((m, i) => { if (m.touching || ending(i, s.t) || B.w.machines[i].gone.some((g) => g)) return; far = Math.max(far, Math.hypot(...[0, 1, 2].map((k) => m.pos[k] - s.pos[i][k]))); turn = Math.max(turn, 2 * Math.acos(Math.min(1, Math.abs(m.q.reduce((n, x, k) => n + x * s.q[i][k], 0)))) * 57.3); });
     rounds = Math.max(rounds, Math.abs(r.world.rounds.length - s.rounds)); if (r.world.rounds.length === s.rounds) r.world.rounds.forEach((k, i) => { wide = Math.max(wide, Math.hypot(...[0, 1, 2].map((j) => k.pos[j] - s.at[i][j]))); });
     if (r.world.machines.map((m) => m.gone.join('')).join() !== s.gone) other++;
   }

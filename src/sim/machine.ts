@@ -47,6 +47,7 @@ interface HookState { part: Hook; /** radians below straight back, and how fast 
 interface LauncherState { part: Launcher; wait: number; count: number }
 interface FoilState {
   part: Foil; span: number; side: V3;
+  /** push of a stream square on to it, as a share of its pressure and area */ broad: number;
   attached: number; /** what `attached` would settle at if this strip were on its own */ holds: number; /** the strips it shares its flow with, itself among them, and how much each counts */ near: { f: FoilState; much: number }[]; gamma: number; alpha: number; mach: number; force: number; moment: number;
   /** [rotor index, share inside the wash, offset across the wash] */
   wash: { rotor: number; share: number; off: V3 }[];
@@ -83,6 +84,8 @@ const UNEVEN = 0.4;
 const SHAKEN = 10;
 /** how far round its joint a part swings before it has torn off, radians: an estimate */
 const SWING = 0.15;
+/** slices a long body is cut into to find how the air holds back its turning */
+const SLICES = 6;
 /** Share of a motor's soundness that goes when its shaft is stopped dead; less for a part of its turning, with the square of that: an estimate. Makers want one taken apart after any sudden stop */
 const JOLT = 0.5;
 /** Hole, mm2, in a vessel crushed flat, and the chance that this sets light to what is in it: estimates, the first as for one that has split open */
@@ -170,6 +173,7 @@ export class Machine {
     this.needy = plan.actuators.map((a) => ({ by: (a.by ?? []).map((id) => this.supplies.findIndex((k) => k.part.id === id)), hand: at(a.hand), via: at(a.via) })); if (this.supplies.length) this.inputs.cut ??= 0;
     this.web = this.weave();
     for (const f of this.foils) f.near = this.foils.filter((g) => g.part.group === f.part.group).map((g) => ({ f: g, much: g.span * Math.exp(-((len(sub(g.part.at, f.part.at)) / (PATCH * f.part.chord)) ** 2)) })).filter((k) => k.much > 0.01 * f.span);
+    for (const f of this.foils) { const all = this.foils.filter((g) => g.part.group === f.part.group), span = all.reduce((n, g) => n + g.span, 0); f.broad = 1.11 + 0.018 * span * span / all.reduce((n, g) => n + g.part.area, 0); }
     this.weigh();
     if (len(vel) > 5) this.settle();
     if (plan.crew) { this.body = new Body(); this.live(0); }
@@ -221,7 +225,7 @@ export class Machine {
       if (inside) wash.push({ rotor: k, share: inside / N, off: [0, off[1] / inside, off[2] / inside] });
     });
     return {
-      part: p, span: 2 * len(p.half), side: cross(p.fwd, p.up), attached: 1, holds: 1, near: [], gamma: 0, alpha: 0, mach: 0, force: 0, moment: 0, wash,
+      part: p, span: 2 * len(p.half), side: cross(p.fwd, p.up), attached: 1, holds: 1, broad: 1.2, near: [], gamma: 0, alpha: 0, mach: 0, force: 0, moment: 0, wash,
       hinges: (p.hinges ?? []).map((h) => ({ act: this.actIndex[h.on], hinge: h, via: -1, off: false, shake: 0, rate: 7 + 3 * (n % 3), loose: 1 })), parent: -1, shear: 0, bend: 0, twist: 0, top: 1, low: 1, sheet: 1, set: 0, bent: 1, root: -1,
     };
   }
@@ -469,8 +473,11 @@ export class Machine {
       const v = Math.sqrt(x * x + y * y + z * z), k = half * v, d = p.drag ?? out3;
       const more = p.dragOn ? p.dragOn.area * Math.max(0, this.act[this.actIndex[p.dragOn.on]]) : 0;
       this.push(F, T, p.at, -k * x * (d[0] + more) * squeeze, -k * y * d[1], -k * z * d[2]);
+      // one that turns end over end meets the air sideways all along its length, each slice with its own speed across it. What that adds to the push at its middle is a moment
+      // against the turning. Only the flow across counts (Allen and Perkins, NACA report 1048), so it hardly shows in ordinary flight and is strong in a spin
+      if (p.size) { let my = 0, mz = 0; const l = p.size[0]; for (let j = 0; j < SLICES; j++) { const s = ((j + 0.5) / SLICES - 0.5) * l, a = y + w[2] * s, b = z - w[1] * s, c = half * Math.sqrt(a * a + b * b) / SLICES; my += s * c * b * d[2]; mz -= s * c * a * d[1]; } T[1] += my; T[2] += mz; }
       // air drags on a long body that turns end over end. With its foils on, they do far more of that and this is left out; a body that has lost some of them would tumble ever faster
-      if (this.bare && p.size) { const l = p.size[0], k = half * d[1] * l * l / 12, r = Math.hypot(w[0], w[1], w[2]) * l / 4 + v; T[0] -= k * 0.2 * r * w[0]; T[1] -= k * r * w[1]; T[2] -= k * r * w[2]; }
+      if (this.bare && p.size) { const l = p.size[0], k = half * d[1] * l * l / 12, r = Math.hypot(w[0], w[1], w[2]) * l / 4 + v; T[0] -= k * 0.2 * r * w[0]; }
       if (p.volume) { const m = this.air.rho * p.volume; T[1] += x * z * m; T[2] -= x * y * m; }
     }
   }
@@ -683,7 +690,7 @@ export class Machine {
 
   private flow(dt: number, F: V3, T: V3, env: Surroundings) {
     const n = this.foils.length, web = this.web, fs = this.foils, vb = this.vb, w = this.omega, cg = this.cg, rho = this.air.rho, act = this.act;
-    if (this.speed < 0.5 && !this.rotors.length) return; const real = env !== Machine.quiet;
+    if (this.speed < 0.5 && !this.rotors.length) return; const real = env !== Machine.quiet, along = clamp(vb[0] / Math.max(this.speed, 1), 0, 1);
     for (let i = 0; i < n; i++) {
       const f = fs[i], p = f.part; f.force = f.moment = 0;
       if (this.gone[this.index[p.id]]) { f.gamma = 0; f.holds = 0; continue; }
@@ -693,7 +700,7 @@ export class Machine {
         const r = this.rotors[k.rotor], R = r.part.radius * 0.8, s = r.part.spin * r.swirl * 0.7 * k.share / R;
         x += 1.85 * r.vi * k.share; y += s * k.off[2]; z -= s * k.off[1];
       }
-      let down = 0; for (let j = 0, o = i * n; j < n; j++) down += web[o + j] * fs[j].gamma;
+      let down = 0; for (let j = 0, o = i * n; j < n; j++) down += web[o + j] * fs[j].gamma; down *= along;
       const c = p.fwd, u = p.up, vc = x * c[0] + y * c[1] + z * c[2], vn = x * u[0] + y * u[1] + z * u[2] - down;
       const V2 = vc * vc + vn * vn, V = Math.sqrt(V2);
       if (V < 0.5) { f.gamma = 0; continue; }
@@ -711,7 +718,7 @@ export class Machine {
       f.holds = settled(p.section, alpha, M, shift, gain);
       let sum = 0, all = 0; for (const k of f.near) { sum += k.much * k.f.holds; all += k.much; }
       f.attached += (sum / all - f.attached) * Math.min(1, dt * V / (3.5 * p.chord));
-      coefficients(p.section, alpha, M, shift, gain, f.attached);
+      coefficients(p.section, alpha, M, shift, gain, f.attached, f.broad);
       const torn = 1 - f.sheet, cl = CL * (1 - 0.6 * torn), cd = CD + dcd + torn * 0.12 + f.set * 0.02;
       f.gamma += (0.5 * V * p.chord * cl - f.gamma) * Math.min(0.22, dt * V / p.chord);
       const q = 0.5 * rho * V * p.area, l = q * cl, d = q * cd;
@@ -941,6 +948,11 @@ const wrap = (a: number) => (a > Math.PI ? a - 2 * Math.PI : a < -Math.PI ? a + 
 let CL = 0, CD = 0, CM = 0;
 
 const USUAL: [number, number] = [0.12, 0.6];
+/**
+ * What a hinged part still does once the flow has let go, per radian of shift in zero lift angle: it is a strip of plate at an angle of its own, 2.3 as for the
+ * whole plate times its share of the chord. A hinge that shifts the zero lift angle by 0.58 of its travel takes up 0.4 of the chord, so 2.3 * 0.4 / 0.58.
+ */
+const HINGED = 1.6;
 /** How much of the flow stays attached once things have settled, 0 to 1. */
 function settled(s: Section, alpha: number, M: number, shift: number, gain: number) {
   const [from, loss] = s.stallMach ?? USUAL, e = alpha - s.zero + shift, thin = M > from ? Math.max(0.3, 1 - loss * Math.min(M - from, 0.6)) : 1;
@@ -948,14 +960,20 @@ function settled(s: Section, alpha: number, M: number, shift: number, gain: numb
   const x = (Math.abs(e) - most) / s.soft;
   return x > 30 ? 0 : x < -30 ? 1 : 1 / (1 + Math.exp(x));
 }
-/** Lift, drag and moment of a section, blended between attached flow and a flat plate broadside. Results in CL, CD, CM. */
-function coefficients(s: Section, alpha: number, M: number, shift: number, _gain: number, f: number) {
+/**
+ * Lift, drag and moment of a section, blended between attached flow and a plate. Results in CL, CD, CM.
+ * Flow that has let go can only push square to the surface, hardly along it: a NACA 0012 measured right round (Sandia SAND80-2114, table 2) has 1.08, 1.53 and 1.71 square
+ * to the chord at 30, 45 and 60 degrees and under 0.07 along it; this gives 1.11, 1.50 and 1.76. A force along it would drive a flat spin for ever.
+ * `broad` is the push when square on: about 1.95 between walls, 1.2 for a foil of ordinary length, as air slips round the ends (Viterna's fit, 1.11 + 0.018 times the aspect ratio).
+ * The middle of the push moves back from about a third of the chord to 0.45 of it when square on, fitted to figure 28 there.
+ */
+function coefficients(s: Section, alpha: number, M: number, shift: number, _gain: number, f: number, broad = 1.95) {
   const m = Math.min(M, 0.78), pg = 1 / Math.sqrt(1 - m * m), sn = Math.sin(alpha), cs = Math.cos(alpha);
   const past = M - (s.mach - s.machLift * Math.abs(CL)); // last value is close enough
   let slope = s.slope * pg; if (past > 0.08) slope *= Math.max(0.45, 1 - 2.2 * (past - 0.08));
-  const lin = slope * Math.sin(clamp(alpha - s.zero + shift, -1.2, 1.2)), flat = 1.15 * 2 * sn * cs + 0.35 * shift * cs;
+  const lin = slope * Math.sin(clamp(alpha - s.zero + shift, -1.2, 1.2)), push = sn * (2.3 - (2.3 - broad) * sn * sn) + HINGED * shift * cs, flat = push * cs;
   CL = f * lin + (1 - f) * flat;
   const wave = M - (s.mach - s.machLift * Math.abs(CL)), rise = wave > 0 ? Math.min(0.12, 14 * wave * wave * wave + 0.05 * wave) : 0;
-  CD = s.cd0 + s.cdLift * CL * CL * f + rise + (1 - f) * (0.02 + 1.95 * sn * sn);
-  CM = s.cm * f * pg - (1 - f) * 0.22 * sn - (wave > 0.03 ? Math.min(0.06, (wave - 0.03) * 0.5) * Math.sign(CL) : 0);
+  CD = s.cd0 + s.cdLift * CL * CL * f + rise + (1 - f) * (0.02 + push * sn);
+  CM = s.cm * f * pg - (1 - f) * push * (0.045 + 0.155 * 2 * Math.abs(alpha) / Math.PI) - (wave > 0.03 ? Math.min(0.06, (wave - 0.03) * 0.5) * Math.sign(CL) : 0);
 }

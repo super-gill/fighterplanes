@@ -41,9 +41,9 @@ for (const [name, make, ias] of ALL) {
   const all = [calm, fresh].flatMap((s) => [1, 2].map((seed) => come(make(0.4), s, ias, { seed, secs: 90 })));
   say(all.every((r) => r.caught && r.still < 1 && r.m.pos[1] > DECK.top && !r.m.gone.some((g) => g)), `${name}: lands on deck at ${(ias * 3.6).toFixed(0)} km/h in two seas: ${all.map((r) => r.caught || 'no wire').join(', ')}, touching at ${all.map((r) => r.sink.toFixed(1)).join(', ')} m/s, stopped in ${Math.min(...all.map((r) => r.run)).toFixed(0)} to ${Math.max(...all.map((r) => r.run)).toFixed(0)} m at up to ${Math.max(...all.map((r) => r.g)).toFixed(1)} g`);
 }
-// a sound approach down his slope hears no wave off and is told to cut, in every sea
+// a sound approach down his slope hears no wave off and is told to cut, in every sea. Half a metre a second over the speed above: at two more the 109 floats past every wire
 {
-  const l = SEAS.flatMap((s) => [ALL[0], ALL[1], ALL[2]].map(([, make, ias]) => { const said: string[] = []; let most = 0, had: Call | null = null; const r = come(make(0.4), s, ias + 1, { high: 130, sink: 3.6, each: (m, ship) => { most ||= new Instructor(m).touch.most; had = settled(had, call(m, ship, most, 1.9, 'x')); said.push(had?.text ?? ''); } }); return { r, off: said.some((t) => t.includes('WAVE')), cut: said.some((t) => t.includes('CUT')) }; }));
+  const l = SEAS.flatMap((s) => [ALL[0], ALL[1], ALL[2]].map(([, make, ias]) => { const said: string[] = []; let most = 0, had: Call | null = null; const r = come(make(0.4), s, ias + 0.5, { high: 130, sink: 3.6, each: (m, ship) => { most ||= new Instructor(m).touch.most; had = settled(had, call(m, ship, most, 1.9, 'x')); said.push(had?.text ?? ''); } }); return { r, off: said.some((t) => t.includes('WAVE')), cut: said.some((t) => t.includes('CUT')) }; }));
   say(l.every((k) => k.r.caught && k.cut && !k.off), `the batsman: of ${l.length} sound approaches in three seas ${l.filter((k) => k.cut).length} are told to cut, ${l.filter((k) => k.off).length} waved off and ${l.filter((k) => k.r.caught).length} caught, coming down at up to ${Math.max(...l.map((k) => k.r.sink)).toFixed(1)} m/s`);
 }
 // and a bad one is called: too steep with the throttle shut is told so in time, and is not told to cut but sent round again. Jason's first landing, 1 January 2027, ended like that

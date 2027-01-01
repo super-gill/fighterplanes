@@ -16,8 +16,15 @@ import type { Blueprint, Build, Section } from '../sim/parts';
 import { DEG, HP, strip, wing } from './shape';
 import { belt303, beltHispano, blood, box, built, CORE, CRASH, crew, DURAL, ENGINE, FLESH, FUEL, GLASS, needs, pilot, plate, pours, STEEL } from './materials';
 
-const root: Section = { slope: 5.9, zero: -2 * DEG, stall: 16.2 * DEG, stallNeg: 13 * DEG, soft: 1.5 * DEG, cd0: 0.0072, cdLift: 0.016, cm: -0.045, mach: 0.74, machLift: 0.16 };
-const tip: Section = { ...root, stall: 16.0 * DEG, stallNeg: 12 * DEG, cd0: 0.0068, mach: 0.79 };
+/**
+ * How the stall spreads, from NACA's tests of a Va with tufts on the wing (L-353, 1942, figures 8 to 19): it starts beside the body and grows out to about the
+ * inner end of the ailerons, and the far tips go too, but the flow ahead of the ailerons stayed on with the gun ports covered, even with nearly full up elevator
+ * in a glide. That is why it shakes long before it drops a wing, and why lift stays about level past the stall. Ours has covered ports: what opening them did
+ * (a roll to the right past 10 degrees of up elevator) is not modelled. The angles are fitted to that and to the highest lift in the same report.
+ */
+const root: Section = { slope: 5.9, zero: -2 * DEG, stall: 15 * DEG, stallNeg: 13 * DEG, soft: 2 * DEG, cd0: 0.0072, cdLift: 0.016, cm: -0.045, mach: 0.74, machLift: 0.16 };
+const outer: Section = { ...root, stall: 19 * DEG, soft: 1.5 * DEG, stallNeg: 12 * DEG, cd0: 0.0068, mach: 0.79 };
+const tip: Section = { ...outer, stall: 17 * DEG };
 const plain: Section = { slope: 5.7, zero: 0, stall: 14 * DEG, stallNeg: 14 * DEG, soft: 1.2 * DEG, cd0: 0.0075, cdLift: 0.008, cm: 0, mach: 0.78, machLift: 0.15 };
 const blade: Section = { slope: 5.8, zero: -3.2 * DEG, stall: 18 * DEG, stallNeg: 11 * DEG, soft: 2.5 * DEG, cd0: 0.02, cdLift: 0.013, cm: 0, mach: 0.84, machLift: 0.14 };
 
@@ -121,7 +128,7 @@ export function spitfire(fuel = 0.6): Blueprint {
       plate('armoured windscreen', [-0.82, 0.48, 0], [0.041, 0.24, 0.27], 41, GLASS), plate('tank cover', [-0.15, 0.36, 0], [0.8, 0.003, 0.55], 3, DURAL), plate('header tank armour', [2.14, 0.22, 0], [0.003, 0.24, 0.44], 3),
       ...wing({
         name: 'wing', root: [0, -0.7, 0], flat: 0.79, half: 5.61, strips: 8, area: 22.48, chord: (t) => 2.54 * Math.sqrt(1 - t * t), twist: (t) => (2 - 2.5 * t) * DEG,
-        dihedral: 6 * DEG, sweep: (t) => 0.02 * t, section: (t) => (t < 0.5 ? root : tip), mass: 470, hp: 150, strength: 330000, wring: WRING, build: wingBuild,
+        dihedral: 6 * DEG, sweep: (t) => 0.02 * t, section: (t) => (t < 0.25 ? root : t < 0.375 ? { ...root, stall: 15.5 * DEG } : t < 0.5 ? { ...root, stall: 19 * DEG, soft: 1.5 * DEG } : t < 0.875 ? outer : tip), mass: 470, hp: 150, strength: 330000, wring: WRING, build: wingBuild,
         hinges: (t, side) => [
           ...(t > 0.5 && t < 0.87 ? [{ on: 'ailerons', up: (side > 0 ? -AILERON.up : AILERON.down) * DEG, down: (side > 0 ? AILERON.down : -AILERON.up) * DEG, tau: 0.375, stallGain: 0.4, drag: 0.012, cm: -0.55, twistQ: 41000, via: `aileron cables ${side > 0 ? 'R' : 'L'}`, flutter: SHAKES }] : []),
           ...(t > 0.12 && t < 0.55 ? [{ on: 'flaps', up: 82 * DEG, down: 0, tau: 0.34, stallGain: 0.6, drag: 0.15, cm: -0.13 }] : [])],
