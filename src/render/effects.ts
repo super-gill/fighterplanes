@@ -104,7 +104,7 @@ export class Effects {
     }
     this.done(this.streaks, n); n = 0; k = 0;
     for (const c of this.chips) {
-      c.age += dt; if (c.age > 9 || (c.p[1] < 1000 && c.p[1] < w.ground.height(c.p[0], c.p[2]))) continue; this.chips[k++] = c;
+      c.age += dt; if (c.age > 9 || (c.p[1] < 1000 && c.p[1] < w.under(c.p))) continue; this.chips[k++] = c;
       const s = Math.exp(-0.7 * dt); c.v[0] *= s; c.v[1] = c.v[1] * s - 9.8 * dt; c.v[2] *= s; for (let i = 0; i < 3; i++) c.p[i] += c.v[i] * dt; if (n >= 200) continue;
       Q.setFromEuler(E.set(c.spin[0] * c.age, c.spin[1] * c.age, c.spin[2] * c.age)); M.compose(P.set(c.p[0] - eye[0], c.p[1] - eye[1], c.p[2] - eye[2]), Q, S.set(...c.s)); this.bits.setMatrixAt(n, M); this.bits.setColorAt(n, C.set(c.c)); n++;
     }
