@@ -5,9 +5,10 @@ import type { View } from '../render/view';
 import { matFrom } from '../sim/math';
 import { turned } from '../render/model';
 import { fullPower } from './advice';
+import type { Table } from './range';
 
 export interface Tag { m: Machine; friend: boolean; name: string }
-export interface Frame { me: Machine; eye: V3; aim: V3 | null; stick: [number, number] | null; tags: Tag[]; notes: string[]; flaps: string; miles: boolean; banner?: [string, string]; status: string; ground: number; ahead: number; limit: string; probe: string[] | null; harm: { what: string; state: string; bad: boolean }[]; /** the one message in flight */ line: { text: string; bad: boolean } | null; /** how far sight has gone: 0 to 1 */ dark: number; red: number }
+export interface Frame { me: Machine; eye: V3; aim: V3 | null; stick: [number, number] | null; tags: Tag[]; notes: string[]; flaps: string; miles: boolean; banner?: [string, string]; status: string; ground: number; ahead: number; limit: string; probe: string[] | null; /** the test range: what is measured now, and the best so far */ range?: Table | null; /** a ship, to find the way back to */ ship?: { name: string; at: V3 } | null; harm: { what: string; state: string; bad: boolean }[]; /** the one message in flight */ line: { text: string; bad: boolean } | null; /** how far sight has gone: 0 to 1 */ dark: number; red: number }
 const amber = '#ffcf6b', white = '#f2f4ee', red = '#ff6a55';
 export class Hud {
   private g: CanvasRenderingContext2D; private w = 0; private h = 0; private slow = document.createElement('canvas'); private sg = this.slow.getContext('2d')!; private at = -1; private R = new Float64Array(9);
@@ -26,6 +27,7 @@ export class Hud {
     g.drawImage(this.slow, 0, 0, 330, H);
     if (f.line) this.text(f.line.text, W / 2, H * 0.82, f.line.bad ? amber : white, 15, 'center');
     if (f.probe) f.probe.forEach((t, i) => this.text(t, W - 24, H - 230 - (f.probe!.length - i) * 18, amber, 13, 'right'));
+    if (f.range) this.range(f.range, W - 24, 214);
     if (f.status) this.text(f.status, W / 2, H - 28, amber, 15, 'center');
     f.notes.forEach((n, i) => this.text(n, W - 24, 34 + i * 22, white, 14, 'right'));
     // tags: everything here is placed for the moment that is drawn, a little after the last tick
@@ -37,6 +39,7 @@ export class Hud {
         const q = v.camera.matrixWorldInverse.elements, a = t.m.pos[0] - f.eye[0], b = t.m.pos[1] - f.eye[1], e = t.m.pos[2] - f.eye[2], sx = q[0] * a + q[4] * b + q[8] * e, sy = q[1] * a + q[5] * b + q[9] * e, an = Math.atan2(-sy, sx), r = Math.min(W, H) * 0.42; g.save(); g.translate(W / 2 + Math.cos(an) * r, H / 2 + Math.sin(an) * r); g.rotate(an); g.fillStyle = red; g.globalAlpha = 0.8; g.beginPath(); g.moveTo(10, 0); g.lineTo(-5, 6); g.lineTo(-5, -6); g.fill(); g.restore();
       }
     }
+    if (f.ship) { const p = v.project(f.ship.at, f.eye, W, H), d = Math.hypot(f.ship.at[0] - m.pos[0], f.ship.at[2] - m.pos[2]); if (p && d > 400 && p[0] > 0 && p[0] < W && p[1] > 0 && p[1] < H) this.text(`${f.ship.name}  ${(d / 1000).toFixed(1)}`, p[0], p[1] - 8, '#9cc8ff', 12, 'center'); }
     if (flyer && !m.brainless) {
       // nose cross
       const R = this.R; matFrom(turned(m, on), R); const p = v.project([me[0] + R[0] * 900, me[1] + R[3] * 900, me[2] + R[6] * 900], f.eye, W, H);
@@ -46,6 +49,12 @@ export class Hud {
     if (f.stick) { const cx = W / 2, cy = H - 110; g.strokeStyle = 'rgba(242,244,238,.6)'; g.lineWidth = 1.5; g.strokeRect(cx - 40, cy - 40, 80, 80); g.fillStyle = amber; g.beginPath(); g.arc(cx + f.stick[0] * 40, cy + f.stick[1] * 40, 5, 0, 7); g.fill(); }
     if (flyer && m.awake) this.damage(m, W - 104, H - 100);
     if (f.banner) { this.text(f.banner[0], W / 2, H * 0.24, white, 32, 'center'); this.text(f.banner[1], W / 2, H * 0.24 + 32, amber, 17, 'center'); }
+  }
+  /** Heads and rows, set from the right edge; under them what was just flown, and what counts. */
+  private range(t: Table, x: number, y: number) {
+    const cols = [x - 330, x - 235, x - 150, x], row = (r: string[], c: string, size = 14) => { r.forEach((s, i) => this.text(s, cols[i], y, i ? c : '#c4cfd2', size, 'right')); y += 21; };
+    row(['', ...t.heads], '#c4cfd2', 13); row(['Now', ...t.now], white, 16); y += 4; t.best.forEach((b) => row(b.row, b.mine ? amber : white)); y += 4;
+    if (t.last) { this.text(t.last, x, y, amber, 13, 'right'); y += 19; } for (const s of t.rules) { this.text(s, x, y, '#c4cfd2', 12, 'right'); y += 16; }
   }
   /** The edges close in as it rises, until nothing is left. */
   private veil(much: number, ink: string, most: number) {
@@ -61,7 +70,7 @@ export class Hud {
     row('THROTTLE', thr > 1.005 ? 'WEP' : `${Math.round(thr * 100)}%`, thr > 1.005 ? amber : white); row('SPEED', spd, flyer && m.ias < 45 && !m.touching ? red : white); if (flyer && !m.touching) this.energy(x + col + 92, y - 27);
     if (flyer) {
       row('ALTITUDE', alt); row('CLIMB', climb); row('G', m.load[1].toFixed(1), Math.abs(m.load[1]) > 7 ? red : white); if (m.speed > 12) row('AOA', `${(m.alpha * 57.3).toFixed(0)}°`, m.alpha > 0.2 ? red : white);
-      row('FLAPS', f.flaps); const gear = m.actuator('gear'); if (gear > 0.01) row('GEAR', gear > 0.98 ? 'down' : 'moving', amber);
+      row('FLAPS', f.flaps); const gear = m.actuator('gear'); if (gear > 0.01) row('GEAR', gear > 0.98 ? 'down' : 'moving', amber); if (m.inputs.arrester > 0.5) row('HOOK', m.hooks.some((h) => h.held) ? 'in a wire' : m.hooks.some((h) => !m.gone[m.index[h.part.id]]) ? 'down' : 'torn out', amber);
     }
     if (motor) { const r = motor.ratings.find((k) => fullPower(motor.part, k.part)), left = r ? Math.max(0, r.part.for - r.spent) : 0; if (r && r.spent > 1) row('WEP LEFT', `${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}`, left < 30 ? red : white); row('ENGINE', `${motor.temp.toFixed(0)}°C  ${(m.shafts[0].omega * motor.part.gear * 9.549).toFixed(0)} rpm`, hot ? red : white); row('POWER', `${(motor.power / 745.7).toFixed(0)} hp`); }
     row('FUEL', `${m.stores.fuel?.toFixed(0)} kg`, m.stores.fuel < 25 ? red : white); y += 6;

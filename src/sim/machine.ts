@@ -5,7 +5,9 @@
 import { type V3, type Quat, matFrom, toWorld, toBody, spin, add, sub, mul, dot, cross, len, unit, clamp, table, bell, rough } from './math';
 import { type Air, airAt, RHO0, G } from './air';
 import { Body } from './body';
-import type { Blueprint, Feed, Rating, Part, Foil, Lump, Motor, Rotor, Contact, Launcher, Round, Section, Actuator, Supply, Turbo } from './parts';
+import type { Platform, Face } from './platform';
+import type { Cable } from './cable';
+import type { Blueprint, Feed, Rating, Part, Foil, Lump, Motor, Rotor, Contact, Launcher, Hook, Round, Section, Actuator, Supply, Turbo } from './parts';
 
 export interface Ground { height(x: number, z: number): number; /** 0 to 1, how firm underfoot */ firm(x: number, z: number): number }
 export interface Shot { from: Machine; launcher: Launcher; round: Round; pos: V3; vel: V3 }
@@ -19,8 +21,12 @@ export type SimEvent =
   | { type: 'scrape'; who: Machine; pos: V3; force: number }
   /** a crash has left nothing of it. `burns` is how much it still carried of what feeds a fire, `vel` how fast it came in */
   | { type: 'wreck'; who: Machine; pos: V3; vel: V3; burns: number }
-  | { type: 'ground'; pos: V3; blast: number };
-export interface Surroundings { ground: Ground; wind(p: V3): V3; random(): number; shots: Shot[]; events: SimEvent[] }
+  | { type: 'ground'; pos: V3; blast: number }
+  /** a hook has a cable, moving over it at `fast` m/s */
+  | { type: 'catch'; who: Machine; pos: V3; cable: string; fast: number }
+  /** and the cable has parted */
+  | { type: 'snap'; who: Machine; pos: V3; cable: string };
+export interface Surroundings { ground: Ground; wind(p: V3): V3; random(): number; shots: Shot[]; events: SimEvent[]; /** things that move and can be stood on */ platforms: Platform[] }
 
 export interface SupplyState {
   part: Supply; left: number; /** does its work */ on: boolean;
@@ -32,7 +38,8 @@ interface RatingState { part: Rating; /** seconds used */ spent: number; over: b
 interface ShaftState { id: string; inertia: number; omega: number; torque: number; load: number }
 interface MotorState { part: Motor; /** the lever as the intake has caught up with it */ charge: number; /** intake pressure where each blower line gives its most */ peaks: number[]; /** the greatest power it can give, W */ most: number; power: number; temp: number; running: boolean; /** share of power lost for good */ wear: number; feeds: FeedState[]; ratings: RatingState[]; /** speed of the turbo's wheel, rad/s, how far its way past the turbine is shut, and the pressure it delivers */ wheel: number; gate: number; deck: number; /** push of the exhaust let past the turbine, N */ blast: number; /** what it injects is flowing */ wet: boolean }
 interface RotorState { part: Rotor; pitch: number; vi: number; swirl: number; thrust: number; torque: number; through: number; axis: V3; side: V3; top: V3 }
-interface ContactState { part: Contact; /** what it is part of has been crushed there: bare edges that dig in */ torn: boolean; /** a castor held straight */ held: boolean; force: number; angle: number; wheel: number }
+interface ContactState { part: Contact; /** what it is part of has been crushed there: bare edges that dig in */ torn: boolean; /** a castor held straight */ held: boolean; force: number; angle: number; wheel: number; /** where it is in contact with a platform */ face: Face | null }
+interface HookState { part: Hook; /** radians below straight back, and how fast it goes down */ angle: number; rate: number; held: Cable | null; on: Platform | null; /** pull on it now, N */ force: number; /** where its end was a tick ago, in the axes of each platform */ was: Map<Platform, V3>; face: Face | null }
 interface LauncherState { part: Launcher; wait: number; count: number }
 interface FoilState {
   part: Foil; span: number; side: V3;
@@ -62,6 +69,8 @@ const PATCH = 0.7;
  * (TN 4158, 1958): the one whose nose crushed back to the sharp edges of its floor ploughed in and was slowed by 6 g, the one with a smooth belly by 2.5.
  */
 const PLOUGH = 2.4;
+/** J that it takes to crush a kg of structure: from a full scale F-4 flown into concrete at 215 m/s, where stopping the weight came to 8 to 10 times the crushing (Laczak and Karolyi, WIT SUSI 2014) */
+const CRUSH = 4600;
 
 export class Machine {
   pos: V3; vel: V3; q: Quat; omega: V3 = [0, 0, 0];
@@ -93,7 +102,7 @@ export class Machine {
   readonly index: Record<string, number> = {};
   mass = 0; cg: V3 = [0, 0, 0]; reach = 0;
   inertia = new Float64Array(9); private inv = new Float64Array(9);
-  shafts: ShaftState[]; motors: MotorState[] = []; rotors: RotorState[] = []; contacts: ContactState[] = []; launchers: LauncherState[] = []; foils: FoilState[] = [];
+  shafts: ShaftState[]; motors: MotorState[] = []; rotors: RotorState[] = []; contacts: ContactState[] = []; launchers: LauncherState[] = []; hooks: HookState[] = []; foils: FoilState[] = [];
   lumps: Lump[] = [];
   /** share of each lump inside the wash of each rotor */
   private bathed: number[][] = [];
@@ -123,7 +132,8 @@ export class Machine {
     for (const p of plan.parts) {
       if (p.kind === 'lump') this.lumps.push(p);
       if (p.kind === 'motor') { this.motors.push({ part: p, charge: 0, peaks: p.power.map((l) => l.reduce((a, b) => (b[1] > a[1] ? b : a))[0]), most: Math.max(...p.power.flat().map((k) => k[1])) * Math.max(...p.lever.map((k) => k[1])), power: 0, temp: 15, running: false, wear: 0, feeds: (p.feeds ?? []).map((f) => ({ part: f, left: 1, dry: false })), ratings: (p.ratings ?? []).map((r) => ({ part: r, spent: 0, over: false })), wheel: 0, gate: 0, deck: 0, blast: 0, wet: false }); this.inputs[p.throttle] ??= 0; this.inputs[p.ignition] ??= 1; }
-      if (p.kind === 'contact') this.contacts.push({ part: p, torn: false, held: false, force: 0, angle: 0, wheel: 0 });
+      if (p.kind === 'contact') this.contacts.push({ part: p, torn: false, held: false, force: 0, angle: 0, wheel: 0, face: null });
+      if (p.kind === 'hook') this.hooks.push({ part: p, angle: p.swing[0], rate: 0, held: null, on: null, force: 0, was: new Map(), face: null });
       if (p.kind === 'launcher') { this.launchers.push({ part: p, wait: 0, count: 0 }); this.inputs[p.trigger] ??= 0; }
       if (p.kind === 'foil') this.foils.push(this.foilState(p, this.foils.length));
     }
@@ -373,7 +383,7 @@ export class Machine {
     this.vb = toBody(this.R, sub(this.vel, env.wind(this.pos)));
     const F = this.F, T = this.T; F[0] = F[1] = F[2] = T[0] = T[1] = T[2] = 0;
     this.bodies(F, T); this.turnMotors(dt, F, T, env); this.turnRotors(dt, F, T); this.flow(dt, F, T, env);
-    this.touch(dt, F, T, env); if (this.wrecked) return; this.launch(dt, F, T, env); this.turnShafts(dt);
+    this.touch(dt, F, T, env); if (this.wrecked) return; for (const h of this.hooks) this.haul(h, dt, F, T, env); this.launch(dt, F, T, env); this.turnShafts(dt);
     this.readings(F);
     // rigid body: include the angular momentum of whatever is spinning inside
     const w = this.omega, I = this.inertia, V = this.inv; let hx = 0;
@@ -663,26 +673,30 @@ export class Machine {
     let burns = 0; for (const k of this.supplies) if (k.part.burns) burns += k.part.store ? this.stores[k.part.store] : k.left;
     env.events.push({ type: 'wreck', who: this, pos, vel: [...this.vel], burns });
     this.wrecked = this.brainless = this.touching = true; this.awake = this.burning = false; this.vel = [0, 0, 0]; this.omega = [0, 0, 0]; this.fires.fill(0); this.readings([0, 0, 0]); this.speed = this.ias = this.mach = this.q̄ = 0;
-    for (const s of this.shafts) s.omega = 0; for (const m of this.motors) { m.running = false; m.power = 0; } for (const k of this.supplies) k.out = 0;
+    for (const s of this.shafts) s.omega = 0; for (const m of this.motors) { m.running = false; m.power = 0; } for (const k of this.supplies) k.out = 0; for (const h of this.hooks) this.unhook(h);
   }
 
   private touch(dt: number, F: V3, T: V3, env: Surroundings) {
     this.touching = false;
     const floor = env.ground.height(this.pos[0], this.pos[2]);
-    if (this.pos[1] - floor > this.reach + 30) { for (const c of this.contacts) { c.force = 0; c.wheel *= 1 - dt * 0.3; } return; }
-    const firm = env.ground.firm(this.pos[0], this.pos[2]), soft = Math.min(1, (1 - firm) / 0.4); // a runway has nothing to plough
+    const round = env.platforms.filter((p) => p.near(this.pos, this.reach));
+    if (this.pos[1] - floor > this.reach + 30 && !round.length) { for (const c of this.contacts) { c.force = 0; c.wheel *= 1 - dt * 0.3; } return; }
+    const under = env.ground.firm(this.pos[0], this.pos[2]);
     for (const c of this.contacts) {
       const p = c.part; c.force = 0;
       if (this.dead[this.index[p.id]] || (p.out && this.act[this.actIndex[p.out]] < 0.95)) continue;
-      const P = this.place(p.at), h = env.ground.height(P[0], P[2]), pen = h - P[1];
+      const P = this.place(p.at), v = this.motion(p.at); let meets = null; for (const k of round) if ((meets = k.meet(P, v, c.face))) break; c.face = meets && meets.face;
+      const h = meets ? P[1] : env.ground.height(P[0], P[2]), pen = meets ? meets.deep : h - P[1], firm = meets ? 1 : under, soft = Math.min(1, (1 - firm) / 0.4); // a runway has nothing to plough
       if (pen <= 0) { c.wheel *= 1 - dt * 0.3; continue; }
       const e = 1.5, nx = (env.ground.height(P[0] - e, P[2]) - env.ground.height(P[0] + e, P[2])) / (2 * e), nz = (env.ground.height(P[0], P[2] - e) - env.ground.height(P[0], P[2] + e)) / (2 * e);
-      const N = unit([nx, 1, nz]), v = this.motion(p.at), vn = dot(v, N);
-      const slide = sub(v, mul(N, vn)), sp = len(slide), grip = p.roll ?? p.grip * (c.torn ? 1 + (PLOUGH - 1) * soft : 1);
+      const N = meets ? meets.normal : unit([nx, 1, nz]), w = meets ? sub(v, meets.vel) : v, vn = dot(w, N), wall = !!meets && N[1] < 0.5;
+      const slide = sub(w, mul(N, vn)), sp = len(slide), grip = p.roll ?? p.grip * (c.torn ? 1 + (PLOUGH - 1) * soft : 1);
       if (vn < 0 && this.crushed + this.behind(p.at, N, -vn, sp, grip) > this.plan.takes) return this.wreck(env, [P[0], h, P[2]]);
       // what scrapes is sheet and frames: it crushes and stays crushed, and does not throw the machine back up as a sprung wheel does
       const back = p.roll === undefined && vn > 0 ? Math.max(0.1, 1 - vn / 0.3) : 1;
-      const Fn = back * clamp(p.k * Math.min(pen, p.travel * 1.6) + (pen > p.travel ? p.k * 4 * (Math.min(pen, p.travel * 3) - p.travel) : 0) - p.c * vn, 0, (p.limit ?? 4e5) * 3);
+      // run into the side of something it goes in no further than it crushes, where on the ground it would slide off
+      const Fn = wall && p.roll === undefined ? back * Math.min(p.k * pen + p.k * 4 * Math.max(0, pen - p.travel), CRUSH * this.mass / (2 * this.reach))
+        : back * clamp(p.k * Math.min(pen, p.travel * 1.6) + (pen > p.travel ? p.k * 4 * (Math.min(pen, p.travel * 3) - p.travel) : 0) - p.c * vn, 0, (p.limit ?? 4e5) * 3);
       c.force = Fn; this.touching = true;
       if (p.limit && Fn > p.limit) c.torn = true, this.crushed += Fn * (Math.max(0, -vn) + grip * sp) * dt / this.mass;
       let push: V3 = mul(N, Fn);
@@ -715,6 +729,41 @@ export class Machine {
     }
   }
 
+  /** the end of a hook, in the plan's axes */
+  tip(h: HookState): V3 { const p = h.part; return [p.at[0] - p.length * Math.cos(h.angle), p.at[1] - p.length * Math.sin(h.angle), p.at[2]]; }
+  private unhook(h: HookState) { h.held?.drop(); h.held = h.on = null; h.force = 0; }
+  /** Swing a hook, find out whether it has met a cable, and be pulled by the one it has. */
+  private haul(h: HookState, dt: number, F: V3, T: V3, env: Surroundings) {
+    const p = h.part, i = this.index[p.id], [up, down] = p.swing; if (this.gone[i]) { if (h.held) this.unhook(h); return; }
+    if (this.act[this.actIndex[p.on]] < 0.5) { this.unhook(h); h.was.clear(); h.rate = 0; h.angle = Math.max(up, h.angle - dt); return; }
+    if (h.held) {
+      const at = this.tip(h), on = h.on!, pull = toWorld(on.R, h.held.haul(on.local(this.place(at)), dt)), b = toBody(this.R, pull); h.force = len(pull);
+      if (h.held.broken) { env.events.push({ type: 'snap', who: this, pos: this.place(at), cable: h.held.plan.id }); this.unhook(h); return; }
+      this.push(F, T, at, b[0], b[1], b[2]);
+      // the arm swings freely, so it comes to lie along the pull
+      if (h.force > 200) h.angle += (clamp(Math.atan2(-b[1], -b[0]), up, down) - h.angle) * Math.min(1, dt * 30); h.rate = 0;
+      if (h.force > 1.5 * p.limit * this.tough[i]) { this.unhook(h); this.lose(i, env); }
+      return;
+    }
+    const L = p.length, weight = p.mass ?? 1;
+    h.rate += (p.press + weight * G * L / 2 * Math.cos(h.angle) - p.damp * h.rate) / (weight * L * L / 3) * dt; h.angle += h.rate * dt;
+    if (h.angle > down) { h.angle = down; h.rate = Math.min(0, h.rate); } if (h.angle < up) { h.angle = up; h.rate = Math.max(0, h.rate); }
+    const at = this.tip(h), P = this.place(at), v = this.motion(at), near = env.platforms.filter((k) => k.near(P, 5)); let deep = near.length ? 0 : env.ground.height(P[0], P[2]) - P[1], vn = v[1]; h.face = h.face && near.includes(h.face.on) ? h.face : null; let met = null;
+    for (const k of near) if ((met = k.meet(P, v, h.face))) { deep = met.normal[1] > 0.5 ? met.deep : 0; vn = dot(sub(v, met.vel), met.normal); break; } h.face = met && met.face;
+    if (deep > 0) { const arm = L * Math.max(0.2, Math.cos(h.angle)), closing = h.rate * arm - vn; h.angle = Math.max(up, h.angle - deep / arm); if (closing > 0) h.rate = (vn - p.bounce * closing) / arm; }
+    for (const k of near) {
+      const q = k.local(this.place(this.tip(h))), was = h.was.get(k); h.was.set(k, q); if (!was) continue;
+      for (const c of k.cables) {
+        if (!c.free) continue; const { a, b } = c.plan, s = sub(b, a), n: V3 = [s[2], 0, -s[0]], from = dot(sub(was, a), n), to = dot(sub(q, a), n); if (from * to > 0 || from === to) continue;
+        // passed it: below it, between its ends, and going nose first, since a hook is open to the front only
+        const f = from / (from - to), x = add(was, mul(sub(q, was), f)), along = dot(sub(x, a), s) / dot(s, s), high = a[1] + s[1] * along, rel = sub(v, k.motion(q)), fast = rel[0] * this.R[0] + rel[1] * this.R[3] + rel[2] * this.R[6];
+        if (along < 0.02 || along > 0.98 || x[1] > high || x[1] < high - 1 || fast < 2) continue;
+        c.take(q, this.mass, p.limit); h.held = c; h.on = k; env.events.push({ type: 'catch', who: this, pos: this.place(at), cable: c.plan.id, fast }); return;
+      }
+    }
+    for (const k of h.was.keys()) if (!near.includes(k)) h.was.delete(k);
+  }
+
   /** A launcher that has lost what works it, or the box its rounds come from. */
   jammed(l: LauncherState) { const p = l.part; return (p.box !== undefined && !!this.dead[this.index[p.box]]) || !!p.by?.some((id) => !this.has(id)); }
   private launch(dt: number, F: V3, T: V3, env: Surroundings) {
@@ -734,9 +783,11 @@ export class Machine {
     }
   }
 
-  private static quiet: Surroundings = { ground: { height: () => -1e9, firm: () => 1 }, wind: () => [0, 0, 0], random: () => 0, shots: [], events: [] };
+  private static quiet: Surroundings = { ground: { height: () => -1e9, firm: () => 1 }, wind: () => [0, 0, 0], random: () => 0, shots: [], events: [], platforms: [] };
   /** Lift in g with the flow meeting it at this angle and speed, found by trying it. */
   lift(alpha: number, speed: number) { return this.blow(alpha, speed)[0] / (this.mass * G); }
+  /** The angle to the flow at which its lift carries its weight at this speed, radians: for starting one off in steady flight. Ask a spare one, because it moves the flow about. */
+  bearing(speed: number) { let low = -0.1, high = 0.3; for (let i = 0; i < 12; i++) { const a = (low + high) / 2; if (this.lift(a, speed) < 1) low = a; else high = a; } return (low + high) / 2; }
   /** Held still in a stream of air, as in a wind tunnel: lift and drag in N, without motors or rotors. */
   blow(alpha: number, speed: number): [number, number] {
     airAt(this.pos[1], this.air); this.vb = [speed * Math.cos(alpha), -speed * Math.sin(alpha), 0]; this.speed = speed; this.mach = speed / this.air.a;
