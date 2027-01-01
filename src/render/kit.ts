@@ -38,7 +38,7 @@ export class Shape {
 /** A part of the drawing that turns on a hinge with one of the machine's actuators. */
 export interface Hinged { act: string; at: V3; axis: V3; up: number; down: number; /** side the surface lifts towards when its angle is positive */ lift: V3; /** turned further by a second actuator, which goes from 0 to 1 */ also?: { act: string; angle: number } }
 /** One piece of the drawing. `id` is the part of the machine it goes with: when that breaks off, so does this. Hinged pieces are drawn round their hinge. */
-export interface Piece { id?: string; skin: Shape; paint?: Shape; hinge?: Hinged; slide?: Slide }
+export interface Piece { id?: string; skin: Shape; paint?: Shape; hinge?: Hinged; slide?: Slide; /** not drawn for whoever sits inside: the cockpit has its own (cockpit.ts) */ outside?: boolean }
 /** A part the air itself pulls out, such as an automatic slat: it moves `by` as the angle of attack at a flying surface goes from one value to the other. */
 export interface Slide { foil: string; from: number; to: number; by: V3 }
 export interface Leg { id: string; at: V3; skin: Shape; /** turn that lays the leg in its well, as axis and angle */ axis: V3; angle: number }
@@ -85,6 +85,17 @@ export function roundel(at: P2, rings: [number, THREE.Color][], n = 20) {
   const out: { p: P2[]; k: THREE.Color }[] = [], on = (r: number, i: number): P2 => [at[0] + r * Math.cos(i / n * Math.PI * 2), at[1] + r * Math.sin(i / n * Math.PI * 2)];
   rings.forEach(([r, k], j) => { const inner = rings[j + 1]?.[0]; if (inner === undefined) out.push({ p: Array.from({ length: n }, (_, i) => on(r, i)), k }); else for (let i = 0; i < n; i++) out.push({ p: [on(r, i), on(r, i + 1), on(inner, i + 1), on(inner, i)], k }); });
   return out;
+}
+
+/** A box round a point: sizes along x, y and z. */
+export function crate(s: Shape, [x, y, z]: V3, [a, b, c]: V3, k: THREE.Color, end = k) {
+  const r = (e: number): V3[] => [[x + e * a / 2, y - b / 2, z - c / 2], [x + e * a / 2, y + b / 2, z - c / 2], [x + e * a / 2, y + b / 2, z + c / 2], [x + e * a / 2, y - b / 2, z + c / 2]]; s.tube([r(1), r(-1)], k, end, end);
+}
+/** A round bar through points, each with its own thickness, closed at both ends. */
+export function rod(s: Shape, path: V3[], r: number | number[], k: THREE.Color, n = 8, end = k) {
+  const v = path.map((p) => new THREE.Vector3(...p)), way = v.map((_, i) => v[Math.min(i + 1, v.length - 1)].clone().sub(v[Math.max(i - 1, 0)]).normalize()), side = new THREE.Vector3(...(Math.abs(way[0].y) > 0.9 ? [1, 0, 0] : [0, 1, 0]) as V3);
+  const rings = v.map((p, i) => { const a = side.addScaledVector(way[i], -side.dot(way[i])).normalize().clone(), b = way[i].clone().cross(a), q = typeof r === 'number' ? r : r[i]; return Array.from({ length: n }, (_, j): V3 => { const t = j / n * Math.PI * 2; return p.clone().addScaledVector(a, q * Math.cos(t)).addScaledVector(b, q * Math.sin(t)).toArray() as V3; }); });
+  s.tube(rings, k, end, end);
 }
 
 /** A wheel lying across z. */

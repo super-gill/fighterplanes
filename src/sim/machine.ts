@@ -40,7 +40,7 @@ export interface SupplyState {
 interface FeedState { part: Feed; /** 1 full, 0 nothing left on the way */ left: number; dry: boolean }
 interface RatingState { part: Rating; /** seconds used */ spent: number; over: boolean }
 interface ShaftState { id: string; inertia: number; omega: number; torque: number; load: number }
-interface MotorState { part: Motor; /** the lever as the intake has caught up with it */ charge: number; /** intake pressure where each blower line gives its most */ peaks: number[]; /** the greatest power it can give, W */ most: number; power: number; temp: number; running: boolean; /** share of power lost for good */ wear: number; feeds: FeedState[]; ratings: RatingState[]; /** speed of the turbo's wheel, rad/s, how far its way past the turbine is shut, and the pressure it delivers */ wheel: number; gate: number; deck: number; /** push of the exhaust let past the turbine, N */ blast: number; /** what it injects is flowing */ wet: boolean }
+export interface MotorState { part: Motor; /** the lever as the intake has caught up with it */ charge: number; /** intake pressure where each blower line gives its most */ peaks: number[]; /** the blower line in use */ line: number; /** the greatest power it can give, W */ most: number; power: number; temp: number; running: boolean; /** share of power lost for good */ wear: number; feeds: FeedState[]; ratings: RatingState[]; /** speed of the turbo's wheel, rad/s, how far its way past the turbine is shut, and the pressure it delivers */ wheel: number; gate: number; deck: number; /** push of the exhaust let past the turbine, N */ blast: number; /** what it injects is flowing */ wet: boolean }
 interface RotorState { part: Rotor; pitch: number; vi: number; swirl: number; thrust: number; torque: number; through: number; axis: V3; side: V3; top: V3; /** share of its length each blade has lost, from the tip */ short: number[]; /** share of the blades that still reach each of the stations in the plan */ reach: number[]; /** what the difference between the blades pulls sideways, N: it goes round with them */ uneven: number }
 interface ContactState { part: Contact; /** what it is part of has been crushed there: bare edges that dig in */ torn: boolean; /** a castor held straight */ held: boolean; force: number; angle: number; wheel: number; /** where it is in contact with a platform */ face: Face | null }
 interface HookState { part: Hook; /** radians below straight back, and how fast it goes down */ angle: number; rate: number; held: Cable | null; on: Platform | null; /** pull on it now, N */ force: number; /** where its end was a tick ago, in the axes of each platform */ was: Map<Platform, V3>; face: Face | null }
@@ -154,7 +154,7 @@ export class Machine {
     }
     for (const p of plan.parts) {
       if (p.kind === 'lump') this.lumps.push(p);
-      if (p.kind === 'motor') { this.motors.push({ part: p, charge: 0, peaks: p.power.map((l) => l.reduce((a, b) => (b[1] > a[1] ? b : a))[0]), most: Math.max(...p.power.flat().map((k) => k[1])) * Math.max(...p.lever.map((k) => k[1])), power: 0, temp: 15, running: false, wear: 0, feeds: (p.feeds ?? []).map((f) => ({ part: f, left: 1, dry: false })), ratings: (p.ratings ?? []).map((r) => ({ part: r, spent: 0, over: false })), wheel: 0, gate: 0, deck: 0, blast: 0, wet: false }); this.inputs[p.throttle] ??= 0; this.inputs[p.ignition] ??= 1; }
+      if (p.kind === 'motor') { this.motors.push({ part: p, charge: 0, line: 0, peaks: p.power.map((l) => l.reduce((a, b) => (b[1] > a[1] ? b : a))[0]), most: Math.max(...p.power.flat().map((k) => k[1])) * Math.max(...p.lever.map((k) => k[1])), power: 0, temp: 15, running: false, wear: 0, feeds: (p.feeds ?? []).map((f) => ({ part: f, left: 1, dry: false })), ratings: (p.ratings ?? []).map((r) => ({ part: r, spent: 0, over: false })), wheel: 0, gate: 0, deck: 0, blast: 0, wet: false }); this.inputs[p.throttle] ??= 0; this.inputs[p.ignition] ??= 1; }
       if (p.kind === 'contact') this.contacts.push({ part: p, torn: false, held: false, force: 0, angle: 0, wheel: 0, face: null });
       if (p.kind === 'hook') this.hooks.push({ part: p, angle: p.swing[0], rate: 0, held: null, on: null, force: 0, was: new Map(), face: null });
       if (p.kind === 'launcher') { this.launchers.push({ part: p, wait: 0, count: 0 }); this.inputs[p.trigger] ??= 0; }
@@ -286,6 +286,15 @@ export class Machine {
   /** whether something that runs in pipes or wires still reaches its users. A machine without it has no need of it */
   has(id: string) { const k = this.supplyBy[id]; return !k || k.on; }
   supply(id: string) { return this.supplyBy[id]; }
+  /**
+   * Pressure in a motor's intake after the blower, Pa, for a gauge; 0 if its plan does not say what that is at full power (`full`). Worked out from what
+   * already decides the power: the lever, and how far the air coming in falls short of what the blower needs. At rest it is the pressure outside.
+   * With the lever shut it stays at 0.27 of full, an estimate.
+   */
+  pressure(m: MotorState) {
+    const p = m.part, into = p.turbo ? m.deck : this.air.p + p.ram * this.q̄; if (!p.full || !m.running) return p.full ? this.air.p : 0;
+    return p.full * Math.min(1, into / m.peaks[m.line]) * Math.max(0.27, table(p.lever, m.charge));
+  }
   actuator(id: string) { return this.act[this.actIndex[id]] ?? 0; }
 
   private scar(i: number, at: V3 | undefined, much: number) { if (at && much > (this.scars[i]?.much ?? 0)) this.scars[i] = { at: [...at], much }; }
@@ -549,9 +558,10 @@ export class Machine {
       if (!lit) m.running = false;
       // ram only helps once the blower can no longer hold its pressure; below that height the throttle takes it back out
       const intake = this.air.p + p.ram * this.q̄, deck = p.turbo ? this.breathe(m, dt) : 0;
+      const line = !p.change ? -1 : p.changeBy?.some((id) => !this.has(id)) ? 0 : p.change.reduce((k, below, i) => (this.air.p < below ? i + 1 : k), 0);
       const gives = (lines: Motor['power'], peaks: number[]) => {
         const on = (k: number) => table(lines[k], p.turbo ? deck : this.air.p >= peaks[k] ? this.air.p : Math.min(intake, peaks[k])); let top = 0;
-        if (p.change) return p.changeBy?.some((id) => !this.has(id)) ? on(0) : on(p.change.reduce((k, below, i) => (this.air.p < below ? i + 1 : k), 0)); for (let k = 0; k < lines.length; k++) top = Math.max(top, on(k)); return top;
+        if (line >= 0) { m.line = line; return on(line); } for (let k = 0; k < lines.length; k++) { const P = on(k); if (P > top) { top = P; m.line = k; } } return top;
       };
       const best = gives(p.power, m.peaks);
       const lever = this.brainless ? 0.6 : clamp(this.inputs[p.throttle], 0, 1.2);
