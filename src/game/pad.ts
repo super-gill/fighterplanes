@@ -27,13 +27,18 @@ const DEAD = 0.09, FULL = 0.95;
 export function flying(x: number, y: number): [number, number] {
   const r = Math.hypot(x, y); if (r <= DEAD) return [0, 0]; const k = clamp((r - DEAD) / (FULL - DEAD), 0, 1) / Math.max(Math.abs(x), Math.abs(y)); return [clamp(x * k, -1, 1), clamp(y * k, -1, 1)];
 }
+/**
+ * How far the stick is hauled back or pushed forward, -1 to 1, without the stretch of `flying`: into a corner it is only 0.7. Going past the instructor hangs on this.
+ * With the stretch, adding roll to a hard turn went past it unasked: a recorded flight reached 8.8 and 10.2 g that way, the thumb no further back than before.
+ */
+export function hauled(x: number, y: number): number { const r = Math.hypot(x, y); return r <= DEAD ? 0 : clamp((r - DEAD) / (FULL - DEAD), 0, 1) * y / r; }
 /** A trigger as a pedal: a finger resting on it does nothing. */
 export const pedal = (v: number) => clamp((v - 0.08) / 0.87, 0, 1);
 /** Gentle round the middle, and still everything at the end. */
 export const curve = (x: number, fine: number) => x * (fine + (1 - fine) * x * x);
 
-export interface Hands { /** -1 to 1, right and back */ x: number; y: number; /** rudder, right */ yaw: number; /** throttle, up */ lever: number; /** the eyes: right and back, -1 to 1 */ look: [number, number]; /** -1 to 1, just as the browser gives them: left across and down, right across and down */ raw: [number, number, number, number]; l2: number; r2: number }
-const REST: Hands = { x: 0, y: 0, yaw: 0, lever: 0, look: [0, 0], raw: [0, 0, 0, 0], l2: 0, r2: 0 };
+export interface Hands { /** -1 to 1, right and back */ x: number; y: number; /** how far back it really is, see `hauled` */ haul: number; /** rudder, right */ yaw: number; /** throttle, up */ lever: number; /** the eyes: right and back, -1 to 1 */ look: [number, number]; /** -1 to 1, just as the browser gives them: left across and down, right across and down */ raw: [number, number, number, number]; l2: number; r2: number }
+const REST: Hands = { x: 0, y: 0, haul: 0, yaw: 0, lever: 0, look: [0, 0], raw: [0, 0, 0, 0], l2: 0, r2: 0 };
 type Shaker = { playEffect?: (kind: string, how: object) => Promise<unknown>; reset?: () => Promise<unknown> };
 
 export class Pad {
@@ -57,7 +62,7 @@ export class Pad {
     if (!p) { for (const k of this.held) { this.held.delete(k); this.release(k); } this.now = REST; this.on = false; return false; }
     this.index = p.index; if (!Pad.busy(p)) this.resting = true; const taken = !this.on && this.resting && Pad.busy(p); if (taken) this.on = true;
     const a = [0, 1, 2, 3].map((i) => p!.axes[i] ?? 0) as Hands['raw'], [x, y] = flying(a[0], a[1]), look = flying(a[2], a[3]).map((v) => curve(v, 0.6)) as [number, number], l2 = p.buttons[6]?.value ?? 0, r2 = p.buttons[7]?.value ?? 0, down = (i: number) => (p!.buttons[i]?.pressed ? 1 : 0);
-    this.now = { x, y: this.push ? -y : y, yaw: pedal(r2) - pedal(l2), lever: down(3) - down(0), look, raw: a, l2, r2 };
+    this.now = { x, y: this.push ? -y : y, haul: hauled(a[0], a[1]) * (this.push ? -1 : 1), yaw: pedal(r2) - pedal(l2), lever: down(3) - down(0), look, raw: a, l2, r2 };
     BUTTONS.forEach((code, i) => {
       const b = p!.buttons[i], had = this.held.has(code), is = !!b && (i === 6 || i === 7 ? b.value > (had ? 0.15 : 0.25) : b.pressed);
       if (is && !had) { this.held.add(code); this.press(code); } else if (!is && had) { this.held.delete(code); this.release(code); }
