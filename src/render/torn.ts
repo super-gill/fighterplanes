@@ -112,10 +112,10 @@ export class Loose {
   }
   private end(k: Loose['all'][number]) { this.group.remove(k.o); k.o.traverse((x) => { if (x instanceof THREE.Mesh) x.geometry.dispose(); }); }
   clear() { for (const k of this.all) this.end(k); this.all.length = 0; }
-  update(eye: V3, dt: number, ground: (x: number, z: number) => number) {
+  update(eye: V3, dt: number, ground: (p: V3) => number) {
     const q = new THREE.Quaternion(); let n = 0;
     for (const k of this.all) {
-      k.age += dt; if (k.age > 25 || (k.p[1] < 1000 && k.p[1] < ground(k.p[0], k.p[2]))) { this.end(k); continue; } this.all[n++] = k;
+      k.age += dt; if (k.age > 25 || (k.p[1] < 1000 && k.p[1] < ground(k.p))) { this.end(k); continue; } this.all[n++] = k;
       const sp = Math.hypot(...k.v), slow = 1 / (1 + 9.8 * sp / (k.fall * k.fall) * dt); k.v = [k.v[0] * slow, k.v[1] * slow - 9.8 * dt, k.v[2] * slow]; k.p = add(k.p, mul(k.v, dt));
       k.o.position.set(k.p[0] - eye[0], k.p[1] - eye[1], k.p[2] - eye[2]); k.o.quaternion.copy(k.turn).premultiply(q.setFromAxisAngle(k.axis, k.rate * k.age));
     }

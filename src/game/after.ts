@@ -31,13 +31,13 @@ export class After {
   private replay?: Replay; private t = 0; private going = true; private speed = 1; private focus = 0; private other = -1; private seen = false; private trail = 20; private yaw = 0.6; private pitch = 0.25; private far = 45;
   private paths = new Paths(); private fresh = false; private tags: Tag[] = []; private slow = 0; private figures = true; private series = new Map<number, { t: Float64Array; v: Float64Array[] }>(); private over: { x: number; y: number } | null = null; private g: CanvasRenderingContext2D;
 
-  constructor(private view: View, private hud: Hud, private plans: (name: string) => Blueprint | undefined, private opts: { miles: () => boolean; closed: () => void }) {
+  constructor(private view: View, private hud: Hud, private plans: (name: string, parts: string[]) => Blueprint | undefined, private opts: { miles: () => boolean; closed: () => void }) {
     view.scene.add(this.paths.group); this.g = hud.canvas.getContext('2d')!; let drag: number | null = null; const gl = $('gl');
     gl.addEventListener('pointerdown', (e) => { if (this.replaying) { drag = e.pointerId; gl.setPointerCapture(drag); } }); gl.addEventListener('pointerup', () => { drag = null; });
     gl.addEventListener('pointermove', (e) => { if (drag === null || !this.replaying) return; this.yaw += e.movementX * 0.006; this.pitch = clamp(this.pitch + e.movementY * 0.006, -1.5, 1.5); if (this.seen && this.f.extra.picture) { this.seen = false; this.bar(); } });
     addEventListener('wheel', (e) => { if (this.replaying && e.target === gl) this.far = clamp(this.far * Math.exp(e.deltaY * 0.001), 9, 40000); }, { passive: true });
     addEventListener('keydown', (e) => { if (this.on) this.key(e); });
-    $('file').onchange = async () => { const i = $<HTMLInputElement>('file'), file = i.files?.[0]; i.value = ''; if (!file) return; try { const f = await load(await file.text()); f.crafts.forEach((c) => { if (!this.plans(c.plan)) throw new Error(`This version of the game has no ${c.plan}.`); }); this.open([f, ...this.flights.filter((k) => k !== f)]); } catch (x) { if (!this.on) this.open(this.flights); this.say((x as Error).message); } };
+    $('file').onchange = async () => { const i = $<HTMLInputElement>('file'), file = i.files?.[0]; i.value = ''; if (!file) return; try { const f = await load(await file.text()); f.crafts.forEach((c) => { if (!this.plans(c.plan, c.parts)) throw new Error(`This version of the game has no ${c.plan}.`); }); this.open([f, ...this.flights.filter((k) => k !== f)]); } catch (x) { if (!this.on) this.open(this.flights); this.say((x as Error).message); } };
   }
   /** Show the debrief of the first of these; the others can be picked. */
   open(flights: Flight[], which = 0) {
@@ -110,7 +110,7 @@ export class After {
     if (r.go(this.t) || this.fresh) { this.view.clear(); this.fresh = true; }
     const m = r.world.machines[this.focus]; let eye: V3, look: V3, up: V3 = [0, 1, 0], fov = 60; const pic = this.seen ? this.picture() : null;
     if (pic) { ({ look, up, fov } = pic); eye = add(m.pos, pic.eye); }
-    else { const c = Math.cos(this.pitch); look = [Math.cos(this.yaw) * c, -Math.sin(this.pitch), Math.sin(this.yaw) * c]; eye = sub(m.pos, mul(look, this.far)); eye[1] = Math.max(eye[1], land.height(eye[0], eye[2]) + 2); look = unit(sub(m.pos, eye)); }
+    else { const c = Math.cos(this.pitch); look = [Math.cos(this.yaw) * c, -Math.sin(this.pitch), Math.sin(this.yaw) * c]; eye = sub(m.pos, mul(look, this.far)); eye[1] = Math.max(eye[1], r.world.under(eye) + 2); look = unit(sub(m.pos, eye)); }
     if (Math.abs(look[1]) > 0.999) up = [1, 0, 0];
     this.paths.group.visible = !pic; this.paths.update(eye, this.t, this.trail);
     for (const e of r.world.events) this.view.see(e);

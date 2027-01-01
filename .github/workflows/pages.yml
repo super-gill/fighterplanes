@@ -29,6 +29,7 @@ jobs:
       - run: npm run build
       - run: node checks/go.mjs wits
       - run: node checks/go.mjs scenes
+      - run: node checks/go.mjs carrier
       - run: mkdir site && cp dist/fighterplanes.html site/index.html
       - uses: actions/upload-pages-artifact@v5
         with:

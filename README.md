@@ -17,8 +17,8 @@ The bottom left corner of the game says which build it is: `LIVE` for the publis
 
 ## Layout
 
-- `src/sim/` the engine. Rigid bodies made of parts: lumps, foils, motors, rotors, contacts, launchers. Fixed 240 steps a second, repeatable, no graphics, imports nothing from outside its folder. Also what load and wounds do to whoever is at the controls (`body.ts`) and whether a machine is finished (`fate.ts`).
-- `src/vehicles/` vehicles as data: Spitfire LF Mk IX, Bf 109 G-6, Fw 190 A-5, P-47D-10, A6M2 Zero (Model 21), and a truck to keep the engine honest.
+- `src/sim/` the engine. Rigid bodies made of parts: lumps, foils, motors, rotors, contacts, launchers, hooks. Fixed 240 steps a second, repeatable, no graphics, imports nothing from outside its folder. Also what load and wounds do to whoever is at the controls (`body.ts`) and whether a machine is finished (`fate.ts`), and things that move by themselves and can be stood on (`platform.ts`, with `waves.ts` under them and `cable.ts` across them).
+- `src/vehicles/` vehicles as data: Spitfire LF Mk IX, Bf 109 G-6, Fw 190 A-5, P-47D-10, A6M2 Zero (Model 21), and a truck to keep the engine honest. Also USS Essex, and a stand-in hook for trying her with aircraft that never had one.
 - `src/pilot/` `instructor.ts` turns an aim direction into stick and rudder. `pilot.ts` is the AI, which only picks an aim point, a throttle and a trigger. `know.ts` flies a spare copy of each machine for a few seconds to learn what it can do; `foresee.ts` thinks up to 12 seconds ahead with that, for both sides, and picks the way out that leaves the pilot best off, energy included.
 
 Every flight is recorded as it happens (`recorder.ts`, `track.ts`; `replay.ts` runs one again) and can be gone through afterwards: J in the game, or `src/game/after.ts`. Nothing leaves the player's computer unless they save it and send it.
@@ -111,6 +111,10 @@ Speeds and loads not to be exceeded are in `src/vehicles/book.ts`. `strain` chec
 
 What is left after hitting the ground follows from the blow: the speed into the ground with the weight behind it, and the grip on the ground over the speed along it. Past what the structure can take in (`takes` in the plan) nothing is left; the engine says so once (`wreck`) and the machine is no longer there. Short of that it breaks part by part, stays down and slides to a stop. [docs/damage.md](docs/damage.md) has the figures and sources, `crash` checks it.
 
+## Carrier
+
+[docs/carrier.md](docs/carrier.md) says how the moving deck, the wind over it, the wires and the hook work, where the figures come from and what is left out. `carrier` checks it: it takes off and lands with every aircraft in several seas, and puts the truck on the deck as well.
+
 ## Known gaps
 
 - The sim's 109 loses its roll at about 650 km/h indicated and rolls the wrong way above that, because the wing twist figure was fitted to the roll of an F-2 at lower speeds. That looks too early for the real aircraft, and has not been checked against dive tests. AI pilots keep below it.
@@ -125,7 +129,7 @@ What is left after hitting the ground follows from the blow: the speed into the 
 - How fast the 109 has to go before its ailerons work backwards is not settled. Ours, about 745 km/h indicated at 1 km, follows the roll measured on an F-2 up to 680. A forum estimate from the same German report is 611 mph, disputed there as to whether indicated or true, and a US study of 1944 is quoted at 850 mph. No document was seen.
 - The Zero climbs about 20% better than number 4593 from 15,000 ft up, though its speed there is right. Another captured one, P-5016, climbed better than 4593 even with its engine held to 2,050 rpm, so the two trials do not agree. Its best circle, about 16 s at 1,000 m, has only War Thunder's 16 to 18 s to compare with.
 - The Zero's roll comes from NACA reports read second hand on a forum; the reports could not be opened. An estimate by the same author has it a third quicker at 200 mph. How fast it goes before its ailerons work backwards was not found.
-- The Zero's arrester hook is only data so far (`HOOK` in `a6m2.ts`).
+- The Zero has its own arrester hook. It is short, so it reaches the deck only with the tail down: come in at about 122 km/h. How much it can bear is an estimate.
 - Wing twist grows with wind pressure alone; the real thing also grows near the speed of sound. NACA report 868 works out reversal at 545 mph indicated for the P-47C, with 31% of the aileron lost at 400 mph. Ours loses 33% at 400 but reverses only above 620 mph. The Fw 190 reverses at about 850 km/h indicated, and no source was found to check that.
 - The roll trials of the Spitfire, Fw 190 and P-47 let the speed drift during the roll, which flatters them by 10% or so at the ends. The 109's holds it (`steady`).
 - The Spitfire's ailerons go 24 degrees both ways rolling right and 21 rolling left. The real ones go further up than down whichever way it rolls.
@@ -133,5 +137,5 @@ What is left after hitting the ground follows from the blow: the speed into the 
 - No measured dive, zoom, acceleration or turning figures were found for this exact Spitfire. `energy` prints what the sim does but cannot judge it.
 - The Spitfire tailplane, weight distribution, blade shape and some drag areas are estimates, and drag and stalling angles were fitted to match trials. Some targets are figures published for another sim (IL-2), not original trial reports.
 - No measured rate of roll while pulling hard was found for either aircraft. NACA's stall report on a Spitfire Va only says in words that the ailerons stayed unusually effective at and past the stall.
-- Not modelled: buffeting loads, wing twist in detail, trim wheels, mixture, wind and gusts.
+- Not modelled: buffeting loads, wing twist in detail, trim wheels, mixture, gusts. Wind blows only in the carrier situations.
 - Damage places are good to 10 or 20 cm and many strengths are estimates; [docs/damage.md](docs/damage.md) lists them and what is left out. The vortex wake is fixed to the body, so deep stalls and spins are plausible, not validated.

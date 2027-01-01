@@ -20,7 +20,7 @@ const CRAFT = [spitfire, bf109, fw190, p47, a6m2], none = { pitch: 0, roll: 0, y
 const put = (w: World, plan: Blueprint, s: Start, pitch = 0) => { const m = new Machine(plan, place(s, 0), attitude(s.way, pitch), [Math.cos(s.way) * s.fast, 0, Math.sin(s.way) * s.fast]); m.running(0.92, 85); m.inputs.throttle = 1; w.machines.push(m); return m; };
 
 // Held level at 100% from where it starts: nobody may sink, stall or be thrown about, whatever they fly and whatever height and speed is picked on the range
-const starts: [string, Start][] = SCENES.filter((s) => !s.ground && !s.range).flatMap((s) => [[s.name, s.mine], [s.name, s.theirs]] as [string, Start][]);
+const starts: [string, Start][] = SCENES.filter((s) => !s.ground && !s.range && !s.ship).flatMap((s) => [[s.name, s.mine], [s.name, s.theirs]] as [string, Start][]);
 for (const h of HEIGHTS) for (const k of speeds(h)) starts.push([`range at ${h} m, ${k.ias} km/h`, { x: 0, high: h, fast: k.fast, way: 0 }]);
 const poor: string[] = []; for (const [name, s] of starts) for (const f of CRAFT) {
   if (f === a6m2 && / 700 km/.test(name)) continue; // past what it is allowed, so the range does not offer it

@@ -39,12 +39,6 @@ const chord = (t: number) => edge(t * HALF, 1) - edge(t * HALF, 2), sweep = (t: 
 /** two rows of seven round the crankcase, the rear one looking through the gaps of the front one */
 const CYLINDERS = Array.from({ length: 14 }, (_, i) => ({ id: `cylinder ${i + 1}`, x: i < 7 ? 1.47 : 1.22, a: ((i % 7) + (i < 7 ? 0 : 0.5)) / 7 * Math.PI * 2 }));
 
-/**
- * The arrester hook, off the drawing: where it hangs, and its tip let right down in flight. Just ahead of the tail wheel, let down and pulled up with a lever on the right of the
- * cockpit (US report on P-5016, February 1943). No figure for its strength was found. So short a hook reaches the deck only with the tail down.
- */
-export const HOOK = { pivot: [-4.87, -0.37, 0] as V3, tip: [-5.42, -0.8, 0] as V3 };
-
 export function a6m2(fuel = 0.6): Blueprint {
   const gear = 0.6875; // quoted for the Sakae 12
   return {
@@ -60,6 +54,7 @@ export function a6m2(fuel = 0.6): Blueprint {
       { id: 'flaps', input: 'flaps', rate: 0.2, maxQ: 3700, by: ['hydraulics'], without: 'hold' },
       // torn off at 1.5 times the speed they are cleared for, an estimate
       { id: 'gear', input: 'gear', rate: 0.1, by: ['hydraulics'], without: 'out', tears: { q: 10200, parts: ['wheel R', 'wheel L'] } }, { id: 'brake R', input: 'brakeR', rate: 5 }, { id: 'brake L', input: 'brakeL', rate: 5 },
+      { id: 'arrester', input: 'arrester', rate: 1.5 },
     ],
     // Oil pressure from a pump on the engine, with a hand pump beside it, works wheels and flaps (published); the brakes have cylinders of their own. Nothing it needs to fly or fight runs on current
     supplies: [
@@ -149,6 +144,9 @@ export function a6m2(fuel = 0.6): Blueprint {
       { kind: 'contact', id: 'tail skid', parent: 'rear body', at: [-6.5, -0.2, 0], k: 65000, c: 3700, travel: 0.2, grip: 0.5, limit: 38000, breaks: ['rear body', 'fin 3'] },
       { kind: 'contact', id: 'canopy', at: [-0.7, 1.0, 0], k: 115000, c: 7000, travel: 0.2, grip: 0.5, limit: 46000, breaks: ['pilot', 'fin 3'] },
       ...([1, -1] as const).map((s) => ({ kind: 'contact' as const, id: `tip skid ${side(s)}`, parent: `wing ${side(s)}8`, at: [-0.3, 0.13, s * 5.95] as V3, k: 46000, c: 3000, travel: 0.2, grip: 0.5, limit: 19000, breaks: [`wing ${side(s)}8`, `wing ${side(s)}6`] })),
+      // The arrester hook, hung just ahead of the tail wheel, let down and pulled up with a lever in the cockpit (US report on P-5016). Place, length and angle right down are off the
+      // drawing; so short a hook reaches the deck only with the tail down. No figure for its strength was found: 2.5 times the weight is an estimate, as are weight, pressing force, damping and bounce
+      { kind: 'hook', id: 'arrester hook', parent: 'rear body', at: [-4.87, -0.37, 0], mass: 6, length: 0.7, swing: [0.08, 0.67], on: 'arrester', press: 180, damp: 25, bounce: 0.2, limit: 59000 },
     ],
   };
 }

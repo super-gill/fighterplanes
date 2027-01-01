@@ -57,7 +57,8 @@ export class Model {
   private body = new THREE.Group(); private turn = 0;
   private sets?: { whole: THREE.Object3D; still: THREE.Mesh; marks: THREE.Mesh; hinged: THREE.Object3D; near: THREE.Object3D }; private folds: { o: THREE.Object3D; axis: THREE.Vector3; angle: number }[] = []; private broken = false;
 
-  constructor(readonly m: Machine, private loose?: Loose) { this.root.add(this.body); if (KITS[m.plan.name]) this.drawn(prepare(m.plan)); else this.truck(); }
+  private arms: { o: THREE.Mesh; i: number }[] = [];
+  constructor(readonly m: Machine, private loose?: Loose) { this.root.add(this.body); if (KITS[m.plan.name]) this.drawn(prepare(m.plan)); else this.truck(); m.hooks.forEach((h, i) => { const o = new THREE.Mesh(new THREE.BoxGeometry(h.part.length, 0.07, 0.07).translate(-h.part.length / 2, 0, 0), black); o.castShadow = true; o.position.set(...h.part.at); this.body.add(o); this.arms.push({ o, i }); }); }
 
   private piece(id: string, o: THREE.Object3D) { this.body.add(o); const i = this.m.index[id]; if (i !== undefined) this.pieces.push({ index: i, object: o, n: -1, gone: false }); }
 
@@ -140,6 +141,7 @@ export class Model {
     if (this.sets) { const s = this.sets, far = d > FAR; s.whole.visible = far && !this.broken; s.still.visible = s.marks.visible = !far || this.broken; s.hinged.visible = s.near.visible = !far; } // one mesh far away, few near by
     const g = m.actuator('gear'); for (const f of this.folds) f.o.quaternion.setFromAxisAngle(f.axis, (1 - g) * f.angle);
     if (d > 1500) return;
+    for (const a of this.arms) { const h = m.hooks[a.i]; a.o.visible = !m.gone[m.index[h.part.id]]; a.o.rotation.z = h.angle; }
     for (const h of this.moving) { const a = m.act[h.act], g = (a > 0 ? a * h.up : -a * h.down) + (h.also ? m.act[h.also.act] * h.also.angle : 0); h.mesh.quaternion.setFromAxisAngle(h.axis, g); }
     for (const { o, foil, s } of this.slides) { const k = Math.min(1, Math.max(0, (m.foils[foil].alpha - s.from) / (s.to - s.from))); o.position.set(s.by[0] * k, s.by[1] * k, s.by[2] * k); }
     const w = m.shafts[0]?.omega ?? 0; this.turn += w * dt * (w > 30 ? 0.13 : 1);

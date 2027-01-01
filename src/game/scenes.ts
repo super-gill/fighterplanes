@@ -9,6 +9,8 @@ export interface Scene {
   ground?: boolean;
   /** m at which the other side first sees anybody; they fly straight on until then. Left out: from the start */
   sees?: number;
+  /** a carrier under way: starts standing on its deck, or behind it on the way in. There is weather to choose */
+  ship?: 'deck' | 'astern';
   /** nobody to fight: starting height and speed are the player's to choose, and climb, turn and roll are measured */
   range?: boolean;
 }
@@ -25,6 +27,8 @@ export const SCENES: readonly Scene[] = [
   { id: 'four', name: 'Four against four', note: 'Three wingmen, four enemies', friends: 3, foes: 4, ...meet(3000) },
   { id: 'big', name: 'Sixteen against sixteen', note: '32 aircraft, every one on the full flight model', friends: 15, foes: 16, ...meet(3500) },
   { id: 'range', name: 'Test range', note: 'Nobody else about. Measures climb, turn and roll, to compare aircraft', friends: 0, foes: 0, ...meet(2000), range: true },
+  { id: 'deck', name: 'Carrier take off', note: 'From the deck of a ship under way, with a hook fitted for trying it', friends: 0, foes: 0, ...meet(0, 0), ship: 'deck' },
+  { id: 'trap', name: 'Carrier landing', note: 'On the way in, with wheels, flaps and hook down', friends: 0, foes: 0, ...meet(0, 0), ship: 'astern' },
   { id: 'free', name: 'Free flight', note: 'Nobody else about', friends: 0, foes: 0, ...meet(1500) },
   { id: 'runway', name: 'Take off', note: 'From the runway, with an enemy field 16 km away', friends: 0, foes: 2, ...meet(1800, 125, 14000), ground: true },
 ];
