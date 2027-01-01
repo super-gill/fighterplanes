@@ -5,6 +5,7 @@
 import { World, RATE, coast, type Round } from './world';
 import { Machine, type Ground, type SimEvent } from './machine';
 import type { Blueprint } from './parts';
+import { Platform } from './platform';
 import { matFrom, type V3 } from './math';
 import { airAt, RHO0, G, type Air } from './air';
 import { unhole, type Craft, type Entry, type Flight } from './recorder';
@@ -15,10 +16,10 @@ export class Replay {
   private changes = 0; private entry = 0; private shot = 0; private ends = new Map<number, { t: number; how: number }>(); private live: { r: Round; until: number; how: number }[] = []; private longest = 0; private air: Air = { rho: RHO0, p: 0, T: 0, a: 340 };
 
   /** `plans` finds the blueprint for a name. A machine whose plan nobody knows any more cannot be shown, so that is an error. */
-  constructor(readonly flight: Flight, ground: Ground, plans: (name: string) => Blueprint | undefined) {
-    this.world = new World(ground);
+  constructor(readonly flight: Flight, ground: Ground, plans: (name: string, parts: string[]) => Blueprint | undefined) {
+    this.world = new World(ground); this.world.platforms = (flight.voyages ?? []).map((v) => new Platform(v));
     this.puppets = flight.crafts.map((craft) => {
-      const plan = plans(craft.plan); if (!plan) throw new Error(`No plan for "${craft.plan}"`); const m = new Machine(plan, [0, 1000, 0], [0, 0, 0, 1]); this.world.machines.push(m);
+      const plan = plans(craft.plan, craft.parts); if (!plan) throw new Error(`No plan for "${craft.plan}"`); const m = new Machine(plan, [0, 1000, 0], [0, 0, 0, 1]); this.world.machines.push(m);
       return { m, craft, part: craft.parts.map((id) => m.index[id] ?? -1), put: this.strings(m, craft), weighed: 0, flags: 0 };
     });
     const e = flight.ends; for (let i = 0; i < e.rows; i++) this.ends.set(e.get(i, 1), { t: e.get(i, 0), how: e.get(i, 2) });
@@ -36,6 +37,7 @@ export class Replay {
     for (const k of m.supplies) { line(`left.${k.part.id}`, (v) => { k.left = v * k.part.full; k.on = v > k.part.least; }); line(`out.${k.part.id}`, (v) => { k.out = v; }); }
     m.shafts.forEach((s, j) => line(`shaft.${j}`, (v) => { s.omega = v; }));
     m.motors.forEach((e, j) => { line(`power.${j}`, (v) => { e.power = v; e.running = v > 0; }); line(`temp.${j}`, (v) => { e.temp = v; }); line(`wear.${j}`, (v) => { e.wear = v; }); e.ratings.forEach((r, n) => line(`spent.${j}.${n}`, (v) => { r.spent = v; })); });
+    m.hooks.forEach((h, j) => { line(`hook.${j}`, (v) => { h.angle = v; }); const k = t.column(`held.${j}`); if (k >= 0) out.push((a) => { const n = t.get(a, k); h.on = n < 0 ? null : this.world.platforms[Math.floor(n / 100)] ?? null; h.held = h.on?.cables[n % 100] ?? null; }); });
     line('strong', (v) => { m.strong = v; }); line('strain', (v) => { m.strain = v; }); line('shake', (v) => { m.shake = v; });
     const b = m.body; if (b) { line('sight', (v) => { b.sight = v; }); line('red', (v) => { b.red = v; }); line('fresh', (v) => { b.fresh = v; }); line('asleep', (v) => { b.asleep = v; }); }
     return out;
@@ -50,7 +52,7 @@ export class Replay {
     if (jump) {
       this.changes = this.entry = 0; for (const { m } of this.puppets) { m.gone.fill(0); m.dead.fill(0); m.fires.fill(0); m.holes.fill(0); m.plan.parts.forEach((p, i) => { m.hp[i] = p.hp ?? Infinity; }); for (const f of m.foils) for (const h of f.hinges) h.off = false; }
     }
-    this.pose(t); this.parts(t);
+    for (const p of this.world.platforms) { p.at(t); for (const c of p.cables) c.at = null; } this.pose(t); this.parts(t);
     const list = this.flight.entries; for (; this.entry < list.length && list[this.entry].t <= t; this.entry++) { const e = this.revive(list[this.entry]); if (e && !jump) this.world.events.push(e); }
     this.rounds(was, t, jump); return jump;
   }
@@ -67,6 +69,7 @@ export class Replay {
       // a curve that leaves each place at the speed it had there
       ['x', 'y', 'z'].forEach((c, i) => { const A = at(c, a), B = at(c, b), va = at('v' + c, a) * h, vb = at('v' + c, b) * h, f2 = f * f, f3 = f2 * f; m.pos[i] = A * (2 * f3 - 3 * f2 + 1) + va * (f3 - 2 * f2 + f) + B * (3 * f2 - 2 * f3) + vb * (f3 - f2); });
       m.speed = Math.hypot(...m.vel); airAt(m.pos[1], m.air); m.q̄ = 0.5 * m.air.rho * m.speed ** 2; m.mach = m.speed / m.air.a;
+      for (const h of m.hooks) if (h.held && h.on) h.held.at = h.on.local(m.place(m.tip(h)));
     }
   }
   private parts(t: number) {

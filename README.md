@@ -17,9 +17,9 @@ The bottom left corner of the game says which build it is: `LIVE` for the publis
 
 ## Layout
 
-- `src/sim/` the engine. Rigid bodies made of parts: lumps, foils, motors, rotors, contacts, launchers. Fixed 240 steps a second, repeatable, no graphics, imports nothing from outside its folder. Also what load and wounds do to whoever is at the controls (`body.ts`) and whether a machine is finished (`fate.ts`).
-- `src/vehicles/` vehicles as data: Spitfire LF Mk IX, Bf 109 G-6, Fw 190 A-5, P-47D-10, and a truck to keep the engine honest.
-- `src/pilot/` `instructor.ts` turns an aim direction into stick and rudder. `pilot.ts` is the AI, which only picks an aim point, a throttle and a trigger.
+- `src/sim/` the engine. Rigid bodies made of parts: lumps, foils, motors, rotors, contacts, launchers, hooks. Fixed 240 steps a second, repeatable, no graphics, imports nothing from outside its folder. Also what load and wounds do to whoever is at the controls (`body.ts`) and whether a machine is finished (`fate.ts`), and things that move by themselves and can be stood on (`platform.ts`, with `waves.ts` under them and `cable.ts` across them).
+- `src/vehicles/` vehicles as data: Spitfire LF Mk IX, Bf 109 G-6, Fw 190 A-5, P-47D-10, and a truck to keep the engine honest. Also USS Essex, and a stand-in hook for trying her with aircraft that never had one.
+- `src/pilot/` `instructor.ts` turns an aim direction into stick and rudder. `pilot.ts` is the AI, which only picks an aim point, a throttle and a trigger. `know.ts` flies a spare copy of each machine for a few seconds to learn what it can do; `foresee.ts` thinks up to 12 seconds ahead with that, for both sides, and picks the way out that leaves the pilot best off, energy included.
 
 Every flight is recorded as it happens (`recorder.ts`, `track.ts`; `replay.ts` runs one again) and can be gone through afterwards: J in the game, or `src/game/after.ts`. Nothing leaves the player's computer unless they save it and send it.
 
@@ -31,6 +31,20 @@ Every flight is recorded as it happens (`recorder.ts`, `track.ts`; `replay.ts` r
     node tools/flight.mjs flight.json columns                what there is to ask for
 
 `node checks/page.mjs` presses J in the built page in every state (flying, shot down, crashed, passed out, paused, on the menu). It needs Chrome, so it is run by hand: set `CHROME` to its path if it is not found.
+
+`wits` checks that AI pilots look after their energy. For anything that changes how they fight, compare them with the ones on `main` in many simulated duels:
+
+    node tools/duels.mjs 24                                  24 of each: now against before, and each of them against a pilot who zooms
+    node tools/duels.mjs 24 origin/main 0.45,0.9 zoomer,zoomed    two skills, starting just as the other zooms away
+    node tools/duels.mjs 24 origin/main 0.9 rival fw190:p47,p47:fw190    other aircraft: ours, then the opponent's
+
+Between pilots of equal skill, small differences are luck: 24 fights only show big ones. The older pilot is read from the ref with everything in `src/pilot` as it was then; the aircraft and the engine are the ones in your folder.
+
+The situations on the menu are data in `src/game/scenes.ts`: where each side starts, how high, how fast and which way, and how close somebody has to come before the other side notices (`sees`, for a bounce). `scenes` checks that everybody starts flying well in each of them.
+
+The test range (`src/game/range.ts`) measures climb, turn and roll as the player flies and keeps the best of each aircraft at each starting height, until the page is closed. Only what is flown within 500 m of that height counts. Climb is over 10 s with speed gained counted as height, so a zoom does not count for more than it is; a full circle may cost 30 m of height or speed; roll is over half a second. A circle flown by hand can still be a little quicker than the steady ones in the trials, because of those 30 m.
+
+How a pilot fights comes from what the two machines can do, never from their names. `know.ts` flies a spare copy of each to find out, at 2,000 m and, for a fight that starts above 5,000, at 8,000 as well, because engines made for thin air change the order. One who is out-turned but has something over the other at speed fights in passes: straight on after the pass, and back only once there is room to come round and meet him nose to nose (`leaves` and `comeback` in `foresee.ts`). Everybody else looks ahead and picks the best way out.
 
 How it feels to fly has checks of its own: `limits` compares the instructor with the best the airframe can do, `wobble` lowers the nose, `handover` goes from a held key to the mouse, `rolling` rolls while pulling, at and after the stall, `camera` watches the view through loops, scissors and looking around, `smooth` replays hand movements, `mouse` replays a real mouse with the false movements the browser sometimes adds. In the game, F3 shows frame rate, controls and what limits the aircraft.
 - `src/render/` three.js. The eye stays at the origin and the world moves past it. `spitfire.ts`, `bf109.ts`, `fw190.ts` and `p47.ts` draw the aircraft from measured sizes with the tools in `kit.ts`; `checks/shape.ts` compares them with the outlines of the real ones and with the ones the sim flies. The 109's slats are drawn sliding out as the angle of attack rises; the angles are an estimate, and the sim itself treats them as a higher stalling angle.
@@ -58,7 +72,7 @@ For the Spitfire:
 
 For the Bf 109 G-6, pinned to W.Nr. 16 476 as Messerschmitt tested it in spring 1943 at 1.3 ata, without gun pods. Full throttle in the game is 1.42 ata, which was cleared later that year. Some trials are of a G-1 or G-2, with the drag of the later gun bulges taken off.
 - **Published:** wing area and span, weights, airscrew size, engine ratings. Positions and outline are measured off a drawing.
-- **Fitted:** body drag (speed at sea level), radiator flap drag, aileron stiffness (roll of an F-2), wing Mach numbers (the 1943 dives), stalling angles (the lift of an E in a glide, and speed left after a G-2's hard turns), engine power within about 1%.
+- **Fitted:** body drag (speed at sea level), radiator flap drag, aileron effect and stiffness (roll of an F-2 from 200 to 800 km/h, speed held), wing Mach numbers (the 1943 dives), stalling angles (the lift of an E in a glide, and speed left after a G-2's hard turns), engine power within about 1%.
 - **Estimated:** where the weight sits, blade shape, heat flow.
 - **Never adjusted to:** speed at height (within about 2%), and Finnish times for speeding up and slowing down (14%), the first outside check on how energy is kept, though quoted second hand.
 
@@ -94,16 +108,28 @@ What is left after hitting the ground follows from the blow: the speed into the 
 
 Machines are followed part by part: where a part of one is in the same place as a part of another, both are crushed against each other (`src/sim/clash.ts`). The force is what crushes the structure plus the weight stopped every second times its speed, as measured when an F-4 was flown into concrete. It acts where they touch, breaks what is there, and past `takes` leaves nothing. A turning airscrew cuts what it meets and loses the ends of its blades, in the air or on the ground; blades of unequal length then shake the aircraft and wear out the engine, less so with the throttle back. [docs/damage.md](docs/damage.md) has the figures and sources, `collide` checks it.
 
+## Carrier
+
+[docs/carrier.md](docs/carrier.md) says how the moving deck, the wind over it, the wires and the hook work, where the figures come from and what is left out. `carrier` checks it: it takes off and lands with every aircraft in several seas, and puts the truck on the deck as well.
+
 ## Known gaps
 
+- The sim's 109 loses its roll at about 650 km/h indicated and rolls the wrong way above that, because the wing twist figure was fitted to the roll of an F-2 at lower speeds. That looks too early for the real aircraft, and has not been checked against dive tests. AI pilots keep below it.
+- From a level head on start a 109 usually loses to a Spitfire flown as well: at 2,000 m ours turns worse and has nothing over it at speed, so there is no pass to make. An average Fw 190 or P-47 pilot still loses more often than not to a better turner. Fights in passes often end undecided, and the way out goes downhill, so a long one ends near the ground.
+- In the high altitude duel a P-47 or Fw 190 flown by the AI still loses more fights than it wins. Knowing what each aircraft can do up there keeps the fight higher, but did not show more wins in 10 fights each.
+- `know.ts` tries each machine for under a second with the engine still picking up, so it takes all of them for slower than they are. It is the same for both sides, and was left alone.
 - Measured climbs of the 109 disagree with each other: W.Nr. 16 476 with gun pods climbs about 15% worse than ours, a Finnish G-2 about 12% better. They are shown, not judged.
 - The 109's quickest level circle takes about 21.6 s against 20 s quoted from a Soviet trial.
 - The Fw 190 at emergency power is about 1.5% slow at sea level and 7% slow at 10 km. The British A-3 climbed far worse than ours at 3,250 ft and 11% worse at 16,000, which does not fit its own level speed or the maker's climb; they are shown, not judged. Its circle takes 24 s against 22 to 23 quoted from Soviet trials.
 - The P-47's tail wheel turns freely; the real one could be locked with a lever for take-off and landing. Its trim tab is fixed for cruising at about 300 mph, so the stick has to do the rest.
 - The P-47 climbs about 6% better than the earlier machine without water, rolls 16% too fast at 260 mph and is right at the other speeds, and no measured turning or acceleration figures were found for it. Its cylinder head temperatures were set to land between normal and the red line, not matched to a trial.
+- How fast the 109 has to go before its ailerons work backwards is not settled. Ours, about 745 km/h indicated at 1 km, follows the roll measured on an F-2 up to 680. A forum estimate from the same German report is 611 mph, disputed there as to whether indicated or true, and a US study of 1944 is quoted at 850 mph. No document was seen.
+- Wing twist grows with wind pressure alone; the real thing also grows near the speed of sound. NACA report 868 works out reversal at 545 mph indicated for the P-47C, with 31% of the aileron lost at 400 mph. Ours loses 33% at 400 but reverses only above 620 mph. The Fw 190 reverses at about 850 km/h indicated, and no source was found to check that.
+- The roll trials of the Spitfire, Fw 190 and P-47 let the speed drift during the roll, which flatters them by 10% or so at the ends. The 109's holds it (`steady`).
+- The Spitfire's ailerons go 24 degrees both ways rolling right and 21 rolling left. The real ones go further up than down whichever way it rolls.
 - The Spitfire still climbs up to 9% too well between 14,000 and 22,000 ft, and about 7% too well at +25 lb.
 - No measured dive, zoom, acceleration or turning figures were found for this exact Spitfire. `energy` prints what the sim does but cannot judge it.
 - The Spitfire tailplane, weight distribution, blade shape and some drag areas are estimates, and drag and stalling angles were fitted to match trials. Some targets are figures published for another sim (IL-2), not original trial reports.
 - No measured rate of roll while pulling hard was found for either aircraft. NACA's stall report on a Spitfire Va only says in words that the ailerons stayed unusually effective at and past the stall.
-- Not modelled: buffeting loads, wing twist in detail, trim wheels, mixture, wind and gusts.
+- Not modelled: buffeting loads, wing twist in detail, trim wheels, mixture, gusts. Wind blows only in the carrier situations.
 - Damage places are good to 10 or 20 cm and many strengths are estimates; [docs/damage.md](docs/damage.md) lists them and what is left out. The vortex wake is fixed to the body, so deep stalls and spins are plausible, not validated.

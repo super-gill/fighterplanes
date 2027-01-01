@@ -1,6 +1,6 @@
 import { World, RATE } from '../src/sim/world';
 import { Machine } from '../src/sim/machine';
-import { attitude, clamp, unit, type V3 } from '../src/sim/math';
+import { attitude, clamp, mul, unit, type V3 } from '../src/sim/math';
 import { Instructor } from '../src/pilot/instructor';
 import type { Blueprint } from '../src/sim/parts';
 export { RATE };
@@ -65,10 +65,11 @@ export function stall(plan: Blueprint, flaps = 0) {
   run(45, () => unit([1, clamp((1000 - m.pos[1]) * 0.02 - m.vel[1] * 0.05, -0.3, 0.5) + m.alpha, 0]), (t) => { if (t > 2 && m.load[1] > 0.97) low = Math.min(low, m.ias); });
   return low;
 }
-/** Steady rate of roll, rad/s, with the stick hard over or held to a share. */
-export function roll(plan: Blueprint, alt: number, ias: number, stick = 1) {
+/** Rate of roll in rad/s, the most it reaches in 2 s. `steady`: the speed is kept up, as in a dive. Without that it drops or grows during the roll, which matters above top level speed. */
+export function roll(plan: Blueprint, alt: number, ias: number, stick = 1, steady = false) {
   const V = ias * Math.sqrt(1.225 / rho(alt)), { w, m, run } = rig(plan, alt, V, 0.9);
-  run(3, () => unit([1, 0.02, 0])); let best = 0;
-  for (let i = 0; i < 2 * RATE; i++) { m.inputs.roll = stick; w.step(); best = Math.max(best, m.omega[0]); }
+  const pin = () => { if (steady) m.vel = mul(m.vel, V / m.speed); };
+  run(3, () => unit([1, 0.02, 0]), pin); let best = 0;
+  for (let i = 0; i < 2 * RATE; i++) { m.inputs.roll = stick; w.step(); pin(); best = Math.max(best, m.omega[0] * Math.sign(stick)); }
   return best;
 }

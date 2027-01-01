@@ -294,7 +294,22 @@ export interface Round {
   /** can be seen, and how large that looks */
   tracer?: boolean; size: number;
 }
-export type Part = Lump | Foil | Motor | Rotor | Contact | Launcher;
+/** An arm that swings down from `at`, to catch a cable with its end and be held back by it. */
+export interface Hook extends Common {
+  kind: 'hook';
+  length: number;
+  /** radians below straight back: put away, and as far down as it goes */
+  swing: [number, number];
+  /** lets it down; taken in it also lets go of a cable */
+  on: string;
+  /** what presses it down, N m, and what damps its swing, N m per rad/s */
+  press: number; damp: number;
+  /** share of its speed it bounces back with off something hard */
+  bounce: number;
+  /** pull it is made to work at, N. It tears out at half as much again, the usual margin between the two */
+  limit: number;
+}
+export type Part = Lump | Foil | Motor | Rotor | Contact | Launcher | Hook;
 
 /** Turns an input into a position, with speed limits and a limit on effort. */
 export interface Actuator {

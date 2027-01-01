@@ -1,10 +1,11 @@
 /** Everything that moves, stepped at a fixed rate. Same start and same inputs always give the same result. */
-import { type V3, sub, dot, len, dice } from './math';
+import { type V3, add, sub, mul, dot, len, dice } from './math';
 import { airAt, RHO0, G, type Air } from './air';
 import { Machine, type Ground, type Shot, type SimEvent, type Surroundings } from './machine';
 import type { Launcher, Round as Kind } from './parts';
 import { strike } from './harm';
 import { Clashes } from './clash';
+import type { Platform } from './platform';
 
 export interface Round { from: Machine; kind: Kind; /** m/s it left at */ speed: number; pos: V3; was: V3; vel: V3; age: number }
 
@@ -26,15 +27,21 @@ export function coast(r: Round, dt: number, air: Air) {
   r.pos[0] += v[0] * dt; r.pos[1] += v[1] * dt; r.pos[2] += v[2] * dt; r.age += dt; return sp;
 }
 export class World implements Surroundings {
-  machines: Machine[] = []; rounds: Round[] = []; shots: Shot[] = []; events: SimEvent[] = [];
-  watcher?: Watcher; time = 0; random: () => number; breeze: V3 = [0, 0, 0];
+  machines: Machine[] = []; platforms: Platform[] = []; rounds: Round[] = []; shots: Shot[] = []; events: SimEvent[] = [];
+  watcher?: Watcher; time = 0; random: () => number; /** wind 10 m up */ breeze: V3 = [0, 0, 0];
   readonly clashes = new Clashes(); private air: Air = { rho: RHO0, p: 0, T: 0, a: 0 };
   constructor(readonly ground: Ground, seed = 1) { this.random = dice(seed); }
-  wind(p: V3): V3 { void p; return this.breeze; }
+  /** Slower close to the surface, by the power 0.11 found over open sea (Hsu, 1994), and steady from 300 m up, with whatever a platform stirs up. */
+  wind(p: V3): V3 {
+    const b = this.breeze; if (!b[0] && !b[1] && !b[2] && !this.platforms.length) return b; const k = Math.pow(Math.max(1, Math.min(300, p[1])) / 10, 0.11); let w = mul(b, k);
+    for (const f of this.platforms) { const s = f.stir(p, w); if (s) w = add(w, s); } return w;
+  }
+  /** Height of what is under a point, platforms included; what is more than `slack` above the point does not count. */
+  under(p: V3, slack = 3) { let h = this.ground.height(p[0], p[2]); for (const f of this.platforms) if (f.near(p, 50)) h = Math.max(h, f.under(p, slack)); return h; }
 
   /** One tick of 1/RATE s. Events pile up until somebody takes them. */
   step() {
-    const dt = 1 / RATE; this.time += dt;
+    const dt = 1 / RATE; this.time += dt; for (const p of this.platforms) p.step(this.time, dt);
     for (const m of this.machines) if (m.awake) m.step(dt, this);
     this.clashes.step(this.machines, dt, this.time, this);
     for (const s of this.shots) { const r: Round = { from: s.from, kind: s.round, speed: s.round.speed ?? s.launcher.speed, pos: s.pos, was: [...s.pos], vel: s.vel, age: 0 }; this.rounds.push(r); this.watcher?.fired(r, s.launcher); }
@@ -55,7 +62,7 @@ export class World implements Surroundings {
         if (strike(r, m, this)) { hit = true; this.watcher?.ended(r, 1, m); break; }
       }
       if (hit) continue;
-      if (r.pos[1] < 2500 && r.pos[1] < this.ground.height(r.pos[0], r.pos[2])) { this.events.push({ type: 'ground', pos: [...r.pos], blast: p.blast ?? 0 }); this.watcher?.ended(r, 2, null); continue; }
+      if ((r.pos[1] < 2500 && r.pos[1] < this.ground.height(r.pos[0], r.pos[2])) || this.platforms.some((f) => f.near(r.pos, 0) && f.meet(r.pos, r.vel, null))) { this.events.push({ type: 'ground', pos: [...r.pos], blast: p.blast ?? 0 }); this.watcher?.ended(r, 2, null); continue; }
       this.rounds[keep++] = r;
     }
     this.rounds.length = keep;

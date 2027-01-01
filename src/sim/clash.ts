@@ -8,16 +8,11 @@
  * agreed with it when nine tenths of the weight was counted. Here both sides give way: the face between them moves at the speed where both push equally hard.
  */
 import { type V3, add, sub, mul, dot, cross, len, unit, toWorld, toBody, clamp } from './math';
-import { BENDS, type Machine, type Surroundings } from './machine';
+import { BENDS, CRUSH, type Machine, type Surroundings } from './machine';
 import { grain } from './harm';
 
 /** share of the weight that counts as being stopped: that test */
 const COUNTS = 0.9;
-/**
- * What it takes to crush structure, J per kg of it. At 215 m/s the stopping of the weight comes to 8 to 10 times the crushing for that F-4
- * (Laczak and Karolyi, WIT SUSI 2014), so 0.9 * 215^2 / 9 or about 4,600. Taken to hold for everything here, by weight: an estimate.
- */
-const CRUSH = 4600;
 /** m the face between them moves in one look, and the most looks in one tick */
 const FINE = 0.12, MOST = 24;
 /** s that whatever is past saving goes on weighing something, while the other is still going through it */

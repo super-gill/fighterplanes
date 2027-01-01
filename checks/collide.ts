@@ -5,11 +5,13 @@ import { Recorder, pack, unpack } from '../src/sim/recorder';
 import { Replay } from '../src/sim/replay';
 import { finished } from '../src/sim/fate';
 import { attitude, dice, add, sub, mul, len, unit, type Quat, type V3 } from '../src/sim/math';
+import { Platform } from '../src/sim/platform';
 import type { Blueprint } from '../src/sim/parts';
 import { spitfire } from '../src/vehicles/spitfire';
 import { bf109 } from '../src/vehicles/bf109';
 import { fw190 } from '../src/vehicles/fw190';
 import { p47 } from '../src/vehicles/p47';
+import { essex, DECK } from '../src/vehicles/essex';
 import { truck } from '../src/vehicles/truck';
 import { lines, rows } from '../src/game/debrief';
 import { rig } from './_lab';
@@ -78,11 +80,12 @@ for (const [name, make] of all) {
   const good = fly(0, 1, 5), hurt = fly(0.15, 1, 60), eased = fly(0.15, 0.25, 60), more = fly(0.3, 1, 60);
   say(!good.shake && hurt.thrust < good.thrust * 0.97 && hurt.shake > 0.05 && eased.shake < hurt.shake * 0.75 && hurt.end < hurt.was - 0.005 && more.end <= hurt.end && eased.was - eased.end < (hurt.was - hurt.end) / 2, `${name}: ${(hurt.short * 100).toFixed(0)}% off one blade costs ${((1 - hurt.thrust / good.thrust) * 100).toFixed(0)}% of the thrust and shakes at ${hurt.shake.toFixed(2)} g, throttled back ${eased.shake.toFixed(2)}; a minute wears the engine from ${(hurt.was * 100).toFixed(0)} to ${(hurt.end * 100).toFixed(0)}%, throttled back to ${(eased.end * 100).toFixed(0)}. With ${(more.short * 100).toFixed(0)}% off it shakes at ${more.shake.toFixed(2)} g and the engine ends at ${(more.end * 100).toFixed(0)}%`);
 }
-// 9. blades that touch the ground
+// 9. blades that touch the ground, or a deck high above it
 for (const [name, make] of all) {
-  const over = (dip: number, firm: number) => { const w = new World({ height: () => 0, firm: () => firm }, 2), p = make(), r = p.parts.find((k) => k.kind === 'rotor')!, m = new Machine(p, [0, 0, 0], attitude(0), [50, 0, 0]); if (r.kind !== 'rotor') throw 0; m.pos[1] = r.radius - dip - (r.at[1] - m.cg[1]); m.running(0.8, 85); w.machines.push(m); for (let i = 0; i < RATE * 0.25; i++) { m.pos[1] = r.radius - dip - (r.at[1] - m.cg[1]); m.q = attitude(0); m.omega = [0, 0, 0]; m.vel[1] = 0; w.step(); } return m; };
-  const clear = over(-0.02, 1), touch = over(0.1, 1), deep = over(1.2, 1), k = touch.rotors[0];
+  const over = (dip: number, deck = false) => { const w = new World({ height: () => (deck ? -50 : 0), firm: () => 1 }, 2), top = deck ? DECK.top : 0, p = make(), r = p.parts.find((k) => k.kind === 'rotor')!, m = new Machine(p, [0, 0, 0], attitude(0), [50, 0, 0]); if (r.kind !== 'rotor') throw 0; m.pos[1] = top + r.radius - dip - (r.at[1] - m.cg[1]); m.running(0.8, 85); w.machines.push(m); if (deck) w.platforms.push(new Platform({ raft: essex, from: [60, 0], heading: 0, speed: 10, sea: { trains: [], seed: 1 }, wind: [0, 0, 0] })); for (let i = 0; i < RATE * 0.25; i++) { m.pos[1] = top + r.radius - dip - (r.at[1] - m.cg[1]); m.q = attitude(0); m.omega = [0, 0, 0]; m.vel[1] = 0; w.step(); } return m; };
+  const clear = over(-0.02), touch = over(0.1), deep = over(1.2), k = touch.rotors[0], above = over(-0.02, true), on = over(0.1, true), worst = Math.max(...on.rotors[0].short);
   say(!clear.rotors[0].short.some((x) => x) && Math.max(...k.short) > 0.03 && Math.max(...k.short) < 0.2 && !touch.dead[touch.index.airscrew] && touch.motors[0].running && (!!deep.dead[deep.index.airscrew] || !deep.motors[0].running), `${name}: 2 cm clear of the runway nothing happens, 10 cm into it bends ${k.short.filter((x) => x > 0.01).length} of ${k.short.length} blades by up to ${(Math.max(...k.short) * 100).toFixed(0)}% and it shakes at ${touch.shake.toFixed(2)} g with the engine running, 1.2 m into it ${deep.dead[deep.index.airscrew] ? 'breaks the airscrew off' : 'stops the engine dead'}`);
+  say(!above.rotors[0].short.some((x) => x) && worst > 0.03 && worst < 0.2 && on.motors[0].running, `${name}: the same over a moving deck: clear of it nothing, 10 cm into it bends blades by up to ${(worst * 100).toFixed(0)}%`);
 }
 // 10. told afterwards for what it was
 {

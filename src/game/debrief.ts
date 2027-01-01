@@ -63,6 +63,8 @@ export function lines(f: Flight): Line[] {
       const key = `${i} ${why.replace(/ -?[\d.]+ g.*/, '')} ${lost}`; const had = out.slice(-6).find((l) => (l as any).key === key && e.t - l.t < 1); if (had) { (had as any).parts.push(part); had.text = said(i, (had as any).parts, lost, (had as any).why); return; }
       const l = { t: e.t, of: [i], kind: 'damage' as const, big: lost, text: said(i, [part], lost, why) }; Object.assign(l, { key, parts: [part], why }); out.push(l);
     } else if (e.type === 'down') { const i = N(e, 'who'), { text: end, met: hit } = how(f, e); if (hit >= 0) { out.push({ t: e.t, of: [i, hit], kind: 'loss', big: true, text: `${You(i)} collided with ${who(hit)} and went down: ${end}` }); return; } const by = N(e, 'by'); out.push({ t: e.t, of: by >= 0 ? [i, by] : [i], kind: 'loss', big: true, text: by >= 0 ? `${You(by)} shot ${f.crafts[i].about.you ? 'you down' : `down ${who(i)}`}: ${end}` : `${You(i)} went down: ${end}` }); }
+    else if (e.type === 'catch') out.push({ t: e.t, of: [N(e, 'who')], kind: 'mark', big: true, text: `${You(N(e, 'who'))} caught ${S(e, 'cable')} at ${Math.round(N(e, 'fast') * 3.6)} km/h over the deck` });
+    else if (e.type === 'snap') out.push({ t: e.t, of: [N(e, 'who')], kind: 'damage', big: true, text: `${S(e, 'cable')} broke` });
     else if (e.type === 'bookmark') out.push({ t: e.t, of: f.crafts.map((_, i) => i), kind: 'mark', big: true, text: `You marked this moment (F8), mark ${e.n}` });
   });
   function said(i: number, parts: string[], lost: boolean, why: string) { return `${You(i)} lost the ${lost ? '' : 'use of the '}${listed(parts)} ${why}`; }

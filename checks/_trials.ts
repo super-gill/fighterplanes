@@ -88,7 +88,7 @@ export function fly(plan: () => Blueprint, t: Trial): Result {
     case 'climb': rows = climbOn(fresh(), t); unitName = 'ft/min'; break;
     case 'spot': rows = t.rows.map((r) => ({ at: `flaps ${r.vents > 0 ? 'open' : 'shut'}`, x: r.vents, trial: r.rate, sim: excess(fresh(), t.lb, r.ft, r.mph * MPH, r.vents) / FT * 60 })); unitName = 'ft/min'; break;
     case 'level': rows = (t as LevelTrial).rows.map(([ft, mph]) => ({ at: `${ft} ft`, x: ft, trial: mph, sim: topSpeed(fresh(), t.lb, ft, mph * MPH, 240, t.vents) / MPH })); unitName = 'mph'; break;
-    case 'roll': rows = t.rows.map(([mph, rate]) => ({ at: `${mph} mph`, x: mph, trial: rate, sim: roll(fresh(), t.ft * FT, mph * MPH) * 57.2958 })); unitName = 'deg/s'; break;
+    case 'roll': rows = t.rows.map(([mph, rate]) => ({ at: `${mph} mph`, x: mph, trial: rate, sim: (t.steady ? (roll(fresh(), t.ft * FT, mph * MPH, 1, true) + roll(fresh(), t.ft * FT, mph * MPH, -1, true)) / 2 : roll(fresh(), t.ft * FT, mph * MPH)) * 57.2958 })); unitName = 'deg/s'; break;
     case 'lift': { const at = tunnel(fresh(), t.ft, t.area); let best = 0; for (let a = 6; a < 24; a += 0.25) best = Math.max(best, at(a / 57.2958, t.mph * MPH).cl); rows = [{ at: `${t.mph} mph`, x: t.mph, trial: t.value, sim: best }]; break; }
     case 'wave': { const at = tunnel(fresh(), 20000, t.area), a = 316, low = trimTo(at, t.cl, 0.3 * a); rows = t.rows.map(([M, ratio]) => ({ at: `Mach ${M}`, x: M, trial: ratio, sim: trimTo(at, t.cl, M * a).cd / low.cd })); break; }
     case 'drag': { const at = tunnel(fresh(), 6000, t.area); rows = [{ at: 'low speed', x: 0, trial: t.value, sim: trimTo(at, 0, 90).cd * t.area / FT / FT }]; unitName = 'sq ft'; break; }
