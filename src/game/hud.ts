@@ -8,12 +8,14 @@ import { fullPower } from './advice';
 import type { Table } from './range';
 
 export interface Tag { m: Machine; friend: boolean; name: string }
-export interface Frame { me: Machine; eye: V3; /** in the cockpit, where the sight shows where the nose points */ inside?: boolean; aim: V3 | null; stick: [number, number] | null; tags: Tag[]; notes: string[]; flaps: string; miles: boolean; banner?: [string, string]; status: string; ground: number; ahead: number; limit: string; probe: string[] | null; /** the test range: what is measured now, and the best so far */ range?: Table | null; /** a ship, to find the way back to */ ship?: { name: string; at: V3 } | null; harm: { what: string; state: string; bad: boolean }[]; /** the one message in flight */ line: { text: string; bad: boolean } | null; /** how far sight has gone: 0 to 1 */ dark: number; red: number }
+export interface Frame { me: Machine; eye: V3; /** in the cockpit, where the sight shows where the nose points */ inside?: boolean; aim: V3 | null; stick: [number, number] | null; tags: Tag[]; notes: string[]; flaps: string; miles: boolean; banner?: [string, string]; status: string; ground: number; ahead: number; limit: string; probe: string[] | null; /** the test range: what is measured now, and the best so far */ range?: Table | null; /** a ship, to find the way back to */ ship?: { name: string; at: V3 } | null; harm: { what: string; state: string; bad: boolean }[]; /** what to press for left and right rudder, when keeping straight is up to the player */ feet?: [string, string] | null; /** the one message in flight */ line: { text: string; bad: boolean } | null; /** how far sight has gone: 0 to 1 */ dark: number; red: number }
 const amber = '#ffcf6b', white = '#f2f4ee', red = '#ff6a55';
 export class Hud {
   private g: CanvasRenderingContext2D; private w = 0; private h = 0; private slow = document.createElement('canvas'); private sg = this.slow.getContext('2d')!; private at = -1; private R = new Float64Array(9);
   /** the energy arrow, evened out over about half a second so that it does not twitch */
   private gain = 0; private of: Machine | null = null;
+  /** the slip bead, as far behind as the gauge in a cockpit; when it was last moved; whether it is asking for rudder */
+  private bead = 0; private beadAt = 0; private asks = false; private rides: Machine | null = null;
   constructor(readonly canvas: HTMLCanvasElement) { this.g = canvas.getContext('2d')!; }
   size(w: number, h: number, ratio: number) { this.canvas.width = w * ratio; this.canvas.height = h * ratio; this.g.setTransform(ratio, 0, 0, ratio, 0, 0); this.w = w; this.h = h; this.slow.width = 330 * ratio; this.slow.height = h * ratio; this.sg.setTransform(ratio, 0, 0, ratio, 0, 0); this.at = -1; }
   clear() { this.g.clearRect(0, 0, this.w, this.h); }
@@ -28,7 +30,8 @@ export class Hud {
     if (f.line) this.text(f.line.text, W / 2, H * 0.82, f.line.bad ? amber : white, 15, 'center');
     if (f.probe) f.probe.forEach((t, i) => this.text(t, W - 24, H - 230 - (f.probe!.length - i) * 18, amber, 13, 'right'));
     if (f.range) this.range(f.range, W - 24, 214);
-    if (f.status) this.text(f.status, W / 2, H - 28, amber, 15, 'center');
+    if (f.status) this.text(f.status, W / 2, f.inside ? 76 : H - 28, amber, 15, 'center'); // from the seat the dials are down there
+    if (flyer && m.awake && !m.brainless && !m.touching && m.speed > 20) this.slip(m, f.feet ?? null, W / 2, 34);
     f.notes.forEach((n, i) => this.text(n, W - 24, 34 + i * 22, white, 14, 'right'));
     // tags: everything here is placed for the moment that is drawn, a little after the last tick
     const on = f.ahead, me = [m.pos[0] + m.vel[0] * on, m.pos[1] + m.vel[1] * on, m.pos[2] + m.vel[2] * on];
@@ -83,6 +86,18 @@ export class Hud {
   private energy(x: number, y: number) {
     const e = this.gain, size = Math.min(1, Math.abs(e) / 45); if (Math.abs(e) < 1.5) return; const g = this.sg, way = e > 0 ? -1 : 1, long = 5 + 13 * size, tail = y - way * long / 2, tip = y + way * long / 2;
     g.lineCap = 'round'; g.lineJoin = 'round'; for (const [ink, wide] of [['rgba(12,18,24,.6)', 5], [e > 0 ? '#a9d6b0' : amber, 2]] as const) { g.strokeStyle = ink; g.lineWidth = wide; g.beginPath(); g.moveTo(x, tail); g.lineTo(x, tip); g.moveTo(x - 4, tip - way * 4); g.lineTo(x, tip); g.lineTo(x + 4, tip - way * 4); g.stroke(); }
+  }
+  /**
+   * A bead on a short line: it rolls to the side the aircraft is sliding towards, as the ball of a slip gauge does, and that is the foot to press. While that is worth doing it turns amber and says which.
+   * From one end to the other is 6 degrees of lean each way. Asking starts at 1.25 degrees and stops at 0.75: a Spitfire at full throttle with nobody on the rudder leans 1.5 to 2.
+   */
+  private slip(m: Machine, feet: [string, string] | null, x: number, y: number) {
+    const g = this.g, now = performance.now(), dt = (now - this.beadAt) / 1000; this.beadAt = now; if (this.rides !== m || dt > 0.5) { this.rides = m; this.bead = m.lean; } else this.bead += (m.lean - this.bead) * (1 - Math.exp(-dt / 0.25));
+    const lean = this.bead * 57.3, loose = Math.abs(m.load[1]) < 0.5, half = 48, at = x + Math.max(-1, Math.min(1, lean / 6)) * half; this.asks = !loose && Math.abs(lean) > (this.asks ? 0.75 : 1.25);
+    const ask = this.asks && !!feet; g.lineCap = 'round'; g.globalAlpha = loose ? 0.45 : ask ? 1 : 0.8; // next to no weight on it: it says little
+    for (const [ink, wide] of [['rgba(12,18,24,.6)', 5], [white, 1.5]] as const) { g.strokeStyle = ink; g.lineWidth = wide; g.beginPath(); g.moveTo(x - half, y); g.lineTo(x + half, y); for (const s of [-1, 1]) { g.moveTo(x + s * 8, y - 7); g.lineTo(x + s * 8, y + 7); } g.stroke(); }
+    g.fillStyle = ask ? amber : white; g.strokeStyle = 'rgba(12,18,24,.75)'; g.lineWidth = 2; g.beginPath(); g.arc(at, y, 5.5, 0, 7); g.fill(); g.stroke();
+    if (ask) this.text(feet![lean > 0 ? 1 : 0], x + Math.sign(lean) * (half + 22), y + 6, amber, 17, 'center'); g.globalAlpha = 1;
   }
   /** Plan view of the machine, straight from its parts: the frame first, then what is inside it. */
   private damage(m: Machine, cx: number, cy: number) {

@@ -411,6 +411,12 @@ export class Machine {
    * It is whatever pushes besides gravity, along the way the machine is going, good to about half a metre a second in a hard turn (the push is one step older than the speed).
    */
   get gain() { const R = this.R, v = this.vel, f = this.load; return f[0] * (R[0] * v[0] + R[3] * v[1] + R[6] * v[2]) + f[1] * (R[1] * v[0] + R[4] * v[1] + R[7] * v[2]) + f[2] * (R[2] * v[0] + R[5] * v[1] + R[8] * v[2]); }
+  /**
+   * Which way, and how far, a weight hung inside it would swing out of its own up and down, radians, to the right above 0: what a slip gauge shows and a seat feels.
+   * It is the sideways force against the one that holds the machine up, so gravity and a clean turn leave it at nothing however steep the bank, and air on its side does not.
+   * With less than 0.3 g either way nothing holds such a weight to its place, so the force is set against 0.3 g there.
+   */
+  get lean() { return Math.atan2(-this.load[2], Math.max(0.3, Math.abs(this.load[1]))); }
   /** Add up every force and moment in body axes about the centre of mass. dt 0 only looks, it changes nothing that lasts. */
   private F: V3 = [0, 0, 0]; private T: V3 = [0, 0, 0]; private vb: V3 = [0, 0, 0];
 
