@@ -111,7 +111,7 @@ What is left after hitting the ground follows from the blow: the speed into the 
 ## Known gaps
 
 - The sim's 109 loses its roll at about 650 km/h indicated and rolls the wrong way above that, because the wing twist figure was fitted to the roll of an F-2 at lower speeds. That looks too early for the real aircraft, and has not been checked against dive tests. AI pilots keep below it.
-- A pilot of skill 0.9 who starts 1,500 m above is shot down half as often as before, but also shoots down fewer in four minutes: about half the fights end undecided. Keeping the height is safe; hitting anything in a fast dive is still hard for him.
+- A pilot of skill 0.9 who starts 1,500 m above is shot down half as often as before, but also shoots down fewer in four minutes: most of those fights end undecided. Keeping the height is safe; hitting anything in a fast dive is still hard for him.
 - From a level head on start a 109 usually loses to a Spitfire flown as well: at 2,000 m ours turns worse and has nothing over it at speed, so there is no pass to make. An average Fw 190 or P-47 pilot still loses more often than not to a better turner. Fights in passes often end undecided, and the way out goes downhill, so a long one ends near the ground.
 - In the high altitude duel a P-47 or Fw 190 flown by the AI still loses more fights than it wins. Knowing what each aircraft can do up there keeps the fight higher, but did not show more wins in 10 fights each.
 - `know.ts` tries each machine for under a second with the engine still picking up, so it takes all of them for slower than they are. It is the same for both sides, and was left alone.
