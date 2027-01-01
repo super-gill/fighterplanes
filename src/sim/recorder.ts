@@ -6,6 +6,7 @@
 import { type Watcher, type Round, type World, RATE } from './world';
 import { Machine, type SimEvent } from './machine';
 import type { Launcher, Part } from './parts';
+import type { Platform, Voyage } from './platform';
 import { Track, type Channel, type Strip } from './track';
 
 export type Plain = string | number | boolean | null | undefined | Plain[] | { [k: string]: Plain };
@@ -14,6 +15,8 @@ export interface Craft { plan: string; about: Record<string, Plain>; parts: stri
 /** Everything known about one flight. Tracks can be read while it is still being written. */
 export interface Flight {
   format: number; rate: number; /** seconds */ length: number; /** it ran out of room before the end */ cut: boolean; about: Record<string, Plain>;
+  /** platforms that were there: they go the same way again from the same start */
+  voyages?: Voyage[];
   crafts: Craft[]; entries: Entry[];
   /** every round: when, whose, from which launcher, which one of its belt, from where and how fast */
   shots: Track;
@@ -45,7 +48,7 @@ export class Recorder implements Watcher {
       parts: new Track([c('t', 1 / RATE), c('who'), c('part'), c('state'), c('sound', 0.05), c('fire', 0.1), c('hole')]),
     };
   }
-  private readonly room: number;
+  private readonly room: number; private around: Platform[] = [];
   get bytes() { const f = this.flight; let n = f.shots.size + f.ends.size + f.parts.size; for (const c of f.crafts) n += c.track.size; for (const k in f.extra) n += f.extra[k].size; return n; }
 
   /** Say what a machine is, for whoever reads this later, and how closely to follow it. Machines nobody has introduced are found by themselves. */
@@ -58,6 +61,7 @@ export class Recorder implements Watcher {
     for (const s of p.stores) on(`store.${s.id}`, s.unitMass < 1 ? 1 : 0.1, () => m.stores[s.id]);
     for (const k of m.supplies) { on(`left.${k.part.id}`, 0.002, () => k.left / k.part.full); on(`out.${k.part.id}`, k.part.full * 1e-5, () => k.out); }
     m.shafts.forEach((s, j) => on(`shaft.${j}`, 0.5, () => s.omega));
+    m.hooks.forEach((h, j) => { on(`hook.${j}`, 0.01, () => h.angle); on(`held.${j}`, 1, () => (h.held && h.on ? h.on.cables.indexOf(h.held) + 100 * Math.max(0, this.around.indexOf(h.on)) : -1)); });
     m.motors.forEach((e, j) => { on(`power.${j}`, 2000, () => e.power); on(`temp.${j}`, 0.5, () => e.temp); on(`wear.${j}`, 0.002, () => e.wear); e.ratings.forEach((r, n) => on(`spent.${j}.${n}`, 1, () => r.spent)); });
     on('strong', 0.01, () => m.strong); on('strain', 0.02, () => m.strain);
     const b = m.body; if (b) { on('sight', 0.01, () => b.sight); on('red', 0.01, () => b.red); on('fresh', 0.02, () => b.fresh); on('asleep', 0.1, () => b.asleep); }
@@ -90,6 +94,7 @@ export class Recorder implements Watcher {
   /** Called at the end of every tick. */
   tick(w: World) {
     const now = this.tick0 = Math.round(w.time * RATE), f = this.flight; if (f.cut) { this.struck.length = 0; return; }
+    if (w.platforms.length) { this.around = w.platforms; f.voyages ??= w.platforms.map((p) => p.voyage); }
     for (const m of w.machines) if (!this.number.has(m)) this.introduce(m);
     const list = w.events; if (this.taken && list[this.taken - 1] !== this.newest) this.taken = 0; // somebody has taken the ones seen before
     for (; this.taken < list.length; this.taken++) this.event(this.newest = list[this.taken], now, w);
