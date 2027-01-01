@@ -21,6 +21,8 @@ export class Chase {
   aim: V3 = [1, 0, 0]; look: V3 = [1, 0, 0]; up: V3 = [0, 1, 0]; fov = 70;
   /** looking around: the mouse turns the view and leaves the aim alone */
   free = false;
+  /** a direction to watch instead of the aim, for a controller: a target, or a side. Afterwards the view comes back as from a look around */
+  gaze: V3 | null = null;
   /** on the way back from a look around */
   private back = false; private since = 1;
   /** seconds since the mouse last moved */
@@ -38,7 +40,7 @@ export class Chase {
   private loose = 0; private aloft = false; private away = 9; private through: [number, number] | null = null;
   /** how the mouse is moving, radians a second, and how briskly on the whole */
   private moved: [number, number] = [0, 0]; private hand: [number, number] = [0, 0]; private brisk = 0;
-  reset(d: V3) { this.aim = unit(d); this.look = unit(d); this.up = unit(sub([0, 1, 0], mul(this.look, this.look[1]))); this.spin = [0, 0, 0]; this.roll = 0; this.back = false; this.loose = 0; this.aloft = false; this.through = null; this.moved = [0, 0]; this.hand = [0, 0]; this.brisk = 0; }
+  reset(d: V3) { this.aim = unit(d); this.look = unit(d); this.up = unit(sub([0, 1, 0], mul(this.look, this.look[1]))); this.spin = [0, 0, 0]; this.roll = 0; this.back = false; this.gaze = null; this.loose = 0; this.aloft = false; this.through = null; this.moved = [0, 0]; this.hand = [0, 0]; this.brisk = 0; }
   /** the nose is being pulled round by hand and takes the aim with it */
   drag(aim: V3) { this.aim = aim; }
   mouse(dx: number, dy: number, gain: number) {
@@ -52,8 +54,16 @@ export class Chase {
     if (off > most) { const side = unit(sub(this.aim, mul(this.look, dot(this.aim, this.look)))); this.aim = unit(add(mul(this.look, Math.cos(most)), mul(side, Math.sin(most)))); }
   }
   private turn(axis: V3, a: number) { this.look = unit(about(this.look, axis, a)); this.up = about(this.up, axis, a); }
+  /** Swing to a direction and stay on it, with the same damped spring as everything else. Something far round is reached along the horizon, not over the top. */
+  private watch(to: V3, h: number) {
+    const far = Math.acos(clamp(dot(this.look, to), -1, 1)); let at = to;
+    if (far > 1.6 && Math.hypot(this.look[0], this.look[2]) > 0.3) { const a = Math.atan2(this.look[2], this.look[0]), by = Math.atan2(to[2], to[0]) - a, d = Math.atan2(Math.sin(by), Math.cos(by)), b = a + Math.sign(d || 1) * Math.min(Math.abs(d), 1.4), y = clamp(to[1], -0.5, 0.5), c = Math.sqrt(1 - y * y); at = [Math.cos(b) * c, y, Math.sin(b) * c]; }
+    const x = cross(this.look, at), l = Math.hypot(...x), a = Math.atan2(l, dot(this.look, at)), g = l > 1e-9 ? Math.min(a, 1.1) / l * FOLLOW * FOLLOW : 0;
+    for (let j = 0; j < 3; j++) this.spin[j] += (x[j] * g - 2 * FOLLOW * this.spin[j]) * h;
+    const w = Math.hypot(...this.spin); if (w > 1e-7) this.turn(mul(this.spin, 1 / w), w * h);
+  }
   step(dt: number, zoom: boolean) {
-    this.still += dt; if (this.free) { this.back = true; this.since = 0; }
+    this.still += dt; if (this.free || this.gaze) { this.back = true; this.since = 0; }
     const parts = Math.max(1, Math.ceil(dt * 120)), h = dt / parts;
     if (!this.free) this.glance = [0, 0];
     for (let j = 0; j < 2; j++) this.hand[j] += (this.moved[j] / Math.max(dt, 1e-4) - this.hand[j]) * (1 - Math.exp(-dt * 12)); this.moved = [0, 0];
@@ -69,7 +79,8 @@ export class Chase {
         this.turn(cross(this.look, this.up), -b * part); this.turn(axis, -a * part); this.glance = [a * (1 - part), b * (1 - part)]; this.spin = [0, 0, 0];
       }
       const before = lean(this.look, this.up), was = this.look;
-      if (this.back && !this.free) {
+      if (this.gaze && !this.free) this.watch(this.gaze, h);
+      else if (this.back && !this.free) {
         // coming back from a look around: one turn, the shortest there is, that ends on the aim and upright, from wherever the view had got to
         this.since += h; const L = level(this.aim), flat = unit(sub([0, 1, 0], mul(this.aim, this.aim[1]))), kept = sub(this.up, mul(this.aim, dot(this.up, this.aim))), up = unit(add(mul(flat, L), mul(kept, 1 - L)));
         const x = between([this.look, this.up], [this.aim, up]), a = Math.hypot(...x), g = a > 1e-9 ? Math.min(a, 1.1) / a * FOLLOW * FOLLOW * smooth(this.since / 0.25) : 0;
