@@ -113,7 +113,10 @@ export interface Supply {
   leak: number; gas?: boolean;
   /** what it runs through; `share` is how much of a hole there opens into it. A branch with a valve can be shut off. `cools` is the part of a motor's heat that branch gets rid of */
   through: { part: string; share?: number; valve?: boolean; cools?: number }[];
-  /** made by a part driven by a motor, per second at rated speed. `direct`: reaches its users even with nothing in store */
+  /**
+   * made by a part driven by a motor, per second at rated speed. `direct`: the store sits beside the line and not in it, so what is made reaches its
+   * users even with nothing in store, or with holes in it
+   */
   made?: { motor: string; by: string; rate: number; direct?: boolean };
   /** used per second when none is being made */
   drain?: number;

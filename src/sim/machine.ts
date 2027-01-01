@@ -322,6 +322,10 @@ export class Machine {
     env.events.push({ type: 'shed', who: this, part: f.part, on: h.hinge.on, pos: this.place(back), vel: this.motion(back) });
   }
 
+  /** Whether something is making it now. */
+  private making(k: SupplyState) { const m = k.made; return !!m && (m.by < 0 || !this.dead[m.by]) && (m.motor < 0 || this.motors[m.motor].running); }
+  /** Whether it gets to what it works: out of the store, or straight from what makes it, however empty or broken the store is. */
+  reaches(k: SupplyState) { return k.left / k.part.full > k.part.least || (!!k.part.made?.direct && this.making(k)); }
   /** What runs out, what is made again and what burns. Thirty times a second is plenty. */
   private tend(h: number, env: Surroundings) {
     const cut = this.inputs.cut > 0.5; let fed = 0;
@@ -336,11 +340,11 @@ export class Machine {
         area += (this.gone[t.i] ? 2000 : hole) * t.share * Math.min(1, above * 20);
       }
       let left = p.store ? this.stores[p.store] : k.left; const was = left;
-      k.out = left > 0 ? area * p.leak * (p.gas ? left / p.full : 1) : 0; left -= k.out * h;
-      const m = k.made, making = !!m && (m.by < 0 || !this.dead[m.by]) && (m.motor < 0 || this.motors[m.motor].running);
-      if (making && left < p.full) left = Math.min(p.full, left + p.made!.rate * h); else if (!making && p.drain) left -= p.drain * h;
+      const making = this.making(k), most = making && left < p.full ? Math.min(p.full, left + p.made!.rate * h) : left;
+      k.out = left > 0 || making ? Math.min(area * p.leak * (p.gas ? left / p.full : 1), most / h) : 0; left = most - k.out * h; // no more runs out than there is
+      if (!making && p.drain) left -= p.drain * h;
       left = Math.max(0, left); if (left !== was) { if (p.store) this.stores[p.store] = left; else k.left = left; } k.left = left;
-      k.on = left / p.full > p.least || (making && !!p.made!.direct && area === 0);
+      k.on = this.reaches(k);
       if (p.vital && !this.dead[k.vital] && left / p.full < p.vital.below) this.lose(k.vital, env);
       if (p.burns) fed += k.out;
     }

@@ -88,6 +88,8 @@ Water counts as soft ground. An airscrew that touches the ground does not break 
 | Flaps | by air | wound by hand | electric, stay where they are without current | published |
 | Elevator | cables | rods | rods | estimated |
 
+The battery sits beside the electric line, not in it. With the battery shot out a running generator goes on working everything; with the generator shot out the battery does, until it is empty (times are estimates). Only without both, or with the battery gone and the engine stopped, is the current lost. The US Army's P-38 handbook says so of its battery switch: it "cuts out the battery, leaving the rest of the system operating on the generator(s)" (published, but another aircraft); the 109 K-4 has separate breakers for battery and generator (quoted from its DCS manual), and the P-47 a battery switch apart from the generator's. The Spitfire and the Fw 190 are taken to be alike; that has not been checked in their own handbooks. Not modelled: a smashed battery that shorts the line, wires being cut, and a generator turning too slowly to give its voltage.
+
 Pump, generator, battery, bottles and ammunition boxes are parts of their own, placed to within 10 or 20 cm from drawings and descriptions.
 
 The Fw 190's 14 cylinders are parts of their own. Each one shot out costs its share of the power and lets oil go, and the engine runs on with the rest: three gone leaves 79% and about 15 minutes of oil. Everything electric stops with the battery and generator; the wheels then fall by their own weight.
@@ -176,4 +178,5 @@ Gun jams from hits, tyres, radio, oxygen, trim, icing, the drop tank, separate c
 - 109 spar and skin, radiator valves, oil tank, cooling losses, cartridge data: il2sturmovik forum topics 32748, 25340, 70201, 73423, 36384.
 - .303 proof tests: British Military Small Arms Ammo. MG 131, 20x82 mm, Hispano HS.404: Wikipedia.
 - Focke-Wulf's handbook for the Fw 190 A-5 and A-6, D.(Luft)T.2190, and load sheet: wwiiaircraftperformance.org/fw190 (construction, tanks, electrics).
+- Pilot's Flight Operating Instructions for the P-38H, J, L and F-5B: airwar.ru/other/bibl/p-38pilot.pdf (what runs on the generator with the battery cut out).
 - War Thunder's pages for the Spitfire LF Mk IX, Bf 109 G-6 and Fw 190 A-5.
