@@ -51,7 +51,7 @@ const view = new View($<HTMLCanvasElement>('gl')), hud = new Hud($<HTMLCanvasEle
 /** what the enemy flies: an id from the list, or nothing for one of each in turn */
 let foe = '';
 let craft: (typeof CRAFT)[number] = CRAFT[0], scene: (typeof SCENES)[number] = SCENES[0], preset = 0, playing = false, miles = false, full = false;
-let w: World, me: Machine, hands: Instructor, pilots: Pilot[] = [], seat: Pilot, thumbs: Thumbs, names = new Map<Machine, Tag>(), flap = 0, stick: [number, number] = [0, 0], notes: { t: number; s: string }[] = [], tick = 0, over = 0, banner: [string, string] | undefined, lastHit = new Map<Machine, Machine>(), downed = new Set<Machine>(), nearView = false, fade = 0, cause = '', bump = 0, trail: V3 | null = null, stall = 0, probing = false;
+let w: World, me: Machine, hands: Instructor, pilots: Pilot[] = [], seat: Pilot, names = new Map<Machine, Tag>(), flap = 0, stick: [number, number] = [0, 0], notes: { t: number; s: string }[] = [], tick = 0, over = 0, banner: [string, string] | undefined, lastHit = new Map<Machine, Machine>(), downed = new Set<Machine>(), nearView = false, fade = 0, cause = '', bump = 0, trail: V3 | null = null, stall = 0, probing = false;
 /** the flights since the page was opened, newest first: one that went wrong is still there after starting again */
 let diary: Diary, flights: Flight[] = [], marks = 0, shown = 0, remark = false;
 /** the moment now, between ticks, on the clock of the sim */
@@ -63,7 +63,7 @@ const advice = new Advice(), pace = new Pace(), rawKeys = { pitch: 0, roll: 0, y
 const held = new Set<string>();
 /** the controller: its buttons go through the same list of actions as the keys, and its sticks are read in `padded` */
 const pad = new Pad((code) => { if (playing) { diary.key(instant(), code, true); act[code]?.(); } else atRest[code]?.(); }, (code) => { if (playing) diary.key(instant(), code, false); });
-const lookout = new Lookout(), gamepads = () => { try { return navigator.getGamepads?.() ?? []; } catch { return []; } };
+let thumbs: Thumbs; const lookout = new Lookout(), gamepads = () => { try { return navigator.getGamepads?.() ?? []; } catch { return []; } };
 try { const s = JSON.parse(localStorage.getItem('fighterplanes') ?? '{}'); preset = s.preset ? 1 : 0; miles = !!s.miles; pad.push = !!s.push; pad.shakes = s.shakes !== false; if (s.gain) $<HTMLInputElement>('gain').value = s.gain; if (s.skill) $<HTMLInputElement>('skill').value = s.skill; } catch { /* first visit, or storage is off */ }
 const save = () => { try { localStorage.setItem('fighterplanes', JSON.stringify({ preset, miles, push: pad.push, shakes: pad.shakes, gain: $<HTMLInputElement>('gain').value, skill: $<HTMLInputElement>('skill').value })); } catch { /* not kept */ } };
 const note = (s: string) => { notes.unshift({ t: 7, s }); notes.length = Math.min(notes.length, 7); };
