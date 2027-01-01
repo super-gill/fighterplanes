@@ -9,7 +9,7 @@ export class Sound {
   /** whether the player can hear it: if not, the screen has to say it */
   get heard() { return this.on && this.c?.state === 'running'; }
   /** silence while the game is paused. `start` goes on from there */
-  stop() { if (this.c instanceof AudioContext) void this.c.suspend(); }
+  stop() { this.hush(); if (this.c instanceof AudioContext) void this.c.suspend(); }
   /** `into`: something else to play into, for checks */
   start(into?: BaseAudioContext) {
     if (this.c) { if (this.c instanceof AudioContext) void this.c.resume(); return; } const c = this.c = into ?? new AudioContext(); this.out = c.createGain(); this.out.gain.value = 0.5; this.out.connect(c.destination);
@@ -31,6 +31,12 @@ export class Sound {
     if (!cue.creak || !on) { this.groan = Math.max(0, this.groan - dt * 2.2); return; }
     if ((this.groan -= dt * (2.2 + 6 * cue.creak)) <= 0) { this.groan = 0.6 + 0.8 * Math.random(); this.play(this.creaks, CREAK * (0.65 + 0.7 * cue.creak)); if (Math.random() < cue.creak * 1.5 - 0.3) this.play(this.cracks, CREAK * (0.7 + 0.7 * cue.creak)); }
   }
+  /** A word or two from somebody on the ground, in the browser's own voice; it cuts off what was being said before. */
+  say(words: string) {
+    if (!this.on || typeof speechSynthesis === 'undefined') return; const u = new SpeechSynthesisUtterance(words), all = speechSynthesis.getVoices().filter((v) => v.lang.startsWith('en') && v.localService);
+    u.voice = all.find((v) => v.lang === 'en-GB') ?? all[0] ?? null; u.lang = 'en-GB'; u.rate = 1.25; u.volume = 1; speechSynthesis.cancel(); speechSynthesis.speak(u);
+  }
+  hush() { if (typeof speechSynthesis !== 'undefined') speechSynthesis.cancel(); }
   private play(from: AudioBuffer[], vol: number) { const c = this.c!, b = c.createBufferSource(), g = c.createGain(); b.buffer = from[Math.floor(Math.random() * from.length)]; b.playbackRate.value = 0.85 + 0.3 * Math.random(); g.gain.value = vol * (0.8 + 0.2 * Math.random()); b.connect(g).connect(this.out); b.start(); }
   bang(vol: number, tone: number, len: number) { const c = this.c; if (!c || !this.on) return; const b = c.createBufferSource(), g = c.createGain(), f = c.createBiquadFilter(), t = c.currentTime; b.buffer = this.noise; f.type = 'lowpass'; f.frequency.value = tone; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + len); b.connect(f).connect(g).connect(this.out); b.start(t, Math.random() * 0.8, len + 0.02); }
 }

@@ -146,7 +146,7 @@ export function fw190(fuel = 0.6): Blueprint {
         cannon('MG FF', s, [0.72, -0.22, s * 2.45], { at: [0.1, -0.22, s * 2.45], size: [1.2, 0.15, 0.15] }, { mass: 49, rate: 9, speed: 585, store: '20 mm drum', box: '20 mm drum box', strip: 4 }),
         { kind: 'launcher' as const, id: `MG 17 ${tag(s)}`, at: [0.9, 0.66, s * 0.1] as V3, mass: 15, hp: 12, stays: true, zone: { at: [0.3, 0.6, s * 0.1] as V3, size: [0.9, 0.1, 0.08] as V3 }, by: ['current'], box: `7.92 mm box ${tag(s)}`, trigger: 'guns', store: '7.92 mm', speed: 755, rate: 18, dir: [1, 0.006, 0] as V3, scatter: 0.0014, belt: belt17 }]),
       ...([1, -1] as const).map((s) => ({ kind: 'contact' as const, id: `wheel ${tag(s)}`, at: [0.66, -2.12, s * 1.75] as V3, k: 145000, c: 11000, travel: 0.25, grip: 0.75, roll: 0.025,
-        brake: { on: `brake ${tag(s)}`, grip: 0.4 }, out: 'gear', hp: 70, limit: 110000, breaks: [`wheel ${tag(s)}`, `wing ${tag(s)}3`] })),
+        brake: { on: `brake ${tag(s)}`, grip: 0.4 }, out: 'gear', hp: 70, limit: 110000, breaks: [`wheel ${tag(s)}`] })),
       // swings freely, and is locked by holding the stick back (published, US report EB-104 on a captured one); how far back is an estimate
       { kind: 'contact', id: 'tail wheel', parent: 'rear body', at: [-5.77, -0.66, 0], k: 60000, c: 3600, travel: 0.2, grip: 0.7, roll: 0.03, castor: true, pinned: { on: 'elevator', beyond: 0.4 }, limit: 55000, breaks: ['rear body'] },
       { kind: 'contact', id: 'nose skid', at: [2.3, -0.8, 0], k: 200000, c: 11000, travel: 0.2, grip: 0.5, limit: 90000, breaks: ['airscrew', 'engine', 'pilot'] },

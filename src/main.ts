@@ -66,7 +66,7 @@ const after = new After(view, hud, (n, parts) => { const c = CRAFT.find((k) => k
 /** the test range: where it starts, what is being measured, and the best of each aircraft at each height since the page was opened */
 let high = 2000, brisk = 400, range: Range | null = null; const bests = new Map<number, Map<string, Best>>();
 /** the ship, if there is one, the weather round it, and how long the brakes have been held at full throttle: they are let go after a second of it */
-let ship: Platform | null = null, sea = 1, chocks = 0, told = '', toldFor = 0;
+let ship: Platform | null = null, sea = 1, chocks = 0, told = '', toldFor = 0, toldAt = 9, spoken = '', inbound = false;
 const advice = new Advice(), pace = new Pace(), rawKeys = { pitch: 0, roll: 0, yaw: 0 };
 const held = new Set<string>();
 try { const s = JSON.parse(localStorage.getItem('fighterplanes') ?? '{}'); preset = s.preset ? 1 : 0; miles = !!s.miles; if (s.gain) $<HTMLInputElement>('gain').value = s.gain; if (s.skill) $<HTMLInputElement>('skill').value = s.skill; } catch { /* first visit, or storage is off */ }
@@ -82,7 +82,7 @@ function setUp() {
     w.machines.push(m); names.set(m, { m, friend: s === side, name }); return m;
   };
   const mine = scene.range ? { ...scene.mine, high, fast: speeds(high).find((k) => k.ias === brisk)!.fast } : scene.mine;
-  ship = scene.ship ? sail(w, essex, SEAS[sea], seed) : null; chocks = 0; told = '';
+  ship = scene.ship ? sail(w, essex, SEAS[sea], seed) : null; chocks = 0; told = spoken = ''; inbound = false;
   if (ship) {
     const make = carrier(craft), on = scene.ship === 'deck' || wheels, s = on ? spot(ship, make(), 50) : null, c = astern(ship, 1100, 158, -60 /* to port, or the nose hides her */), fast = INBOUND[craft.id] ?? 45;
     me = s ? new Machine(make(), s.pos, s.q, s.vel) : new Machine(make(), c.pos, attitude(c.heading, 0), [fast + 1.27 * w.breeze[0], -3.5, 0]); me.vary(w.random); w.machines.push(me); names.set(me, { m: me, friend: true, name: 'You' });
@@ -180,7 +180,15 @@ function aboard(dt: number) {
   if (h?.held) return v > 1.5 ? 'In the wire' : 'Stopped. H lets go of the wire, R to go again';
   if (on && chocks > 0) return craft.id === 'p47' ? `Too heavy to take off in this much deck: the real ones were catapulted. ${up} to try` : `Hold ${up}: the brakes are let go at full throttle`;
   if (on && v > 1 && me.inputs.throttle > 0.5) return 'Circle just above the horizon, straight ahead';
-  const c = call(me, s, hands.touch.most, 1.9, down), text = c && told.includes('WAVE OFF') ? told /* and he does not change his mind about it */ : c?.text ?? ''; toldFor -= dt; if (text !== told && (toldFor <= 0 || c?.bad || text.includes('CUT'))) { told = text; toldFor = 1; } return told;
+  const c = call(me, s, hands.touch.most, 1.9, down), q = s.local(me.pos), past = q[0] > s.cables[s.cables.length - 1].plan.a[0] && q[0] < 400 && inbound;
+  let text = c?.text ?? '', word = c?.word ?? '', bad = !!c?.bad; if (c) inbound = true; else if (q[0] > 400 || q[0] < -1700) inbound = false;
+  if (c && told.includes('WAVE OFF')) { text = told; word = 'Wave off!'; bad = true; } // he does not change his mind about it
+  if (!c && past) { text = 'Missed the wires. Full throttle and go round'; word = 'Missed. Go round!'; bad = true; }
+  toldFor -= dt; toldAt += dt; const cut = word === 'Cut!';
+  if (text !== told && (toldFor <= 0 || bad || cut)) { told = text; toldFor = 1; if (text) diary.called(text); }
+  // spoken when it changes, and again every few seconds while something is wrong. Not chattering: a second and a half between two words, unless it is urgent
+  if (word && text === told && (word !== spoken ? toldAt > (bad || cut ? 0.7 : 1.5) : toldAt > (bad ? 2.5 : word === 'Good' || cut ? Infinity : 4))) { sound.say(word); spoken = word; toldAt = 0; }
+  if (!text) spoken = ''; return told;
 }
 
 /** F3: what to read out when something feels wrong. */
@@ -194,7 +202,7 @@ const act: Record<string, () => void> = {
   KeyH: () => { if (!me.hooks.length) { note('No hook on this aircraft'); return; } me.inputs.arrester = me.inputs.arrester > 0.5 ? 0 : 1; note(me.inputs.arrester ? 'Hook down' : 'Hook up'); }, KeyF: () => { flap = (flap + 1) % craft.flaps.length; }, KeyG: () => { me.inputs.gear = me.inputs.gear > 0.5 ? 0 : 1; }, KeyI: () => { me.inputs.ignition = me.inputs.ignition > 0.5 ? 0 : 1; note(me.inputs.ignition ? 'Engine on' : 'Engine off'); },
   KeyJ: () => { pause(); after.open(flights); }, F8: () => { diary.mark('bookmark', { n: ++marks }); note(`Marked this moment (${marks}). J shows it afterwards`); },
   F3: () => { probing = !probing; }, KeyX: () => { me.inputs.cut = me.inputs.cut > 0.5 ? 0 : 1; if (!me.supplies.some((k) => k.through.some((t) => t.valve))) note('No radiator valves on this aircraft'); else note(me.inputs.cut ? 'Valves of leaking radiators shut' : 'Radiator valves open'); }, KeyV: () => { nearView = !nearView; }, KeyU: () => { miles = !miles; save(); }, KeyR: () => { setUp(); enlist(); }, KeyT: () => { full = !full; stick = [0, 0]; hands.reset(); if (!full) chase.reset(nose(me)); },
-  KeyK: () => { preset = 1 - preset; save(); list(); note(`Keys: ${PRESETS[preset].name}`); }, KeyM: () => { sound.on = !sound.on; },
+  KeyK: () => { preset = 1 - preset; save(); list(); note(`Keys: ${PRESETS[preset].name}`); }, KeyM: () => { sound.on = !sound.on; if (!sound.on) sound.hush(); },
 };
 // J works everywhere: after a fight people are as likely to be paused or on the menu as in the air. Pressed again it goes back a step
 addEventListener('keydown', (e) => { if (playing || e.code !== 'KeyJ' || e.repeat || e.target instanceof HTMLSelectElement) return; e.preventDefault(); if (after.on) after.leave(); else after.open(flights); });

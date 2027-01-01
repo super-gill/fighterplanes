@@ -8,6 +8,7 @@ import { Replay } from '../src/sim/replay';
 import { attitude, dot, len, sub, type V3 } from '../src/sim/math';
 import type { Blueprint } from '../src/sim/parts';
 import { land } from '../src/game/land';
+import { load, save } from '../src/game/keep';
 import { sail } from '../src/game/seas';
 import { essex } from '../src/vehicles/essex';
 import { hooked, SEAFIRE } from '../src/vehicles/hook';
@@ -44,8 +45,16 @@ for (const [name, make, ias] of ALL) {
   const l = SEAS.flatMap((s) => [ALL[0], ALL[1], ALL[2]].map(([, make, ias]) => { const said: string[] = []; let most = 0; const r = come(make(0.4), s, ias + 1, { high: 130, sink: 3.6, each: (m, ship) => { most ||= new Instructor(m).touch.most; said.push(call(m, ship, most, 1.9, 'x')?.text ?? ''); } }); return { r, off: said.some((t) => t.includes('WAVE')), cut: said.some((t) => t.includes('CUT')) }; }));
   say(l.every((k) => k.r.caught && k.cut && !k.off), `the batsman: of ${l.length} sound approaches in three seas ${l.filter((k) => k.cut).length} are told to cut, ${l.filter((k) => k.off).length} waved off and ${l.filter((k) => k.r.caught).length} caught, coming down at up to ${Math.max(...l.map((k) => k.r.sink)).toFixed(1)} m/s`);
 }
+// and a bad one is called: too steep with the throttle shut is told so in time, and is not told to cut but sent round again. Jason's first landing, 1 January 2027, ended like that
+{
+  const w = new World(land, 1), ship = sail(w, essex, calm, 1), m = new Machine(hooked(spitfire(0.4), SEAFIRE), ship.place([-85 - 250, DECK.top + 1.9 + 36, 0]), attitude(0), [ship.vel[0] + 26, -5.6, 0]); for (const k of ['gear', 'flaps', 'arrester']) m.preset(k, 1); const at: [number, string][] = [];
+  for (let d = 250; d > 15; d -= 2) { m.pos = ship.place([-85 - d, DECK.top + 1.9 + Math.max(0.5, 36 - (250 - d) * 5.6 / 26), 0]); at.push([d, call(m, ship, 0.21, 1.9, 'x')?.word ?? '']); } const sinks = at.find((k) => k[1].startsWith('Sinking')), off = at.find((k) => k[1].startsWith('Wave')), cut = at.some((k) => k[1].startsWith('Cut'));
+  say(!!sinks && sinks[0] > 150 && !!off && off[0] > 46 && !cut, `coming down at 5.6 m/s he calls the sinking ${sinks?.[0]} m out, waves off ${off?.[0]} m out and ${cut ? 'says' : 'never says'} cut`);
+}
 { const r = come(hooked(spitfire(0.4), SEAFIRE), calm, 40, { hook: false, secs: 50 }); say(!r.caught && r.ship.cables.every((c) => c.out === 0), 'with the hook up it rolls over every wire'); }
 { const r = come(hooked(spitfire(0.4), 15000), calm, 40, {}); say(r.caught !== '' && r.events.some((e) => e.includes('arrester hook')) || r.run > 35, `with a hook good for a third of that the gear is set softer, and it ${r.events.some((e) => e.includes('arrester hook')) ? 'tears out' : `takes ${r.run.toFixed(0)} m`}`); }
+// a landing that breaks the legs off leaves the wing as strong as it was: at the force that breaks a leg, the wing's root carries a fifth of what it can
+for (const [name, make] of ALL) { const w = new World(land, 1), ship = sail(w, essex, calm, 1), m = new Machine(make(0.4), ship.place([0, DECK.top + 2.6, 0]), attitude(0, 0.1), [ship.vel[0] + 20, -7, 0]); m.preset('gear', 1); w.machines.push(m); for (let i = 0; i < RATE; i++) w.step(); const off = m.plan.parts.some((p, i) => p.id === 'wheel L' && m.gone[i]); say(off && m.strong > 0.99, `${name}: dropped on deck at 7 m/s ${off ? 'breaks its legs' : 'keeps its legs'}, and its wings keep ${(m.strong * 100).toFixed(0)}% of their strength`); }
 // 4. taking off
 for (const [name, make] of ALL) { const r = [calm, fresh, rough].map((s) => go(make(0.6), s, 50, { flaps: name === 'Spitfire' ? 0 : 0.25 })), low = Math.min(...r.map((k) => k.low - DECK.top)); say(r.every((k) => k.drift < 0.3) && (name === 'P-47' ? low < -5 : low > -8 && r.every((k) => k.m.awake && k.m.pos[1] > 60)), `${name}: waits on deck, creeping ${(Math.max(...r.map((k) => k.drift)) * 100).toFixed(0)} cm in 5 s, then ${name === 'P-47' ? 'drops into the sea off the end: the real ones were catapulted' : `is away after ${r.map((k) => k.off.toFixed(0)).join(', ')} m, its middle never lower than ${low.toFixed(1)} m above the deck`}`); }
 // 5. other things on it: a truck, parked, driven from end to end, and with a hook of its own
@@ -68,8 +77,8 @@ for (const [name, make] of ALL) { const r = [calm, fresh, rough].map((s) => go(m
 // 8. a recording has all of it
 {
   const w = new World(land, 1), ship = sail(w, essex, fresh, 1), at: V3 = [-118, DECK.top + 1.3, 0], m = new Machine(hooked(spitfire(0.4), SEAFIRE), ship.place(at), attitude(0, 0.16), [ship.vel[0] + 20, 0, 0]), rec = new Recorder(); w.watcher = rec; rec.introduce(m, { you: true, side: 0 }, 4); w.machines.push(m); m.running(0.3, 85); for (const k of ['gear', 'arrester']) m.preset(k, 1); for (let i = 0; i < 5 * RATE; i++) w.step();
-  const f = unpack(pack(rec.flight)), r = new Replay(JSON.parse(JSON.stringify(f.voyages)) && f, land, () => hooked(spitfire(0.4), SEAFIRE)); r.go(w.time); const k = r.world.machines[0], p = r.world.platforms[0], d = len(sub(p.pos, ship.pos)), held = k.hooks[0].held;
-  say(!!m.hooks[0].held && held?.plan.id === m.hooks[0].held?.plan.id && !!held?.at && len(sub(held.at, m.hooks[0].held!.at!)) < 0.3 && d < 1e-6 && f.entries.some((e) => e.type === 'catch') && dot(k.vel, k.vel) > 0, `played back the ship is where it was and the hook is in ${held?.plan.id}`);
-  const old = structuredClone ? { ...f, voyages: undefined } : f; say(new Replay(old, land, () => hooked(spitfire(0.4), SEAFIRE)).world.platforms.length === 0, 'and a recording from before there were ships still opens');
+  const f = await load(await save(unpack(pack(rec.flight)), [])), r = new Replay(f, land, () => hooked(spitfire(0.4), SEAFIRE)); r.go(w.time); const k = r.world.machines[0], p = r.world.platforms[0], d = len(sub(p.pos, ship.pos)), held = k.hooks[0].held;
+  say(!!m.hooks[0].held && held?.plan.id === m.hooks[0].held?.plan.id && !!held?.at && len(sub(held.at, m.hooks[0].held!.at!)) < 0.3 && d < 1e-6 && f.entries.some((e) => e.type === 'catch') && dot(k.vel, k.vel) > 0, `saved to a file and played back the ship is where it was and the hook is in ${held?.plan.id}`);
+  const old = { ...f, voyages: undefined }; say(new Replay(old, land, () => hooked(spitfire(0.4), SEAFIRE)).world.platforms.length === 0, 'and a recording from before there were ships still opens');
 }
 process.exit(bad ? 1 : 0);
