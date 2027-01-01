@@ -22,7 +22,7 @@ await state('paused with Esc', (p) => p.keyboard.press('Escape'));
 await state('on the menu before any flight', async () => {}, false);
 { // only things that fly are met in the air, whichever aircraft is picked
   const p = await browser.newPage({ viewport: { width: 640, height: 360 } }); await p.goto(page);
-  for (const own of ['spitfire', 'bf109', 'fw190', 'p47']) {
+  for (const own of ['spitfire', 'bf109', 'fw190', 'p47', 'a6m2']) {
     const met = await p.evaluate((own) => { game.pick(own, 'four'); return game.w.machines.map((m) => m.plan.name); }, own);
     say(met.length === 8 && !met.some((n) => /truck/i.test(n)), `four against four in the ${own}: ${[...new Set(met)].join(', ')}`);
   } await p.close();
@@ -30,12 +30,12 @@ await state('on the menu before any flight', async () => {}, false);
 { // every situation starts and flies, in every aircraft, and the range offers its choices only where they mean something
   const p = await browser.newPage({ viewport: { width: 640, height: 360 } }), errors = []; p.on('pageerror', (e) => errors.push(e.message)); await p.goto(page);
   for (const s of ['duel', 'high', 'bounce', 'bounced', 'range', 'free', 'runway']) {
-    const r = await p.evaluate((s) => ['spitfire', 'bf109', 'fw190', 'p47', 'truck'].map((c) => { game.pick(c, s); for (let i = 0; i < 8; i++) game.frame(1 / 30); const l = game.w.machines.map((m) => `${m.pos[1].toFixed(0)}m`); game.pause(); return l.join('/') + (game.range ? '+range' : ''); }), s);
-    say(!errors.length && r.every((k, i) => k.includes('+range') === (s === 'range' && i < 4)), `${s}: ${r.join(', ')}${errors.length ? ` ${errors.join('; ')}` : ''}`);
+    const r = await p.evaluate((s) => ['spitfire', 'bf109', 'fw190', 'p47', 'a6m2', 'truck'].map((c) => { game.pick(c, s); for (let i = 0; i < 8; i++) game.frame(1 / 30); const l = game.w.machines.map((m) => `${m.pos[1].toFixed(0)}m`); game.pause(); return l.join('/') + (game.range ? '+range' : ''); }), s);
+    say(!errors.length && r.every((k, i) => k.includes('+range') === (s === 'range' && i < 5)), `${s}: ${r.join(', ')}${errors.length ? ` ${errors.join('; ')}` : ''}`);
   }
   for (const s of ['deck', 'trap']) { // on the ship: standing on it, or flying towards it, and played back
-    const r = await p.evaluate((s) => ['spitfire', 'bf109', 'fw190', 'p47', 'truck'].map((c) => { game.pick(c, s); for (let i = 0; i < 30; i++) game.frame(1 / 30, 500); const h = game.ship.local(game.me.pos)[1] - 16.15; game.pause(); return `${game.w.machines.length} at ${h.toFixed(0)}m${game.me.hooks.length ? ' with a hook' : ''}`; }), s);
-    say(!errors.length && r.every((k, i) => (s === 'deck' || i === 4) === / at [0-3]m/.test(k) && k.includes('hook') === (i < 4)), `${s}: ${r.join(', ')}${errors.length ? ` ${errors.join('; ')}` : ''}`);
+    const r = await p.evaluate((s) => ['spitfire', 'bf109', 'fw190', 'p47', 'a6m2', 'truck'].map((c) => { game.pick(c, s); for (let i = 0; i < 30; i++) game.frame(1 / 30, 500); const h = game.ship.local(game.me.pos)[1] - 16.15; game.pause(); return `${game.w.machines.length} at ${h.toFixed(0)}m${game.me.hooks.length ? ' with a hook' : ''}`; }), s);
+    say(!errors.length && r.every((k, i) => (s === 'deck' || i === 5) === / at [0-3]m/.test(k) && k.includes('hook') === (i < 5)), `${s}: ${r.join(', ')}${errors.length ? ` ${errors.join('; ')}` : ''}`);
   }
   await p.reload(); const shown = () => p.evaluate(() => !document.getElementById('from').hidden); const before = await shown(); await p.click('#scene button:has-text("Test range")'); const after = await shown();
   await p.selectOption('#fast', '700'); await p.selectOption('#high', '10000'); const got = await p.evaluate(() => [game.me.pos[1], game.me.mach, document.getElementById('fast').value]);
@@ -53,12 +53,12 @@ await state('on the menu before any flight', async () => {}, false);
     pad.axes[1] = 1; go(0.1); dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyS' })); go(0.3); out.keys = !game.pad.on; dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyS' })); pad.axes[1] = 0; go(0.1);
     const track = game.diary.rec.flight.extra.pad; out.kept = track ? track.rows : 0;
     game.pick('p47', 'free'); out.p47 = [fire(4).join(), fire(5).join()];
-    out.air = ['spitfire', 'bf109', 'fw190', 'p47'].map((c) => { // throttle up, a little back when quick enough, wheels up; then a loop
+    out.air = ['spitfire', 'bf109', 'fw190', 'p47', 'a6m2'].map((c) => { // throttle up, a little back when quick enough, wheels up; then a loop
       game.pick(c, 'runway'); const m = game.me, h0 = Math.atan2(m.R[6], m.R[0]); let way = 0, t = 0; pad.axes[3] = -1; for (; t < 70 && m.pos[1] - game.land.height(m.pos[0], m.pos[2]) < 40; t += 0.1) { pad.axes[1] = m.ias > 48 && m.R[3] < 0.15 ? 0.45 : 0; if (m.touching) way = Math.max(way, Math.abs(Math.atan2(m.R[6], m.R[0]) - h0) * 57.3); go(0.1); } pad.axes[3] = pad.axes[1] = 0; const s = !m.gone.some((g) => g) && !game.downed(); tap(1); return [s, +t.toFixed(0), +way.toFixed(0), m.inputs.gear]; });
     out.ground = (() => { game.pick('spitfire', 'runway'); const m = game.me; pad.axes[3] = -1; go(5); const v = m.speed; pad.axes[3] = 1; pad.axes[1] = 1; go(9); pad.axes[3] = pad.axes[1] = 0; return [v, m.speed, m.gone.some((g) => g)]; })(); out.deck = ['spitfire', 'bf109', 'fw190'].map((c) => { // off the carrier, and the hook worked from the touchpad
       game.pick(c, 'deck'); const m = game.me; pad.axes[3] = -1; let low = 99; for (let t = 0; t < 25; t += 0.1) { const past = game.ship.local(m.pos)[0] > 120; pad.axes[1] = past && m.R[3] < 0.14 ? 0.5 : 0; go(0.1); low = Math.min(low, m.pos[1]); } pad.axes[3] = pad.axes[1] = 0; tap(17); return [!game.downed() && m.pos[1] > 25, +low.toFixed(0), m.inputs.arrester]; });
     game.pick('truck', 'free'); press(7); go(3); press(7, false); out.truck = game.me.speed; return out; });
   say(!errors.length && r.found && r.flies && r.list && r.pulls > 4 && r.L1 && r.R1 && r.L1 !== r.R1 && r.still && r.ahead && r.p47[0] && r.p47[0] === r.p47[1] && r.felt > 0 && r.watch > 0.98 && r.zoom < 40 && r.paused && r.on && r.debrief && r.back && r.keys && r.kept > 90, `controller: ${JSON.stringify(r)}${errors.join('; ')}`);
-  say(r.air.every(([whole, t, way, gear]) => whole && t < 69 && way < 12 && !gear) && r.ground[1] < r.ground[0] * 0.6 && !r.ground[2] && r.deck.every(([flies, , hook]) => flies && hook === 1) && r.truck > 3, `controller: takes off in all four (${r.air.map((a) => `${a[1]} s, ${a[2]} degrees off at most`).join('; ')}), and brakes from ${r.ground[0].toFixed(0)} to ${r.ground[1].toFixed(0)} m/s without damage; off the carrier: ${JSON.stringify(r.deck)}`); await p.close();
+  say(r.air.every(([whole, t, way, gear]) => whole && t < 69 && way < 12 && !gear) && r.ground[1] < r.ground[0] * 0.6 && !r.ground[2] && r.deck.every(([flies, , hook]) => flies && hook === 1) && r.truck > 3, `controller: takes off in all five (${r.air.map((a) => `${a[1]} s, ${a[2]} degrees off at most`).join('; ')}), and brakes from ${r.ground[0].toFixed(0)} to ${r.ground[1].toFixed(0)} m/s without damage; off the carrier: ${JSON.stringify(r.deck)}`); await p.close();
 }
 await browser.close(); process.exit(bad ? 1 : 0);

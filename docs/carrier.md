@@ -35,20 +35,23 @@ Wind over the deck is 32 knots in every sea. The air behind the ship is that of 
 
 ## The hook is a stand-in
 
-None of our aircraft flew from carriers. In the carrier situations, and only there, each gets the same bolt-on arm; the aircraft themselves are unchanged. On the Spitfire it has the length and the strength of the Seafire's, 6 ft and 10,500 lb from March 1943 ([armouredcarriers.com](https://www.armouredcarriers.com/)). That is a weak hook, so the gear is set soft for it. On the others it is made to bear 2.5 times the weight, which is an estimate for a stronger one. Its spring, damping and bounce are estimates too.
+Only the A6M2 Zero flew from carriers. It has a hook of its own, 0.7 m long, off a drawing; its strength is the same estimate as below. The others did not. In the carrier situations, and only there, each of them gets the same bolt-on arm; the aircraft themselves are unchanged. On the Spitfire it has the length and the strength of the Seafire's, 6 ft and 10,500 lb from March 1943 ([armouredcarriers.com](https://www.armouredcarriers.com/)). That is a weak hook, so the gear is set soft for it. On the others it is made to bear 2.5 times the weight, which is an estimate for a stronger one. Its spring, damping and bounce are estimates too.
 
-Undercarriages are as they were on land. A hard arrival breaks them, as it did those of Seafires.
+Undercarriages are as they were on land. A hard arrival breaks them, as it did those of Seafires: in the sim a Spitfire's legs go at somewhere between 4.5 and 5.2 m/s (15 to 17 ft/s) straight into the deck. Enthusiasts quote 7 ft/s (2.1 m/s) as what they were designed for and 12 ft/s for the Corsair ([ww2aircraft.net](https://ww2aircraft.net/forum/threads/was-the-seafires-narrow-track-the-issue.54904/)); no document was seen. In trials of the later Seafire F.47 the hardest touchdown was 7.2 ft/s ([warhistory.org](https://warhistory.org/article/griffon-at-sea-seafire-f-454647-part-i)). So ours are more forgiving than the real ones, even allowing for a margin over the design figure. When a leg breaks the wing keeps its strength: the force that breaks a leg bends the wing's root with about a fifth of what the root carries.
+
+## The batsman
+
+He calls by the horizon and by where the aircraft will be in 2.5 s, in words on the screen and in the browser's own voice (M turns it off). He asks for a slope of 1 in 8 towards the ship, which at the usual closing speed is the 600 ft a minute of the F.47 trials. He calls out a sink 1.6 m/s faster than that, and waves off anything over 5 m/s close to the stern. His limits are estimates. What he called is saved with the flight.
 
 ## What comes out
 
 From `checks/carrier.ts`:
 
 - The Spitfire, 109 and 190 leave the deck after 170 to 210 m in all three seas.
+- The Zero is away after 74 to 91 m. Coming in at about 122 km/h it is stopped in 9 to 15 m at 1 to 1.4 g. Its hook is so short that it reaches the deck only with the tail down: faster than about 126 km/h it floats over the wires about half the time.
 - The P-47 cannot take off in the length there is. Real ones that left carriers were catapulted.
-- All four are caught at sensible speeds, in 22 to 33 m, at 1 to 2.5 g.
+- Those four are caught at sensible speeds, in 22 to 33 m, at 1 to 2.5 g.
 - Landing too fast, or with a hook too weak for the speed, tears it out.
-
-The path of the approach and the limits of the batsman's calls are estimates.
 
 ## Left out
 

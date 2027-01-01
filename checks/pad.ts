@@ -13,6 +13,7 @@ import { spitfire } from '../src/vehicles/spitfire';
 import { bf109 } from '../src/vehicles/bf109';
 import { fw190 } from '../src/vehicles/fw190';
 import { p47 } from '../src/vehicles/p47';
+import { a6m2 } from '../src/vehicles/a6m2';
 let bad = 0; const deg = 57.2958, say = (ok: boolean, t: string) => { console.log(`  ${ok ? 'ok ' : 'BAD'} ${t}`); if (!ok) bad++; };
 const hand = (x = 0, y = 0, yaw = 0): Hands => ({ x, y, yaw, lever: 0, raw: [0, 0, 0, 0], l2: 0, r2: 0 });
 { // sticks
@@ -25,7 +26,7 @@ const hand = (x = 0, y = 0, yaw = 0): Hands => ({ x, y, yaw, lever: 0, raw: [0, 
   p.poll(made(still)); const idle = p.on; p.poll(made(still, [7, 17])); p.poll(made(still, [7, 17])); const on = p.on; p.leave(); p.poll(made([0, 1, 0, 0])); const kept = p.on; p.poll(made(still)); p.poll(made([0, 1, 0, 0])); const again = p.on, pull = p.now.y; p.push = true; p.poll(made([0, 1, 0, 0])); const other = p.now.y; p.poll([null, null]); const gone = p.on; p.poll(made(still, [], ''));
   say(!idle && on && !kept && again && !gone && p.strange && log.join() === '+PadR2,+PadTouch,-PadR2,-PadTouch' && pull === 1 && other === -1, `a resting controller changes nothing, a press takes over, keys take back even with the stick held, unplugging lets go: ${log.join(' ')}`);
 }
-const makes = [spitfire, bf109, fw190, p47], bankOf = (m: { R: ArrayLike<number> }) => Math.atan2(-m.R[5], m.R[4]) * deg;
+const makes = [spitfire, bf109, fw190, p47, a6m2], bankOf = (m: { R: ArrayLike<number> }) => Math.atan2(-m.R[5], m.R[4]) * deg;
 for (const make of makes) {
   // the same turn with the key and with the stick
   const g = [0, 0], first = [0, 0]; for (const pad of [0, 1]) {

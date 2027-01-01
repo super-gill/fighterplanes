@@ -15,13 +15,13 @@ import type { Know } from './know';
  * A way out: `go` after him or `run` from him. `high` tips the turn over the top (above 0) or lets it fall (below), as a share of the pull that goes towards him.
  * `hard` is the share of the load the pilot will take; with 0 it is as much as costs no energy.
  */
-export interface Way { run: boolean; /** when running: keep this speed, m/s indicated, rather than climb */ at?: number; high: number; hard: number }
+export interface Way { run: boolean; /** when running: keep this speed, m/s indicated, rather than climb */ at?: number; high: number; hard: number; /** up and out of reach, and wait there above him */ perch?: boolean }
 export const WAYS: readonly Way[] = [
   { run: false, high: 0, hard: 1 }, { run: false, high: 0.7, hard: 1 }, { run: false, high: 2, hard: 1 }, { run: false, high: -0.7, hard: 1 },
   { run: false, high: 0, hard: 0.6 }, { run: false, high: 0.7, hard: 0.6 }, { run: false, high: 2, hard: 0.6 }, { run: false, high: 0, hard: 0 }, { run: false, high: 0.7, hard: 0 }, { run: false, high: -0.7, hard: 0 }, { run: true, high: 0, hard: 0.5 },
 ];
 const DT = 0.5;
-export const weigh = { nose: 2.2, tail: 0.9, energy: 2, energyIn: 300, slow: 0.4, stiff: 1, shot: 2.8, shotAt: 2.1, near: 0.33, nearIn: 1200, late: 1.2, hold: 0.05, after: 0.9, ahead: 12, reach: 400, front: 0.65, patience: 120, safe: 700, gone: 0.35, idle: 1100, down: 0.25 };
+export const weigh = { nose: 2.2, tail: 0.9, energy: 2, energyIn: 300, slow: 0.4, stiff: 1, shot: 2.8, shotAt: 2.1, near: 0.33, nearIn: 1200, late: 1.2, hold: 0.05, after: 0.9, ahead: 12, reach: 400, front: 0.65, patience: 120, safe: 700, gone: 0.35, idle: 1100, down: 0.25, perch: 40, rest: 6, stoop: 400, lost: 0.3, turnback: 1500, unseen: 5 };
 
 /** somebody in the head: place, direction, speed, energy, and which way he pulls */
 interface Ghost { x: number; y: number; z: number; dx: number; dy: number; dz: number; v: number; e: number; px: number; py: number; pz: number }
@@ -49,6 +49,13 @@ export function leaves(k: Know, his: Know) {
   if (his.turn < k.turn * 1.07) return 0; let at = 0, most = 1;
   for (let v = k.level; v < Math.min(k.fast, k.level * 1.35); v += 4) { const more = k.spare(v, 1) - his.spare(v, 1); if (more > most) { most = more; at = v; } }
   return at;
+}
+/**
+ * How much distance a metre of height buys on somebody running away at full power: diving is faster than he is, but drag eats the height the sooner the faster it goes.
+ * At the best speed for it a fighter gets about a metre for a metre, so 1,500 m of height does not catch a Spitfire that is 3 km ahead and knows it.
+ */
+export function gains(k: Know, his: Know) {
+  let best = 0; for (let v = k.climb; v < k.fast; v += 5) if (v > his.level) { const s = k.spare(v, 1); if (s >= -0.5) return 99; best = Math.max(best, (v - his.level) / -s); } return best;
 }
 /** How far off he has to be for us to turn right round, at three quarters of the pull, and meet him nose to nose before he is in range */
 export function comeback(k: Know, m: Machine, most: number, his: number) {

@@ -34,6 +34,8 @@ export class Diary {
   mark(type: string, what: Record<string, Plain | Machine> = {}) { this.rec.mark(type, this.w.time, what); }
   /** the line on the screen, when it changes. Lists, because there were once two lines with reasons */
   said(up: Word | null) { const s = up ? line(up) : ''; if (s === this.words) return; this.words = s; this.mark('screen', { heads: up ? [s] : [], whys: up ? [''] : [], bad: up ? [up.bad] : [] }); }
+  /** what somebody called out to the player */
+  called(text: string) { this.mark('call', { text }); }
   /** Everything that was going on, shown or not, for the debrief: from when to when, and the words for its worst moment. */
   warned(now: Word[]) {
     const t = this.w.time; if (this.rec.flight.cut) return;

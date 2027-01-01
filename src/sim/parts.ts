@@ -167,6 +167,11 @@ export interface Motor extends Common {
   ram: number;
   /** lever position to share of full power, for levers 0 to 1 and beyond */
   lever: readonly (readonly [number, number])[];
+  /**
+   * A lever setting held to less intake pressure than full power, with the power that gives, written as `power` is. A throttle cannot hold what the blower no
+   * longer delivers, so high up it loses little against full power where low down it loses much. Settings above it lie in between, those below are shares of it by `lever`.
+   */
+  eased?: { lever: number; power: readonly (readonly (readonly [number, number])[])[] };
   throttle: string; ignition: string; fuel: string;
   /** `what` is also the name of a supply, if the machine has one: when that runs out the motor goes without */
   feeds?: Feed[]; ratings?: Rating[];
