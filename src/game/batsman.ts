@@ -40,3 +40,5 @@ export function call(m: Machine, ship: Platform, most: number, down: number, off
   if (lean < 0.2) return say('FAST, nose up and less throttle', 'Fast');
   return say('good, keep that', 'Good');
 }
+/** A wave off and a cut are both final: he does not change his mind about either, and whoever has cut has nothing left to go round with. `had` is his last call of this approach. */
+export const settled = (had: Call | null, now: Call | null) => (had && now && /WAVE|CUT/.test(had.text) ? had : now);

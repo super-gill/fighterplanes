@@ -34,7 +34,7 @@ import { MIXES, skilled } from './game/ranks';
 import { SCENES, place } from './game/scenes';
 import { Range, HEIGHTS, speeds, type Best } from './game/range';
 import { SEAS, sail, spot, astern } from './game/seas';
-import { call } from './game/batsman';
+import { call, settled, type Call } from './game/batsman';
 import { essex } from './vehicles/essex';
 import { hooked, SEAFIRE } from './vehicles/hook';
 import type { Platform } from './sim/platform';
@@ -74,7 +74,7 @@ const after = new After(view, hud, (n, parts) => { const c = CRAFT.find((k) => k
 const offered = () => speeds(high, craft.book ? diveLimit(craft.book, high) : undefined);
 let high = 2000, brisk = 400, range: Range | null = null; const bests = new Map<number, Map<string, Best>>();
 /** the ship, if there is one, the weather round it, and how long the brakes have been held at full throttle: they are let go after a second of it */
-let ship: Platform | null = null, sea = 1, chocks = 0, told = '', toldFor = 0, toldAt = 9, spoken = '', inbound = false;
+let ship: Platform | null = null, sea = 1, chocks = 0, told = '', toldFor = 0, toldAt = 9, spoken = '', inbound = false, lastCall: Call | null = null;
 const advice = new Advice(), pace = new Pace(), rawKeys = { pitch: 0, roll: 0, yaw: 0 };
 const held = new Set<string>();
 /** the controller: its buttons go through the same list of actions as the keys, and its sticks are read in thumbs.ts */
@@ -93,7 +93,7 @@ function setUp() {
     w.machines.push(m); names.set(m, { m, friend: s === side, name }); return m;
   };
   const mine = scene.range ? { ...scene.mine, high, fast: (offered().find((k) => k.ias === brisk) ?? offered().pop()!).fast } : scene.mine;
-  ship = scene.ship ? sail(w, essex, SEAS[sea], seed) : null; chocks = 0; told = spoken = ''; inbound = false;
+  ship = scene.ship ? sail(w, essex, SEAS[sea], seed) : null; chocks = 0; told = spoken = ''; inbound = false; lastCall = null;
   if (ship) {
     const make = carrier(craft), on = scene.ship === 'deck' || wheels, s = on ? spot(ship, make(), 50) : null, c = astern(ship, 1100, 158, -60 /* to port, or the nose hides her */), fast = INBOUND[craft.id] ?? 45;
     me = s ? new Machine(make(), s.pos, s.q, s.vel) : new Machine(make(), c.pos, attitude(c.heading, 0), [fast + 1.27 * w.breeze[0], -3.5, 0]); me.vary(w.random); w.machines.push(me); names.set(me, { m: me, friend: true, name: 'You' });
@@ -207,9 +207,8 @@ function aboard(dt: number) {
   if (h?.held) return v > 1.5 ? 'In the wire' : 'Stopped. H lets go of the wire, R to go again';
   if (on && chocks > 0) return craft.id === 'p47' ? `Too heavy to take off in this much deck: the real ones were catapulted. ${up} to try` : `Hold ${up}: the brakes are let go at full throttle`;
   if (on && v > 1 && me.inputs.throttle > 0.5) return 'Circle just above the horizon, straight ahead';
-  const c = call(me, s, hands.touch.most, 1.9, down), q = s.local(me.pos), past = q[0] > s.cables[s.cables.length - 1].plan.a[0] && q[0] < 400 && inbound;
+  const c = lastCall = settled(lastCall, call(me, s, hands.touch.most, 1.9, down)), q = s.local(me.pos), past = q[0] > s.cables[s.cables.length - 1].plan.a[0] && q[0] < 400 && inbound;
   let text = c?.text ?? '', word = c?.word ?? '', bad = !!c?.bad; if (c) inbound = true; else if (q[0] > 400 || q[0] < -1700) inbound = false;
-  if (c && told.includes('WAVE OFF')) { text = told; word = 'Wave off!'; bad = true; } // he does not change his mind about it
   if (!c && past) { text = 'Missed the wires. Full throttle and go round'; word = 'Missed. Go round!'; bad = true; }
   toldFor -= dt; toldAt += dt; const cut = word === 'Cut!';
   if (text !== told && (toldFor <= 0 || bad || cut)) { told = text; toldFor = 1; if (text) diary.called(text); }
