@@ -3,6 +3,7 @@
  *
  * Flying: the left stick is the stick, and there is no aim. That is how most of a fight is flown, eyes on the target. Up to EDGE of its travel the instructor
  * keeps the turn short of the stall; beyond, it is the bare stick, and hauling it all the way back stalls the aircraft as it would the real one.
+ * Only going back counts for that: rolling in a hard turn does not.
  * Aiming, while Square is held: the left stick moves the aim circle and the instructor brings the nose on to it, just as with the mouse. A simulated thumb
  * with human delay stayed closer to a target that way than with the stick direct (figures in the README).
  * In between nothing may jump, though the same thumb has just been pulling: the turn goes on, and what the stick was doing before does not count.
@@ -47,7 +48,7 @@ export class Thumbs {
     }
     const x = this.x.of(n.x), y = this.y.of(n.y);
     if (bare) { const i = m.inputs; i.pitch = curve(n.y, 0.55); i.roll = curve(n.x, 0.3); i.yaw = yaw; chase.drag(hands.ahead(dt)); return; }
-    if (!aim) { hands.steer(dt, { pitch: curve(clamp(y / EDGE, -1, 1), 0.55), roll: curve(x, 0.3), yaw }, clamp((Math.abs(y) - EDGE - 0.02) / 0.08, 0, 1)); chase.drag(hands.ahead(dt)); return; }
+    if (!aim) { hands.steer(dt, { pitch: curve(clamp(y / EDGE, -1, 1), 0.55), roll: curve(x, 0.3), yaw }, clamp((Math.abs(n.haul) - EDGE - 0.02) / 0.08, 0, 1)); chase.drag(hands.ahead(dt)); return; }
     const from = chase.aim;
     // the turn that was being flown goes on for as long as the thumb stays where it was, and then fades
     if (!this.y.held) this.turn = mul(this.turn, Math.exp(-dt / 1.5)); chase.drag(unit(add(chase.aim, mul(cross(this.turn, chase.aim), dt))));

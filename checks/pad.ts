@@ -5,7 +5,7 @@
 import { rig, RATE } from './_lab';
 import { type V3, clamp, dot, toBody, unit } from '../src/sim/math';
 import { Chase } from '../src/game/chase';
-import { Pad, curve, pedal, flying, recoil, shudder, type Hands } from '../src/game/pad';
+import { Pad, curve, hauled, pedal, flying, recoil, shudder, type Hands } from '../src/game/pad';
 import { crc, motors, told } from '../src/game/sony';
 import { EDGE, Thumbs } from '../src/game/thumbs';
 import { Lookout } from '../src/game/lookout';
@@ -16,7 +16,7 @@ import { fw190 } from '../src/vehicles/fw190';
 import { p47 } from '../src/vehicles/p47';
 import { a6m2 } from '../src/vehicles/a6m2';
 let bad = 0; const deg = 57.2958, say = (ok: boolean, t: string) => { console.log(`  ${ok ? 'ok ' : 'BAD'} ${t}`); if (!ok) bad++; };
-const hand = (x = 0, y = 0, yaw = 0): Hands => ({ x, y, yaw, lever: 0, look: [0, 0], raw: [0, 0, 0, 0], l2: 0, r2: 0 });
+const hand = (x = 0, y = 0, yaw = 0): Hands => ({ x, y, haul: y, yaw, lever: 0, look: [0, 0], raw: [0, 0, 0, 0], l2: 0, r2: 0 });
 { // sticks
   const rest = flying(0.06, -0.06), all = flying(0, 0.96), corner = flying(-0.68, 0.68), bit = flying(0.2, 0.94);
   say(rest.every((v) => !v) && all[1] > 0.999 && corner[0] < -0.98 && corner[1] > 0.98 && bit[1] > 0.999 && bit[0] < 0.25, `sticks: at rest nothing, all the way everything, also in the corners (${corner.map((v) => v.toFixed(2))}), and a little roll takes nothing off a full pull`);
@@ -57,6 +57,10 @@ for (const make of makes) { // pulling hard, then L2, with the thumb staying put
     for (let i = 0; i < 6 * 60; i++) { const t = i / 60, r = t < 0.55 ? 1 : 0, aim = t > 2.5 && t < 4, y = t > 0.5 && t < 2.5 ? 0.8 : aim && keep ? 0.8 : 0; if (i === 150) g0 = m.load[1]; was = m.inputs.roll; th.fly(1 / 60, hand(r, y), aim); if (t > 2.45) { roll = Math.max(roll, Math.abs(m.inputs.roll - was)); last = Math.max(last, Math.abs(m.omega[0]) * deg); } c.step(1 / 60, aim); for (let k = 0; k < RATE / 60; k++) w.step(); if (t > 2.5 && t < 3.1) low = Math.min(low, m.load[1]); if (aim) off = Math.max(off, Math.acos(clamp(dot(nose(m), c.aim), -1, 1)) * deg); }
     ok &&= low > g0 * 0.55 && roll < 0.35 && last < 95 && off < 20.5; out.push(`thumb ${keep ? 'kept' : 'let go'}: ${g0.toFixed(1)} g goes to ${low.toFixed(1)} at least, rolls at ${last.toFixed(0)} deg/s at most, ailerons step ${roll.toFixed(2)}`);
   } say(ok, `${make().name}, from a hard turn to aiming and back, ${out.join('; ')}`);
+}
+for (const make of makes) { // rolling in a hard turn: the sticks of a recorded flight, where the thumb went sideways and no further back, and the turn must stay about as hard as it was
+  const most = [0, 0.6].map((over) => { const { m, w, pilot, run } = rig(make(), 2500, 143, 1.1), th = new Thumbs(m, pilot, new Chase()); run(1, () => unit([1, 0.02, 0])); let g = 0; for (let i = 0; i < 210; i++) { const t = i / 60, a = clamp((t - 2) / 0.2, 0, 1), sx = 0.27 + a * (over ? 0.27 : 0), sy = 0.755 - a * (over ? 0.05 : 0), [x, y] = flying(t < 0.5 ? 0.9 : sx, t < 0.5 ? 0 : sy); th.fly(1 / 60, { ...hand(x, y), haul: t < 0.5 ? 0 : hauled(sx, sy) }, false); for (let k = 0; k < RATE / 60; k++) w.step(); if (t > 1.9) g = Math.max(g, m.load[1]); } return g; });
+  say(most[1] < most[0] + 0.8, `${make().name}: rolling in a hard turn at ${(143 * 3.6).toFixed(0)} km/h stays at ${most[1].toFixed(1)} g, against ${most[0].toFixed(1)} without`);
 }
 for (const make of makes) { // the last bit of the travel stalls it, and easing off gets it back; short of that it does not. Two seconds of full stick is a flick roll and a
   // turn of a spin by then, and the trainer NACA spun took one to two turns to come out (checks/spin.ts), so it has a little over two seconds to do it
