@@ -1,8 +1,8 @@
 /**
  * What the sticks of a controller do to an aircraft.
  *
- * Flying: the right stick is the stick. Full travel is full control, and there is no aim. That is how most of a fight is flown, eyes on the target.
- * Aiming, while L2 is held: the right stick moves the aim circle and the instructor brings the nose on to it, just as with the mouse. A simulated thumb
+ * Flying: the left stick is the stick. Full travel is full control, and there is no aim. That is how most of a fight is flown, eyes on the target.
+ * Aiming, while L2 is held: the left stick moves the aim circle and the instructor brings the nose on to it, just as with the mouse. A simulated thumb
  * with human delay stayed closer to a target that way than with the stick direct (figures in the README).
  * In between nothing may jump, though the same thumb has just been pulling: the turn goes on, and what the stick was doing before does not count.
  */

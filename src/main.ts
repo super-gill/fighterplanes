@@ -73,7 +73,7 @@ let ship: Platform | null = null, sea = 1, chocks = 0, told = '', toldFor = 0;
 const advice = new Advice(), pace = new Pace(), rawKeys = { pitch: 0, roll: 0, yaw: 0 };
 const held = new Set<string>();
 /** the controller: its buttons go through the same list of actions as the keys, and its sticks are read in thumbs.ts */
-const pad = new Pad((code) => { if (playing) { diary.key(instant(), code, true); act[code]?.(); } else atRest[code]?.(); }, (code) => { if (playing) diary.key(instant(), code, false); });
+const pad = new Pad((code) => { if (playing) { diary.key(instant(), code, true); act[code]?.(); } else atRest[code]?.(); }, (code) => { if (code === 'PadR2') lookout.release(performance.now() / 1000); if (playing) diary.key(instant(), code, false); });
 let thumbs: Thumbs; const lookout = new Lookout(), gamepads = () => { try { return navigator.getGamepads?.() ?? []; } catch { return []; } };
 try { const s = JSON.parse(localStorage.getItem('fighterplanes') ?? '{}'); preset = s.preset ? 1 : 0; miles = !!s.miles; pad.push = !!s.push; pad.shakes = s.shakes !== false; if (s.gain) $<HTMLInputElement>('gain').value = s.gain; if (s.skill) $<HTMLInputElement>('skill').value = s.skill; } catch { /* first visit, or storage is off */ }
 const save = () => { try { localStorage.setItem('fighterplanes', JSON.stringify({ preset, miles, push: pad.push, shakes: pad.shakes, gain: $<HTMLInputElement>('gain').value, skill: $<HTMLInputElement>('skill').value })); } catch { /* not kept */ } };
@@ -116,7 +116,7 @@ function enlist() { if (flights[0] !== diary.rec.flight) flights = [diary.rec.fl
 /** Sixty times a second: hands on the controls. */
 function control(dt: number) {
   const i = me.inputs, down = (l: readonly string[]) => l.some((k) => held.has(k)), p = PRESETS[preset], wheels = craft.id === 'truck';
-  if (wheels && pad.on) { const n = pad.now; i.throttle = n.r2; i.brake = n.l2; i.yaw = n.yaw * clamp(1.2 - me.speed / 28, 0.25, 1); return; }
+  if (wheels && pad.on) { const n = pad.now; i.throttle = n.r2; i.brake = n.l2; i.yaw = n.x * clamp(1.2 - me.speed / 28, 0.25, 1); return; }
   if (wheels) {
     i.throttle = held.has('KeyW') ? 1 : 0; i.brake = held.has('KeyS') || held.has('Space') ? 1 : 0; i.yaw = (held.has('KeyD') ? 1 : 0) - (held.has('KeyA') ? 1 : 0); i.yaw *= clamp(1.2 - me.speed / 28, 0.25, 1); return;
   }
@@ -126,7 +126,7 @@ function control(dt: number) {
   const keys = { pitch: (down(p.pitchUp) ? 1 : 0) - (down(p.pitchDown) ? 1 : 0), roll: (held.has('KeyD') || held.has('ArrowRight') ? 1 : 0) - (held.has('KeyA') || held.has('ArrowLeft') ? 1 : 0), yaw: (held.has('KeyE') ? 1 : 0) - (held.has('KeyQ') ? 1 : 0) };
   if (me.body?.out) { rawKeys.pitch = rawKeys.roll = rawKeys.yaw = 0; hands.hand.pitch = hands.hand.roll = hands.hand.yaw = 0; hands.reset(); chase.drag(nose(me)); for (const q of pilots) if (q !== seat) q.fly(dt, w, pilots); return; }
   if (!me.brainless) { if (pad.on) thumbs.fly(dt, pad.now, pad.held.has('PadL2'), full); else if (full) { for (const k of ['pitch', 'roll', 'yaw'] as const) rawKeys[k] = press(rawKeys[k], keys[k], dt); i.pitch = clamp(rawKeys.pitch + stick[1], -1, 1); i.roll = clamp(rawKeys.roll + stick[0], -1, 1); i.yaw = rawKeys.yaw; } else { hands.fly(dt, chase.aim, keys); if (keys.pitch) chase.drag(hands.carry(chase.aim, dt, chase.still)); } }
-  const all = held.has('Mouse0') || pad.held.has('PadR2'); i.guns = all || held.has('Digit1') || pad.held.has('PadR1') ? 1 : 0; i.cannon = all || held.has('Digit2') ? 1 : 0; if (held.has('KeyB') || (lift < -0.5 && me.touching && i.throttle <= 0)) i.brakeL = i.brakeR = 1; else if (full) i.brakeL = i.brakeR = 0; i.flaps = craft.flaps[flap];
+  const all = held.has('Mouse0'), one = new Set(me.launchers.map((l) => l.part.trigger)).size < 2, L1 = pad.held.has('PadL1'), R1 = pad.held.has('PadR1'); i.guns = all || held.has('Digit1') || L1 || (one && R1) ? 1 : 0; i.cannon = all || held.has('Digit2') || R1 || (one && L1) ? 1 : 0; if (held.has('KeyB') || (lift < -0.5 && me.touching && i.throttle <= 0)) i.brakeL = i.brakeR = 1; else if (full) i.brakeL = i.brakeR = 0; i.flaps = craft.flaps[flap];
   if (chocks > 0) { i.brakeL = i.brakeR = 1; if (i.throttle > 0.95 && (chocks -= dt) <= 0) { chocks = 0; i.brakeL = i.brakeR = 0; note('Brakes off'); } }
   for (const q of pilots) if (q !== seat) q.fly(dt, w, pilots);
 }
@@ -156,7 +156,7 @@ function frame(real: number, budget = 4) {
   const dt = Math.min(real, 1 / 15); over += dt; let n = 0;
   const t0 = performance.now(); while (over >= 1 / RATE) { if (tick % 4 === 0) control(4 / RATE); w.step(); if (range && tick % 4 === 0) range.step(4 / RATE); tick++; over -= 1 / RATE; if (++n > 20) { over = 0; break; } }
   const t1 = performance.now(); events(); for (const k of notes) k.t -= dt; while (notes.length && notes[notes.length - 1].t < 0) notes.pop();
-  const wheels = craft.id === 'truck'; const zoom = held.has('Mouse2') || held.has('KeyZ') || pad.held.has('PadL2'); chase.gaze = pad.on && !wheels ? lookout.look(pad.held, me, others(), chase.look) : null; chase.step(dt, zoom && !(pad.on && wheels)); fade = Math.max(0, fade - dt);
+  const wheels = craft.id === 'truck'; const zoom = held.has('Mouse2') || held.has('KeyZ') || pad.held.has('PadL2'); chase.gaze = pad.on && !wheels && !thumbs.aiming ? lookout.look(pad.held, me, others(), chase.look) : null; chase.step(dt, zoom && !(pad.on && wheels)); fade = Math.max(0, fade - dt);
   if (full && !wheels && !pad.on) { chase.aim = nose(me); const [a, b] = stick; stick = [a * Math.exp(-dt * 0.6), b * Math.exp(-dt * 0.6)]; }
   const [look, up] = chase.eye(), at = add(me.pos, mul(me.vel, over)); let eye: V3;
   if (nearView && !wheels) eye = me.place([2.2, 0.75, 0]); else { const back = (wheels ? 9 : 15.5), high = wheels ? 2.4 : 2.9; eye = add(sub(at, mul(look, back)), mul(up, high)); }
@@ -198,7 +198,7 @@ function rumble(firing: number, stall: number, loose: number, dt: number) {
 
 /** What to do next on or near the ship. A call stays up for a second at least, so that it can be read. */
 function aboard(dt: number) {
-  const s = ship!, up = pad.on ? 'the left stick up' : preset ? 'W' : 'Left Shift', down = pad.on ? 'left stick down' : preset ? 'S' : 'Left Ctrl', v = Math.hypot(me.vel[0] - s.vel[0], me.vel[2] - s.vel[2]), h = me.hooks[0], on = me.touching && me.pos[1] > 12;
+  const s = ship!, up = pad.on ? 'the right stick up' : preset ? 'W' : 'Left Shift', down = pad.on ? 'right stick down' : preset ? 'S' : 'Left Ctrl', v = Math.hypot(me.vel[0] - s.vel[0], me.vel[2] - s.vel[2]), h = me.hooks[0], on = me.touching && me.pos[1] > 12;
   if (h?.held) return v > 1.5 ? 'In the wire' : 'Stopped. H lets go of the wire, R to go again';
   if (on && chocks > 0) return craft.id === 'p47' ? `Too heavy to take off in this much deck: the real ones were catapulted. ${up} to try` : `Hold ${up}: the brakes are let go at full throttle`;
   if (on && v > 1 && me.inputs.throttle > 0.5) return 'Circle just above the horizon, straight ahead';
@@ -219,7 +219,8 @@ const act: Record<string, () => void> = {
   KeyK: () => { preset = 1 - preset; save(); list(); note(`Keys: ${PRESETS[preset].name}`); }, KeyM: () => { sound.on = !sound.on; },
 };
 // the controller's buttons, in the air and on the menu; those that are held down (guns, zoom, looking) are read where they are used
-Object.assign(act, { PadSquare: act.KeyF, PadCircle: act.KeyG, PadTriangle: act.KeyV, PadOptions: () => pause(), PadCreate: act.KeyJ, PadCross: () => lookout.next(me, others()), PadTouch: () => { if (banner) act.KeyR(); else if (me.hooks.length) act.KeyH(); } /* not a stick button: a hard push on the stick would lift the hook on the way in */ });
+Object.assign(act, { PadSquare: act.KeyF, PadCircle: act.KeyG, PadTriangle: act.KeyV, PadOptions: () => pause(), PadCreate: act.KeyJ, PadCross: () => { lookout.next(me, others()); watching(); }, PadR2: () => { if (craft.id === 'truck') return; lookout.press(performance.now() / 1000); if (lookout.on) { lookout.look(pad.held, me, others(), chase.look); watching(); } }, PadTouch: () => { if (banner) act.KeyR(); else if (me.hooks.length) act.KeyH(); } /* not a stick button: a hard push on the stick would lift the hook on the way in */ });
+function watching() { const t = lookout.target && names.get(lookout.target); note(t ? `${lookout.on ? 'Watching' : 'Target:'} ${t.name}` : 'Nobody near enough to watch'); }
 const back = () => { if (after.on) after.leave(); }, atRest: Record<string, () => void> = {
   PadCross: () => { if (!after.on) $('go').click(); }, PadOptions: () => { if (after.on) after.leave(); else $('go').click(); }, PadTriangle: () => { if (!after.on) { dirty = true; $('go').click(); } }, PadCircle: back, PadCreate: () => { if (after.on) after.leave(); else after.open(flights); },
 };
