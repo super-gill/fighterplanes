@@ -40,6 +40,8 @@ export class Pilot {
     this.hands = new Instructor(m); this.mine = know(m.plan); this.aloft = layer(m.pos[1]) !== layer(0); if (this.aloft) this.mine = know(m.plan, layer(m.pos[1])); this.hands.gMost = this.bold = 5.5 + 2 * skill; this.hands.edge = 0.8 + 0.12 * skill; this.aim = nose(m); this.seed = (Math.abs(m.pos[0] * 13 + m.pos[2] * 7) % 100) / 10;
   }
   get alive() { return !this.m.brainless && this.m.awake; }
+  /** s that somebody has been behind him unseen. A beginner looks ahead at what he is chasing; an old hand keeps turning his head */
+  private blind = 0; private looked = 0;
   /** why he jumped, if he did */
   left: Lost | '' = ''; private dread = 0;
 
@@ -112,8 +114,8 @@ export class Pilot {
       const his = nose(p.m), facing = -dot(his, u);
       if (d < 750 && facing > 0.94 && dot(f, u) < 0.35) { const x = facing * (1 - d / 900); if (x > danger) { danger = x; threat = p; } }
     }
-    this.target = pick;
-    if (threat && (threat !== pick || this.rash) && this.clock > this.until - 0.5) {
+    this.target = pick; this.blind = threat ? this.blind + this.clock - this.looked : 0; this.looked = this.clock;
+    if (threat && (threat === pick ? this.rash : this.blind > (1 - this.skill) * weigh.unseen) && this.clock > this.until - 0.5) {
       // break across his nose, down if slow
       const r = unit(sub(threat.m.pos, m.pos)), side = cross(f, [0, 1, 0]), s = dot(r, side) >= 0 ? 1 : -1;
       this.way = unit(add(add(mul(side, s), mul(f, -0.2)), [0, m.ias < 95 ? -0.35 : 0.1, 0])); this.mood = 'break'; this.until = this.clock + 1.2 + w.random() * 1.5; return;
