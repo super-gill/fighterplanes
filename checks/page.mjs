@@ -22,7 +22,7 @@ await state('paused with Esc', (p) => p.keyboard.press('Escape'));
 await state('on the menu before any flight', async () => {}, false);
 { // only things that fly are met in the air, whichever aircraft is picked
   const p = await browser.newPage({ viewport: { width: 640, height: 360 } }); await p.goto(page);
-  for (const own of ['spitfire', 'bf109', 'fw190', 'p47']) {
+  for (const own of ['spitfire', 'bf109', 'fw190', 'p47', 'a6m2']) {
     const met = await p.evaluate((own) => { game.pick(own, 'four'); return game.w.machines.map((m) => m.plan.name); }, own);
     say(met.length === 8 && !met.some((n) => /truck/i.test(n)), `four against four in the ${own}: ${[...new Set(met)].join(', ')}`);
   } await p.close();
@@ -30,8 +30,8 @@ await state('on the menu before any flight', async () => {}, false);
 { // every situation starts and flies, in every aircraft, and the range offers its choices only where they mean something
   const p = await browser.newPage({ viewport: { width: 640, height: 360 } }), errors = []; p.on('pageerror', (e) => errors.push(e.message)); await p.goto(page);
   for (const s of ['duel', 'high', 'bounce', 'bounced', 'range', 'free', 'runway']) {
-    const r = await p.evaluate((s) => ['spitfire', 'bf109', 'fw190', 'p47', 'truck'].map((c) => { game.pick(c, s); for (let i = 0; i < 8; i++) game.frame(1 / 30); const l = game.w.machines.map((m) => `${m.pos[1].toFixed(0)}m`); game.pause(); return l.join('/') + (game.range ? '+range' : ''); }), s);
-    say(!errors.length && r.every((k, i) => k.includes('+range') === (s === 'range' && i < 4)), `${s}: ${r.join(', ')}${errors.length ? ` ${errors.join('; ')}` : ''}`);
+    const r = await p.evaluate((s) => ['spitfire', 'bf109', 'fw190', 'p47', 'a6m2', 'truck'].map((c) => { game.pick(c, s); for (let i = 0; i < 8; i++) game.frame(1 / 30); const l = game.w.machines.map((m) => `${m.pos[1].toFixed(0)}m`); game.pause(); return l.join('/') + (game.range ? '+range' : ''); }), s);
+    say(!errors.length && r.every((k, i) => k.includes('+range') === (s === 'range' && i < 5)), `${s}: ${r.join(', ')}${errors.length ? ` ${errors.join('; ')}` : ''}`);
   }
   await p.reload(); const shown = () => p.evaluate(() => !document.getElementById('from').hidden); const before = await shown(); await p.click('#scene button:has-text("Test range")'); const after = await shown();
   await p.selectOption('#fast', '700'); await p.selectOption('#high', '10000'); const got = await p.evaluate(() => [game.me.pos[1], game.me.mach, document.getElementById('fast').value]);

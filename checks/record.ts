@@ -9,6 +9,7 @@ import { spitfire } from '../src/vehicles/spitfire';
 import { bf109 } from '../src/vehicles/bf109';
 import { fw190 } from '../src/vehicles/fw190';
 import { p47 } from '../src/vehicles/p47';
+import { a6m2 } from '../src/vehicles/a6m2';
 import { truck } from '../src/vehicles/truck';
 import { Pilot } from '../src/pilot/pilot';
 import { save, load } from '../src/game/keep';
@@ -17,7 +18,7 @@ import { tacview } from '../src/game/tacview';
 import { land } from '../src/game/land';
 
 let bad = 0; const say = (ok: boolean, t: string) => { console.log(`  ${ok ? 'ok ' : 'BAD'} ${t}`); if (!ok) bad++; };
-const plans = (n: string) => [spitfire, bf109, fw190, p47, truck].map((f) => f()).find((p) => p.name === n);
+const plans = (n: string) => [spitfire, bf109, fw190, p47, a6m2, truck].map((f) => f()).find((p) => p.name === n);
 /** a fight between AI pilots, `n` in all */
 function fight(n: number, record: boolean) {
   const w = new World(land, 11), ps: Pilot[] = [], rec = new Recorder(); if (record) w.watcher = rec;

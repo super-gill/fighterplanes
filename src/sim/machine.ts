@@ -492,6 +492,15 @@ export class Machine {
     } else m.wheel = m.blast = 0;
     return m.deck = Math.max(out, Math.min(given, t.holds));
   }
+  /** intake pressure where each line of a motor eased off gives its most */
+  private easy = new Map<Motor, number[]>();
+  /** share of its full power that the lever calls for here */
+  private opened(m: MotorState, best: number, gives: (lines: Motor['power'], peaks: number[]) => number) {
+    const p = m.part, e = p.eased, share = table(p.lever, m.charge); if (!e || best <= 0) return share;
+    let tops = this.easy.get(p); if (!tops) this.easy.set(p, tops = e.power.map((l) => l.reduce((a, b) => (b[1] > a[1] ? b : a))[0]));
+    const held = Math.min(1, gives(e.power, tops) / best); if (m.charge <= e.lever) return held * share / table(p.lever, e.lever);
+    const top = p.lever[p.lever.length - 1]; return held + (top[1] - held) * clamp((m.charge - e.lever) / (top[0] - e.lever), 0, 1);
+  }
   private turnMotors(dt: number, F: V3, T: V3, env: Surroundings) {
     for (const s of this.shafts) { s.torque = 0; s.load = 0; }
     for (const m of this.motors) {
@@ -502,9 +511,12 @@ export class Machine {
       if (lit && !m.running) s.torque += 0.35 * p.gear * 700 * clamp(1 - x / 0.2, 0, 1); // starter
       if (!lit) m.running = false;
       // ram only helps once the blower can no longer hold its pressure; below that height the throttle takes it back out
-      const intake = this.air.p + p.ram * this.q̄, plain = (k: number) => table(p.power[k], this.air.p >= m.peaks[k] ? this.air.p : Math.min(intake, m.peaks[k]));
-      const deck = p.turbo ? this.breathe(m, dt) : 0, on = (k: number) => p.turbo ? table(p.power[k], deck) : plain(k); let best = 0;
-      if (p.change) best = p.changeBy?.some((id) => !this.has(id)) ? on(0) : on(p.change.reduce((k, below, i) => (this.air.p < below ? i + 1 : k), 0)); else for (let k = 0; k < p.power.length; k++) best = Math.max(best, on(k));
+      const intake = this.air.p + p.ram * this.q̄, deck = p.turbo ? this.breathe(m, dt) : 0;
+      const gives = (lines: Motor['power'], peaks: number[]) => {
+        const on = (k: number) => table(lines[k], p.turbo ? deck : this.air.p >= peaks[k] ? this.air.p : Math.min(intake, peaks[k])); let top = 0;
+        if (p.change) return p.changeBy?.some((id) => !this.has(id)) ? on(0) : on(p.change.reduce((k, below, i) => (this.air.p < below ? i + 1 : k), 0)); for (let k = 0; k < lines.length; k++) top = Math.max(top, on(k)); return top;
+      };
+      const best = gives(p.power, m.peaks);
       const lever = this.brainless ? 0.6 : clamp(this.inputs[p.throttle], 0, 1.2);
       // torque stays fairly flat with speed; an idle governor keeps it from dying
       const speedShare = clamp(x * (1.9 - 0.9 * x), 0, 1.02), over = clamp((1.12 - x) / 0.06, 0, 1);
@@ -515,7 +527,7 @@ export class Machine {
       if (m.running) {
         const idle = clamp((0.27 - x) * 1.5, 0, 0.25);
         const j = p.inject; m.wet = !!j && lever > j.from && this.stores[j.store] > 0; if (m.wet) this.stores[j!.store] = Math.max(0, this.stores[j!.store] - j!.use * dt);
-        P = Math.max(Math.min(table(p.lever, m.charge), j && !m.wet ? j.dry : Infinity), idle) * best * speedShare * over * (0.35 + 0.65 * health) * (1 - m.wear) * this.whole(p);
+        P = Math.max(Math.min(this.opened(m, best, gives), j && !m.wet ? j.dry : Infinity), idle) * best * speedShare * over * (0.35 + 0.65 * health) * (1 - m.wear) * this.whole(p);
       }
       const w = Math.max(turns, 4);
       s.torque += ((P - (P > 0 ? 0 : rub)) / w) * p.gear;

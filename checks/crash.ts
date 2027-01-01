@@ -11,15 +11,16 @@ import { spitfire } from '../src/vehicles/spitfire';
 import { bf109 } from '../src/vehicles/bf109';
 import { fw190 } from '../src/vehicles/fw190';
 import { p47 } from '../src/vehicles/p47';
+import { a6m2 } from '../src/vehicles/a6m2';
 import { truck } from '../src/vehicles/truck';
 import { belt151 } from '../src/vehicles/materials';
 import { lines, rows } from '../src/game/debrief';
 
 let bad = 0; const say = (ok: boolean, t: string) => { console.log(`  ${ok ? 'ok ' : 'BAD'} ${t}`); if (!ok) bad++; };
-const field = { height: () => 0, firm: () => 0.6 }, runway = { height: () => 0, firm: () => 1 }, all = [['Spitfire', spitfire], ['Bf 109', bf109], ['Fw 190', fw190], ['P-47', p47]] as const, DEG = Math.PI / 180;
-/** let one fly into the ground, nose along its path or held `up`, and see what comes of it */
+const field = { height: () => 0, firm: () => 0.6 }, runway = { height: () => 0, firm: () => 1 }, all = [['Spitfire', spitfire], ['Bf 109', bf109], ['Fw 190', fw190], ['P-47', p47], ['Zero', a6m2]] as const, DEG = Math.PI / 180;
+/** let one fly into the ground, nose along its path or held `up`, and see what comes of it. The Zero's nose is 3 degrees lower: along its path it lifts 3.6 g at 470 km/h and is off again before it arrives */
 function hit(make: () => Blueprint, v: number, down: number, secs: number, o: { up?: number; bank?: number; throttle?: number; ground?: typeof field; seed?: number; before?: (m: Machine, w: World) => void } = {}) {
-  const w = new World(o.ground ?? field, o.seed ?? 1), a = down * DEG, m = new Machine(make(), [0, 5, 0], attitude(0, o.up ?? -a, o.bank ?? 0), [v * Math.cos(a), -v * Math.sin(a), 0]).vary(dice(o.seed ?? 1)); if (!m.foils.length) m.pos[1] = 3; else m.running(0.9, 85); m.inputs.throttle = o.throttle ?? 0; w.machines.push(m); o.before?.(m, w);
+  const w = new World(o.ground ?? field, o.seed ?? 1), a = down * DEG, m = new Machine(make(), [0, 5, 0], attitude(0, o.up ?? -a - (make === a6m2 ? 0.05 : 0), o.bank ?? 0), [v * Math.cos(a), -v * Math.sin(a), 0]).vary(dice(o.seed ?? 1)); if (!m.foils.length) m.pos[1] = 3; else m.running(0.9, 85); m.inputs.throttle = o.throttle ?? 0; w.machines.push(m); o.before?.(m, w);
   let met = 0, high = 0, gone = 0, events = 0; for (let i = 0; i < RATE * secs; i++) { w.step(); if (m.touching && !met) met = w.time; if (met && w.time > met + 0.5) high = Math.max(high, m.pos[1]); for (const e of w.events) if (e.type === 'wreck') { events++; gone = w.time; } w.events.length = 0; }
   return { m, w, met, high, gone, events };
 }

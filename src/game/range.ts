@@ -8,10 +8,10 @@ import { Replay } from '../sim/replay';
 import { RHO0, airAt } from '../sim/air';
 
 export const HEIGHTS = [1000, 2000, 4000, 6000, 8000, 10000] as const;
-/** Starting speeds to choose from at a height: km/h indicated, as on the dial, and m/s true. None so fast that it would start in the shock of a dive. */
-export function speeds(high: number) {
+/** Starting speeds to choose from at a height: km/h indicated, as on the dial, and m/s true. None so fast that it would start in the shock of a dive, or past `most`, the speed it must not exceed there. */
+export function speeds(high: number, most = Infinity) {
   const air = airAt(high, { rho: 0, p: 0, T: 0, a: 0 });
-  return [250, 300, 400, 500, 600, 700].map((ias) => ({ ias, fast: ias / 3.6 * Math.sqrt(RHO0 / air.rho) })).filter((k) => k.fast < 0.75 * air.a);
+  return [250, 300, 400, 500, 600, 700].map((ias) => ({ ias, fast: ias / 3.6 * Math.sqrt(RHO0 / air.rho) })).filter((k) => k.fast < 0.75 * air.a && k.ias <= most);
 }
 /** m either side of the starting height; s a climb has to be kept up; m of energy a full circle may cost; s a roll has to be kept up */
 const BAND = 500, CLIMB = 10, COST = 30, ROLL = 0.5;

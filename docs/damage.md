@@ -161,6 +161,22 @@ The turbo and its pipes give it something no other aircraft here has to lose. On
 
 From the check, half of the trials needed no more than this: 13 mm about 31 from behind and 19 from the side, 20 mm MG 151 about 9 and 4.
 
+## A6M2 Zero
+
+| | | Grade |
+|---|---|---|
+| Wing | two spars and a thin skin, 0.5 to 0.9 mm; 70% spar, 30% skin. Breaks at about 12.6 g at 2,420 kg | layout and skin published, load quoted, shares estimated |
+| Surfaces start to shake | 660 km/h indicated, the tail off by about 695 | War Thunder's figure |
+| Fuel | 195 litres in each wing root and 135 in front of the instruments. None of the tanks seals itself | published |
+| Oil | tank behind the engine, cooler under the cowling | published |
+| Armour | none, and no armoured glass | published |
+| Engine | 14 cylinders, each a part of its own | published; how well it runs on estimated |
+| Guns | two 7.7 mm with 500 rounds each over the engine, two 20 mm with 60 each in the wing | published |
+| Hydraulics | wheels and flaps | published |
+| Current | nothing it needs to fly or fight runs on it, so there is no such system | worked out from the US reports |
+
+From the check, half of the trials needed no more than this: .303 about 35 from behind and 52 from the side, .50 about 17 and 20. Most often it is the pilot, who has nothing behind the seat to stop a round.
+
 ## Not modelled
 
 Gun jams from hits, tyres, radio, oxygen, trim, icing, the drop tank, separate cylinders for the Merlin and DB 605, and pilots baling out as a person with a parachute. The stump of a broken wing carries no air load. Bullet holes are drawn about six times life size so they can be seen; shell holes are true to size.
@@ -177,3 +193,4 @@ Gun jams from hits, tyres, radio, oxygen, trim, icing, the drop tank, separate c
 - .303 proof tests: British Military Small Arms Ammo. MG 131, 20x82 mm, Hispano HS.404: Wikipedia.
 - Focke-Wulf's handbook for the Fw 190 A-5 and A-6, D.(Luft)T.2190, and load sheet: wwiiaircraftperformance.org/fw190 (construction, tanks, electrics).
 - War Thunder's pages for the Spitfire LF Mk IX, Bf 109 G-6 and Fw 190 A-5.
+- A6M2: US trials of P-5016 and no. 4593 (wwiiaircraftperformance.org/japan), Tactical and Technical Trends no. 8, and the US design analysis of the A6M3 (rwebs.net) for the spars.

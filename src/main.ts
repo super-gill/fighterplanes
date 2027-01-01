@@ -7,6 +7,8 @@ import { spitfire } from './vehicles/spitfire';
 import { bf109 } from './vehicles/bf109';
 import { fw190 } from './vehicles/fw190';
 import { p47 } from './vehicles/p47';
+import { a6m2 } from './vehicles/a6m2';
+import { a6m2Book, diveLimit } from './vehicles/book';
 import { truck } from './vehicles/truck';
 import { Instructor, nose, press } from './pilot/instructor';
 import { Pilot } from './pilot/pilot';
@@ -35,6 +37,7 @@ const CRAFT = [
   { id: 'bf109', name: 'Bf 109 G-6', note: 'Guns in the nose, flaps you can set part way', make: bf109, book: bf109Book, side: 1, flaps: [0, 0.25, 0.5, 1], flapNames: ['up', 'combat', 'take-off', 'landing'] },
   { id: 'fw190', name: 'Fw 190 A-5', note: 'Rolls fastest, four cannon, poor in a long turn', make: fw190, book: fw190Book, side: 1, flaps: [0, 0.22, 1], flapNames: ['up', 'take-off', 'landing'] },
   { id: 'p47', name: 'P-47D-10', note: 'Heavy, eight guns, at its best high up and in a dive', make: p47, book: p47Book, side: 0, flaps: [0, 0.3, 0.5, 1], flapNames: ['up', 'combat', 'half', 'landing'] },
+  { id: 'a6m2', name: 'A6M2 Zero', note: 'Turns tightest when slow, stiff when fast, no armour', make: a6m2, book: a6m2Book, side: 1, flaps: [0, 0.25, 0.5, 1], flapNames: ['up', 'combat', 'take-off', 'landing'] },
   { id: 'truck', name: 'Light truck', note: 'Same sim engine, different parts', make: truck, book: undefined, side: 0, flaps: [0], flapNames: ['none'] },
 ] as const;
 /** what the other side can send up: anything there that flies, so anything with flight limits */
@@ -55,6 +58,7 @@ let diary: Diary, flights: Flight[] = [], marks = 0, shown = 0, remark = false;
 const instant = () => w.time + Math.min(0.1, over + Math.max(0, performance.now() - shown) / 1000);
 const after = new After(view, hud, (n) => CRAFT.map((c) => c.make()).find((p) => p.name === n), { miles: () => miles, closed: () => { remark = true; list(); } });
 /** the test range: where it starts, what is being measured, and the best of each aircraft at each height since the page was opened */
+const offered = () => speeds(high, craft.book ? diveLimit(craft.book, high) : undefined);
 let high = 2000, brisk = 400, range: Range | null = null; const bests = new Map<number, Map<string, Best>>();
 const advice = new Advice(), pace = new Pace(), rawKeys = { pitch: 0, roll: 0, yaw: 0 };
 const held = new Set<string>();
@@ -70,7 +74,7 @@ function setUp() {
     if (speed > 5) m.running(0.92, 85);
     w.machines.push(m); names.set(m, { m, friend: s === side, name }); return m;
   };
-  const mine = scene.range ? { ...scene.mine, high, fast: speeds(high).find((k) => k.ias === brisk)!.fast } : scene.mine;
+  const mine = scene.range ? { ...scene.mine, high, fast: (offered().find((k) => k.ias === brisk) ?? offered().pop()!).fast } : scene.mine;
   if (scene.ground || wheels) {
     const f = FIELDS[side], c = Math.cos(f.heading), s = Math.sin(f.heading), back = f.length / 2 - 60, pos: V3 = [f.x - c * back, f.h + (wheels ? 0.75 : 0.05 - Math.min(...craft.make().parts.map((p) => (p.kind === 'contact' && p.out ? p.at[1] : 0)))), f.z - s * back];
     me = new Machine(craft.make(), pos, attitude(f.heading, wheels ? 0 : 0.21)).vary(w.random); if (!wheels) me.preset('gear', 1); w.machines.push(me); names.set(me, { m: me, friend: true, name: 'You' });
@@ -191,7 +195,7 @@ function list() {
   const fill = (id: string, all: readonly { id: string; name: string; note: string }[], now: () => { id: string }, set: (x: any) => void) => { $(id).replaceChildren(...all.map((x) => { const b = document.createElement('button'), s = document.createElement('small'); b.textContent = x.name; s.textContent = x.note; b.append(s); b.setAttribute('aria-pressed', String(now().id === x.id)); b.onclick = () => { set(x); dirty = true; list(); setUp(); }; return b; })); };
   fill('craft', CRAFT, () => craft, (x) => { craft = x; }); fill('scene', SCENES, () => scene, (x) => { scene = x; }); if (dirty) $('go').textContent = 'Fly';
   const rivals = against(craft.side); if (!rivals.some((c) => c.id === foe)) foe = ''; $('foe').replaceChildren(...[...rivals, ...(rivals.length > 1 ? [{ id: '', name: 'One of each in turn' }] : [])].map((c) => new Option(c.name, c.id, false, c.id === foe))); $<HTMLButtonElement>('after').disabled = !flights.length;
-  $('from').hidden = !scene.range; const quick = speeds(high); if (!quick.some((k) => k.ias === brisk)) brisk = quick[quick.length - 1].ias;
+  $('from').hidden = !scene.range; const quick = offered(); if (!quick.some((k) => k.ias === brisk)) brisk = quick[quick.length - 1].ias;
   $('high').replaceChildren(...HEIGHTS.map((h) => new Option(miles ? `${(h * 3.281 / 100).toFixed(0)}00 ft` : `${h.toLocaleString('en-GB')} m`, String(h), false, h === high))); $('fast').replaceChildren(...quick.map((k) => new Option(miles ? `${(k.ias / 1.609).toFixed(0)} mph` : `${k.ias} km/h`, String(k.ias), false, k.ias === brisk)));
   const a = preset ? 'W / S' : 'Left Shift / Left Ctrl', b = preset ? 'Left Ctrl / Left Shift' : 'S / W';
   $('keys').replaceChildren(...[['Mouse', 'point where to fly'], ['Left button', 'all guns (1 machine guns, 2 cannon)'], ['Right button or Z', 'zoom'], ['Hold C', 'look around'], [a, 'throttle up and down, or the wheel'], [b, 'pull and push'], ['A / D', 'roll'], ['Q / E', 'rudder'], ['F, G, B', 'flaps, wheels, brakes'], ['X', 'shut off a leaking radiator (109)'], ['T', 'instructor on or off'], ['K', `swap keys (now: ${PRESETS[preset].name})`], ['V, U, M, I', 'view, units, sound, engine'], ['R, P', 'start again, pause'], ['J, F8', 'after action, mark a moment for it'], ['F3', 'frame rate and what limits you']].flatMap(([k, v]) => { const t = document.createElement('dt'), d = document.createElement('dd'); t.textContent = k; d.textContent = v; return [t, d]; }));
