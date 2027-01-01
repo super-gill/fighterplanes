@@ -13,7 +13,7 @@ import type { Hands } from './pad';
 
 /** what holds the nose back, by number */
 export const LIMITS = ['', 'lift', 'g', 'heavy'];
-export interface Picture { t: number; dt: number; me: Machine; chase: Chase; eye: V3; full: boolean; near: boolean; zoom: boolean; stick: [number, number]; keys: { pitch: number; roll: number; yaw: number }; limit: string; flap: number; ms: number }
+export interface Picture { t: number; dt: number; me: Machine; chase: Chase; eye: V3; full: boolean; near: boolean; /** in the cockpit, and which way is up there */ inside?: V3 | null; zoom: boolean; stick: [number, number]; keys: { pitch: number; roll: number; yaw: number }; limit: string; flap: number; ms: number }
 export class Diary {
   readonly rec: Recorder; private picture: Track; private mouse: Track; private words = ''; private last = 0;
   constructor(readonly w: World, me: Machine, about: Record<string, Plain>) {
@@ -48,6 +48,6 @@ export class Diary {
   private going = new Map<string, Entry>();
   frame(p: Picture) {
     if (this.rec.flight.cut) return; const c = p.chase, s = c.state(), o = p.me.pos;
-    this.picture.add([p.t, p.dt, ...c.aim, ...c.look, ...c.up, p.eye[0] - o[0], p.eye[1] - o[1], p.eye[2] - o[2], c.fov, (c.free ? 1 : 0) + (p.near ? 2 : 0) + (p.full ? 4 : 0) + (p.zoom ? 8 : 0) + (s.back ? 16 : 0) + (s.through ? 32 : 0) + (s.aloft ? 64 : 0), Math.min(9, c.still), s.loose, LIMITS.indexOf(p.limit), p.keys.pitch, p.keys.roll, p.keys.yaw, ...p.stick, p.flap, p.ms]);
+    this.picture.add([p.t, p.dt, ...c.aim, ...c.look, ...(p.inside ?? c.up), p.eye[0] - o[0], p.eye[1] - o[1], p.eye[2] - o[2], c.fov, (c.free ? 1 : 0) + (p.near ? 2 : 0) + (p.full ? 4 : 0) + (p.zoom ? 8 : 0) + (s.back ? 16 : 0) + (s.through ? 32 : 0) + (s.aloft ? 64 : 0) + (p.inside ? 128 : 0), Math.min(9, c.still), s.loose, LIMITS.indexOf(p.limit), p.keys.pitch, p.keys.roll, p.keys.yaw, ...p.stick, p.flap, p.ms]);
   }
 }
