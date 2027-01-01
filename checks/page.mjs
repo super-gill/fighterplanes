@@ -33,6 +33,10 @@ await state('on the menu before any flight', async () => {}, false);
     const r = await p.evaluate((s) => ['spitfire', 'bf109', 'fw190', 'p47', 'truck'].map((c) => { game.pick(c, s); for (let i = 0; i < 8; i++) game.frame(1 / 30); const l = game.w.machines.map((m) => `${m.pos[1].toFixed(0)}m`); game.pause(); return l.join('/') + (game.range ? '+range' : ''); }), s);
     say(!errors.length && r.every((k, i) => k.includes('+range') === (s === 'range' && i < 4)), `${s}: ${r.join(', ')}${errors.length ? ` ${errors.join('; ')}` : ''}`);
   }
+  for (const s of ['deck', 'trap']) { // on the ship: standing on it, or flying towards it, and played back
+    const r = await p.evaluate((s) => ['spitfire', 'bf109', 'fw190', 'p47', 'truck'].map((c) => { game.pick(c, s); for (let i = 0; i < 30; i++) game.frame(1 / 30, 500); const h = game.ship.local(game.me.pos)[1] - 16.15; game.pause(); return `${game.w.machines.length} at ${h.toFixed(0)}m${game.me.hooks.length ? ' with a hook' : ''}`; }), s);
+    say(!errors.length && r.every((k, i) => (s === 'deck' || i === 4) === / at [0-3]m/.test(k) && k.includes('hook') === (i < 4)), `${s}: ${r.join(', ')}${errors.length ? ` ${errors.join('; ')}` : ''}`);
+  }
   await p.reload(); const shown = () => p.evaluate(() => !document.getElementById('from').hidden); const before = await shown(); await p.click('#scene button:has-text("Test range")'); const after = await shown();
   await p.selectOption('#fast', '700'); await p.selectOption('#high', '10000'); const got = await p.evaluate(() => [game.me.pos[1], game.me.mach, document.getElementById('fast').value]);
   say(!before && after && got[0] === 10000 && +got[2] < 700, `test range: choices shown, and 10,000 m starts at ${got[2]} km/h indicated`); await p.close();
