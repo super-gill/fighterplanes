@@ -46,6 +46,10 @@ The test range (`src/game/range.ts`) measures climb, turn and roll as the player
 
 How a pilot fights comes from what the two machines can do, never from their names. `know.ts` flies a spare copy of each to find out, at 2,000 m and, for a fight that starts above 5,000, at 8,000 as well, because engines made for thin air change the order. One who is out-turned but has something over the other at speed fights in passes: straight on after the pass, and back only once there is room to come round and meet him nose to nose (`leaves` and `comeback` in `foresee.ts`). Everybody else looks ahead and picks the best way out.
 
+Some things every pilot can do, whatever the skill: fly smoothly when there is nothing to shoot at, and get out of a dive by the shortest way (`pullout.ts`), which at high speed can mean pulling at once rather than rolling level first. Knowing when to leave somebody alone comes with skill (`above` in `pilot.ts`). Below about 0.5 a pilot follows an enemy down until the height is gone; from 0.85 he works out whether he can catch him, and if not stays up, and after a pass goes back up and waits for the next. To try that:
+
+    node tools/duels.mjs 40 origin/main 0.9 above,ace bf109:spitfire    starting 1,500 m above a beginner
+
 How it feels to fly has checks of its own: `limits` compares the instructor with the best the airframe can do, `wobble` lowers the nose, `handover` goes from a held key to the mouse, `rolling` rolls while pulling, at and after the stall, `camera` watches the view through loops, scissors and looking around, `smooth` replays hand movements, `mouse` replays a real mouse with the false movements the browser sometimes adds. In the game, F3 shows frame rate, controls and what limits the aircraft.
 - `src/render/` three.js. The eye stays at the origin and the world moves past it. `spitfire.ts`, `bf109.ts`, `fw190.ts` and `p47.ts` draw the aircraft from measured sizes with the tools in `kit.ts`; `checks/shape.ts` compares them with the outlines of the real ones and with the ones the sim flies. The 109's slats are drawn sliding out as the angle of attack rises; the angles are an estimate, and the sim itself treats them as a higher stalling angle.
 - `src/game/`, `src/main.ts` ground, camera, figures on screen, sound, menu.
@@ -117,6 +121,7 @@ Machines are followed part by part: where a part of one is in the same place as 
 ## Known gaps
 
 - The sim's 109 loses its roll at about 650 km/h indicated and rolls the wrong way above that, because the wing twist figure was fitted to the roll of an F-2 at lower speeds. That looks too early for the real aircraft, and has not been checked against dive tests. AI pilots keep below it.
+- A pilot of skill 0.9 who starts 1,500 m above is shot down half as often as before, but also shoots down fewer in four minutes: most of those fights end undecided. Keeping the height is safe; hitting anything in a fast dive is still hard for him.
 - From a level head on start a 109 usually loses to a Spitfire flown as well: at 2,000 m ours turns worse and has nothing over it at speed, so there is no pass to make. An average Fw 190 or P-47 pilot still loses more often than not to a better turner. Fights in passes often end undecided, and the way out goes downhill, so a long one ends near the ground.
 - In the high altitude duel a P-47 or Fw 190 flown by the AI still loses more fights than it wins. Knowing what each aircraft can do up there keeps the fight higher, but did not show more wins in 10 fights each.
 - `know.ts` tries each machine for under a second with the engine still picking up, so it takes all of them for slower than they are. It is the same for both sides, and was left alone.
