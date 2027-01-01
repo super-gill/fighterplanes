@@ -36,7 +36,7 @@ import { MIXES, skilled } from './game/ranks';
 import { SCENES, place } from './game/scenes';
 import { Range, HEIGHTS, speeds, type Best } from './game/range';
 import { SEAS, sail, spot, astern } from './game/seas';
-import { call } from './game/batsman';
+import { call, settled, type Call } from './game/batsman';
 import { essex } from './vehicles/essex';
 import { hooked, SEAFIRE } from './vehicles/hook';
 import type { Platform } from './sim/platform';
@@ -76,7 +76,7 @@ const after = new After(view, hud, (n, parts) => { const c = CRAFT.find((k) => k
 const offered = () => speeds(high, craft.book ? diveLimit(craft.book, high) : undefined);
 let high = 2000, brisk = 400, range: Range | null = null; const bests = new Map<number, Map<string, Best>>();
 /** the ship, if there is one, the weather round it, and how long the brakes have been held at full throttle: they are let go after a second of it */
-let ship: Platform | null = null, sea = 1, chocks = 0, told = '', toldFor = 0;
+let ship: Platform | null = null, sea = 1, chocks = 0, told = '', toldFor = 0, toldAt = 9, spoken = '', inbound = false, lastCall: Call | null = null;
 const advice = new Advice(), pace = new Pace(), rawKeys = { pitch: 0, roll: 0, yaw: 0 };
 const held = new Set<string>();
 /** the controller: its buttons go through the same list of actions as the keys, and its sticks are read in thumbs.ts */
@@ -95,7 +95,7 @@ function setUp() {
     w.machines.push(m); names.set(m, { m, friend: s === side, name }); return m;
   };
   const mine = scene.range ? { ...scene.mine, high, fast: (offered().find((k) => k.ias === brisk) ?? offered().pop()!).fast } : scene.mine;
-  ship = scene.ship ? sail(w, essex, SEAS[sea], seed) : null; chocks = 0; told = '';
+  ship = scene.ship ? sail(w, essex, SEAS[sea], seed) : null; chocks = 0; told = spoken = ''; inbound = false; lastCall = null;
   if (ship) {
     const make = carrier(craft), on = scene.ship === 'deck' || wheels, s = on ? spot(ship, make(), 50) : null, c = astern(ship, 1100, 158, -60 /* to port, or the nose hides her */), fast = INBOUND[craft.id] ?? 45;
     me = s ? new Machine(make(), s.pos, s.q, s.vel) : new Machine(make(), c.pos, attitude(c.heading, 0), [fast + 1.27 * w.breeze[0], -3.5, 0]); me.vary(w.random); w.machines.push(me); names.set(me, { m: me, friend: true, name: 'You' });
@@ -163,9 +163,10 @@ function frame(real: number, budget = 4) {
   const dt = Math.min(real, 1 / 15); over += dt; let n = 0;
   const t0 = performance.now(); while (over >= 1 / RATE) { if (tick % 4 === 0) control(4 / RATE); w.step(); if (range && tick % 4 === 0) range.step(4 / RATE); tick++; over -= 1 / RATE; if (++n > 20) { over = 0; break; } }
   const t1 = performance.now(); events(); for (const k of notes) k.t -= dt; while (notes.length && notes[notes.length - 1].t < 0) notes.pop();
-  const wheels = craft.id === 'truck'; const zoom = held.has('Mouse2') || held.has('KeyZ') || pad.held.has('PadL2'); chase.gaze = pad.on && !wheels ? lookout.look(pad.held, me, others(), chase.look) : null; chase.step(dt, zoom && !(pad.on && wheels)); fade = Math.max(0, fade - dt);
+  const wheels = craft.id === 'truck'; const zoom = held.has('Mouse2') || held.has('KeyZ') || pad.held.has('PadL2'); const room = nearView && seated && me.awake && !wheels ? interior(me) : null;
+  chase.gaze = pad.on && !wheels ? lookout.look(pad.held, me, others(), chase.look, !!room) : null; chase.held = room ? head.face(me, chase.gaze, chase.look, dt, over) : null; chase.step(dt, zoom && !(pad.on && wheels)); fade = Math.max(0, fade - dt);
   if (full && !wheels && !pad.on) { chase.aim = nose(me); const [a, b] = stick; stick = [a * Math.exp(-dt * 0.6), b * Math.exp(-dt * 0.6)]; }
-  const [look, level] = chase.eye(), at = add(me.pos, mul(me.vel, over)), room = nearView && seated && me.awake && !wheels ? interior(me) : null; let eye: V3, up = level; chase.tilt = 0;
+  const [look, level] = chase.eye(), at = add(me.pos, mul(me.vel, over)); let eye: V3, up = level; chase.tilt = 0;
   if (room) { ({ eye, up } = head.see(me, room.eye, look, dt, over)); chase.tilt = Math.atan2(dot(cross(level, up), look), dot(level, up)); } else if (nearView && !wheels) eye = me.place([2.2, 0.75, 0]); else { const back = (wheels ? 9 : 15.5), high = wheels ? 2.4 : 2.9; eye = add(sub(at, mul(look, back)), mul(up, high)); }
   eye[1] = Math.max(eye[1], w.under(eye) + 1.4); if (nearView && !room) eye = add(eye, mul(me.vel, over)); if (!room) head.reset();
   if (!nearView && !wheels) {
@@ -209,7 +210,14 @@ function aboard(dt: number) {
   if (h?.held) return v > 1.5 ? 'In the wire' : 'Stopped. H lets go of the wire, R to go again';
   if (on && chocks > 0) return craft.id === 'p47' ? `Too heavy to take off in this much deck: the real ones were catapulted. ${up} to try` : `Hold ${up}: the brakes are let go at full throttle`;
   if (on && v > 1 && me.inputs.throttle > 0.5) return 'Circle just above the horizon, straight ahead';
-  const c = call(me, s, hands.touch.most, 1.9, down), text = c && told.includes('WAVE OFF') ? told /* and he does not change his mind about it */ : c?.text ?? ''; toldFor -= dt; if (text !== told && (toldFor <= 0 || c?.bad || text.includes('CUT'))) { told = text; toldFor = 1; } return told;
+  const c = lastCall = settled(lastCall, call(me, s, hands.touch.most, 1.9, down)), q = s.local(me.pos), past = q[0] > s.cables[s.cables.length - 1].plan.a[0] && q[0] < 400 && inbound;
+  let text = c?.text ?? '', word = c?.word ?? '', bad = !!c?.bad; if (c) inbound = true; else if (q[0] > 400 || q[0] < -1700) inbound = false;
+  if (!c && past) { text = 'Missed the wires. Full throttle and go round'; word = 'Missed. Go round!'; bad = true; }
+  toldFor -= dt; toldAt += dt; const cut = word === 'Cut!';
+  if (text !== told && (toldFor <= 0 || bad || cut)) { told = text; toldFor = 1; if (text) diary.called(text); }
+  // spoken when it changes, and again every few seconds while something is wrong. Not chattering: a second and a half between two words, unless it is urgent
+  if (word && text === told && (word !== spoken ? toldAt > (bad || cut ? 0.7 : 1.5) : toldAt > (bad ? 2.5 : word === 'Good' || cut ? Infinity : 4))) { sound.say(word); spoken = word; toldAt = 0; }
+  if (!text) spoken = ''; return told;
 }
 
 /** F3: what to read out when something feels wrong. */
@@ -223,7 +231,7 @@ const act: Record<string, () => void> = {
   KeyH: () => { if (!me.hooks.length) { note('No hook on this aircraft'); return; } me.inputs.arrester = me.inputs.arrester > 0.5 ? 0 : 1; note(me.inputs.arrester ? 'Hook down' : 'Hook up'); }, KeyF: () => { flap = (flap + 1) % craft.flaps.length; }, KeyG: () => { me.inputs.gear = me.inputs.gear > 0.5 ? 0 : 1; }, KeyI: () => { me.inputs.ignition = me.inputs.ignition > 0.5 ? 0 : 1; note(me.inputs.ignition ? 'Engine on' : 'Engine off'); },
   KeyJ: () => { pause(); after.open(flights); }, F8: () => { diary.mark('bookmark', { n: ++marks }); note(`Marked this moment (${marks}). J shows it afterwards`); },
   F3: () => { probing = !probing; }, KeyX: () => { me.inputs.cut = me.inputs.cut > 0.5 ? 0 : 1; if (!me.supplies.some((k) => k.through.some((t) => t.valve))) note('No radiator valves on this aircraft'); else note(me.inputs.cut ? 'Valves of leaking radiators shut' : 'Radiator valves open'); }, /* outside, in the seat, over the nose */ KeyV: () => { if (!nearView) { nearView = seated = true; if (interior(me)) return; seated = false; } else if (seated && interior(me)) seated = false; else nearView = false; }, KeyU: () => { miles = !miles; save(); }, KeyR: () => { setUp(); enlist(); }, KeyT: () => { full = !full; stick = [0, 0]; hands.reset(); if (!full) chase.reset(nose(me)); },
-  KeyK: () => { preset = 1 - preset; save(); list(); note(`Keys: ${PRESETS[preset].name}`); }, KeyM: () => { sound.on = !sound.on; },
+  KeyK: () => { preset = 1 - preset; save(); list(); note(`Keys: ${PRESETS[preset].name}`); }, KeyM: () => { sound.on = !sound.on; if (!sound.on) sound.hush(); },
 };
 // the controller's buttons, in the air and on the menu; those that are held down (guns, zoom, looking) are read where they are used
 Object.assign(act, { PadSquare: act.KeyF, PadCircle: act.KeyG, PadTriangle: act.KeyV, PadOptions: () => pause(), PadCreate: act.KeyJ, PadCross: () => lookout.next(me, others()), PadTouch: () => { if (banner) act.KeyR(); else if (me.hooks.length) act.KeyH(); } /* not a stick button: a hard push on the stick would lift the hook on the way in */ });

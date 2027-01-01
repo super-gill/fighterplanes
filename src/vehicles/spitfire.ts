@@ -136,7 +136,7 @@ export function spitfire(fuel = 0.6): Blueprint {
       })),
       ...([1, -1] as const).flatMap((s) => [gun(s, 3.2, 1), gun(s, 3.75, 2), cannon(s)]),
       ...([1, -1] as const).map((s) => ({ kind: 'contact' as const, id: s > 0 ? 'wheel R' : 'wheel L', at: [0.42, -1.86, s * 0.87] as [number, number, number], k: 120000, c: 9000, travel: 0.25, grip: 0.75, roll: 0.025,
-        brake: { on: s > 0 ? 'brake R' : 'brake L', grip: 0.4 }, out: 'gear', hp: 60, limit: 82000, breaks: [s > 0 ? 'wheel R' : 'wheel L', s > 0 ? 'wing R1' : 'wing L1'] })),
+        brake: { on: s > 0 ? 'brake R' : 'brake L', grip: 0.4 }, out: 'gear', hp: 60, limit: 82000, breaks: [s > 0 ? 'wheel R' : 'wheel L'] })),
       { kind: 'contact', id: 'tail wheel', parent: 'rear body', at: [-6.05, -0.765, 0], k: 50000, c: 3000, travel: 0.2, grip: 0.7, roll: 0.03, castor: true, limit: 45000, breaks: ['rear body'] },
       { kind: 'contact', id: 'nose skid', at: [2.6, -0.75, 0], k: 160000, c: 9000, travel: 0.2, grip: 0.5, limit: 70000, breaks: ['airscrew', 'engine', 'pilot'] },
       { kind: 'contact', id: 'belly', at: [-0.4, -0.85, 0], k: 220000, c: 16000, travel: 0.2, grip: 0.45, limit: 150000, breaks: ['radiator R', 'radiator L', 'oil cooler', 'pilot', 'lower fuel tank'] },

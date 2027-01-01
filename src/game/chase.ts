@@ -23,6 +23,8 @@ export class Chase {
   free = false;
   /** a direction to watch instead of the aim, for a controller: a target, or a side. Afterwards the view comes back as from a look around */
   gaze: V3 | null = null;
+  /** where the pilot's head has got to on the way to that, seen from the seat: the view goes along with it instead of swinging by itself */
+  held: V3 | null = null;
   /** how far the picture is rolled from this view, clockwise, when it is seen from a seat that leans with the aircraft: the mouse goes by the picture */
   tilt = 0;
   /** on the way back from a look around */
@@ -42,7 +44,7 @@ export class Chase {
   private loose = 0; private aloft = false; private away = 9; private through: [number, number] | null = null;
   /** how the mouse is moving, radians a second, and how briskly on the whole */
   private moved: [number, number] = [0, 0]; private hand: [number, number] = [0, 0]; private brisk = 0;
-  reset(d: V3) { this.aim = unit(d); this.look = unit(d); this.up = unit(sub([0, 1, 0], mul(this.look, this.look[1]))); this.spin = [0, 0, 0]; this.roll = 0; this.back = false; this.gaze = null; this.loose = 0; this.aloft = false; this.through = null; this.moved = [0, 0]; this.hand = [0, 0]; this.brisk = 0; }
+  reset(d: V3) { this.aim = unit(d); this.look = unit(d); this.up = unit(sub([0, 1, 0], mul(this.look, this.look[1]))); this.spin = [0, 0, 0]; this.roll = 0; this.back = false; this.gaze = this.held = null; this.loose = 0; this.aloft = false; this.through = null; this.moved = [0, 0]; this.hand = [0, 0]; this.brisk = 0; }
   /** the nose is being pulled round by hand and takes the aim with it */
   drag(aim: V3) { this.aim = aim; }
   mouse(dx: number, dy: number, gain: number) {
@@ -82,7 +84,8 @@ export class Chase {
         this.turn(cross(this.look, this.up), -b * part); this.turn(axis, -a * part); this.glance = [a * (1 - part), b * (1 - part)]; this.spin = [0, 0, 0];
       }
       const before = lean(this.look, this.up), was = this.look;
-      if (this.gaze && !this.free) this.watch(this.gaze, h);
+      if (this.gaze && this.held && !this.free) { const x = cross(this.look, this.held), l = Math.hypot(...x); if (l > 1e-9) this.turn(mul(x, 1 / l), Math.atan2(l, dot(this.look, this.held))); this.spin = [0, 0, 0]; }
+      else if (this.gaze && !this.free) this.watch(this.gaze, h);
       else if (this.back && !this.free) {
         // coming back from a look around: one turn, the shortest there is, that ends on the aim and upright, from wherever the view had got to
         this.since += h; const L = level(this.aim), flat = unit(sub([0, 1, 0], mul(this.aim, this.aim[1]))), kept = sub(this.up, mul(this.aim, dot(this.up, this.aim))), up = unit(add(mul(flat, L), mul(kept, 1 - L)));

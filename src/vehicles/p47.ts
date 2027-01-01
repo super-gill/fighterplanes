@@ -140,7 +140,7 @@ export function p47(fuel = 0.6): Blueprint {
       ...([1, -1] as const).flatMap((s) => [0, 1, 2, 3].map((i) => { const z = 2.36 + 0.15 * i; return { kind: 'launcher' as const, id: `.50 ${side(s)}${i + 1}`, at: [1.14 - 0.13 * i, -0.6 + z * 0.096, s * z] as V3, mass: 29, hp: 18, stays: true, zone: { at: [0.3 - 0.13 * i, -0.6 + z * 0.096, s * z] as V3, size: [1.5, 0.12, 0.09] as V3 },
         parent: `wing ${side(s)}4`, by: ['current'], box: `.50 box ${side(s)}`, trigger: 'guns', store: `.50 ${side(s)}`, speed: 885, rate: 13.3, dir: [1, 0.0075, -s * z / 300] as V3, scatter: 0.0013, belt: belt50 }; })),
       ...([1, -1] as const).map((s) => ({ kind: 'contact' as const, id: s > 0 ? 'wheel R' : 'wheel L', at: [0.373, -2.15, s * 2.375] as V3, k: 215000, c: 16500, travel: 0.25, grip: 0.75, roll: 0.025,
-        brake: { on: s > 0 ? 'brake R' : 'brake L', grip: 0.4 }, out: 'gear', hp: 95, limit: 150000, breaks: [s > 0 ? 'wheel R' : 'wheel L', s > 0 ? 'wing R3' : 'wing L3'] })),
+        brake: { on: s > 0 ? 'brake R' : 'brake L', grip: 0.4 }, out: 'gear', hp: 95, limit: 150000, breaks: [s > 0 ? 'wheel R' : 'wheel L'] })),
       { kind: 'contact', id: 'tail wheel', parent: 'rear body', at: [-5.99, -0.78, 0], k: 90000, c: 5500, travel: 0.2, grip: 0.7, roll: 0.03, castor: true, out: 'gear', limit: 80000, breaks: ['rear body'] },
       { kind: 'contact', id: 'nose skid', at: [2.6, -0.8, 0], k: 290000, c: 16000, travel: 0.2, grip: 0.5, limit: 126000, breaks: ['airscrew', 'engine', 'pilot'] },
       { kind: 'contact', id: 'belly', at: [-0.4, -1.1, 0], k: 400000, c: 29000, travel: 0.2, grip: 0.45, limit: 270000, breaks: ['air duct below', 'main fuel tank', 'pilot', 'rear fuel tank'] },
