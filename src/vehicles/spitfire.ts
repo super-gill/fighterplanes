@@ -80,7 +80,7 @@ export function spitfire(fuel = 0.6): Blueprint {
         power: [
           [[20000, 380 * HP], [54900, 1165 * HP], [60800, 1287 * HP], [67800, 1438 * HP], [73300, 1537 * HP], [82000, 1705 * HP], [101325, 1595 * HP], [120000, 1500 * HP]],
           [[15000, 420 * HP], [20500, 620 * HP], [27200, 850 * HP], [32700, 1010 * HP], [39000, 1185 * HP], [46500, 1370 * HP], [54900, 1580 * HP], [101325, 1330 * HP], [120000, 1250 * HP]]],
-        change: [61900], changeBy: ['air', 'current'], ram: 1, lever: [[0, 0], [0.3, 0.16], [0.6, 0.42], [1, 0.82], [1.1, 1]], throttle: 'throttle', ignition: 'ignition', fuel: 'fuel', burn: 9.2e-8, jet: 6e-4,
+        change: [61900], full: 225400 /* +18 lb/sq in over 14.7 */, changeBy: ['air', 'current'], ram: 1, lever: [[0, 0], [0.3, 0.16], [0.6, 0.42], [1, 0.82], [1.1, 1]], throttle: 'throttle', ignition: 'ignition', fuel: 'fuel', burn: 9.2e-8, jet: 6e-4,
         // a pressure carburettor, so no float chamber to empty. Oil: 10 s is the P-51's limit with the same family of engine; the other times are estimates
         feeds: [{ id: 'tank outlet', what: 'fuel', below: 0.1, lasts: 15, back: 1 }, { id: 'oil pump inlet', what: 'oil', below: 0.1, lasts: 10, back: 2, wear: 0.006 }, { id: 'header tank outlet', what: 'coolant', below: 0.1, lasts: 20, back: 2 }],
         // Counted by power, because boost fades above full throttle height: BS.543 climbed to 36,000 ft at 3,000 rpm and full throttle without tiring.

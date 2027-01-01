@@ -33,15 +33,15 @@ interface Moving { mesh: THREE.Object3D; axis: THREE.Vector3; act: number; up: n
 interface Ready {
   kit: Kit; pieces: { id?: string; hinge?: Hinged; slide?: Slide; skin: THREE.BufferGeometry; paint?: THREE.BufferGeometry }[];
   /** everything that keeps still in one mesh, for an aircraft with nothing missing, and the same with the hinged parts shut for one far away */
-  still: THREE.BufferGeometry; whole: THREE.BufferGeometry; paint: THREE.BufferGeometry; spinner: THREE.BufferGeometry; blades: THREE.BufferGeometry; legs: THREE.BufferGeometry[]; glass: THREE.BufferGeometry; disc: THREE.BufferGeometry;
+  still: THREE.BufferGeometry; /** of that, what only shows from outside */ outside: THREE.BufferGeometry; whole: THREE.BufferGeometry; paint: THREE.BufferGeometry; spinner: THREE.BufferGeometry; blades: THREE.BufferGeometry; legs: THREE.BufferGeometry[]; glass: THREE.BufferGeometry; disc: THREE.BufferGeometry;
 }
 const ready = new Map<string, Ready>();
 function prepare(plan: Blueprint): Ready {
   let r = ready.get(plan.name); if (r) return r;
-  const kit = KITS[plan.name](plan), still = new Shape(), whole = new Shape(), marks = new Shape();
-  for (const p of kit.pieces) { whole.add(p.skin, p.hinge?.at); if (!p.hinge && !p.slide) still.add(p.skin); if (p.paint) marks.add(p.paint); }
+  const kit = KITS[plan.name](plan), still = new Shape(), outside = new Shape(), whole = new Shape(), marks = new Shape();
+  for (const p of kit.pieces) { whole.add(p.skin, p.hinge?.at); if (!p.hinge && !p.slide) (p.outside ? outside : still).add(p.skin); if (p.paint) marks.add(p.paint); }
   whole.add(kit.airscrew.spinner, kit.airscrew.at);
-  r = { kit, pieces: kit.pieces.map((p) => ({ id: p.id, hinge: p.hinge, slide: p.slide, skin: p.skin.geometry(), paint: p.paint?.geometry() })), still: still.geometry(), whole: whole.geometry(), paint: marks.geometry(), spinner: kit.airscrew.spinner.geometry(), blades: kit.airscrew.blades.geometry(), legs: kit.legs.map((l) => l.skin.geometry()), glass: kit.glass.geometry(), disc: new THREE.CircleGeometry(kit.airscrew.radius, 28) };
+  r = { kit, pieces: kit.pieces.map((p) => ({ id: p.id, hinge: p.hinge, slide: p.slide, skin: p.skin.geometry(), paint: p.paint?.geometry() })), still: still.geometry(), outside: outside.geometry(), whole: whole.geometry(), paint: marks.geometry(), spinner: kit.airscrew.spinner.geometry(), blades: kit.airscrew.blades.geometry(), legs: kit.legs.map((l) => l.skin.geometry()), glass: kit.glass.geometry(), disc: new THREE.CircleGeometry(kit.airscrew.radius, 28) };
   // tear one up beforehand: the browser runs this three times as fast once it has done it a few times, and the first real one comes in the middle of a fight
   const all = new Heap(); for (const p of kit.pieces) { const i = plan.parts.findIndex((q) => q.id === p.id && q.kind === 'foil'); if (i >= 0 && !p.hinge && all.size < 16) all.add(rend(p.skin, new Rip({ i, at: plan.parts[i].at, way: unit((plan.parts[i] as Foil).half), seed: i }, plan.parts[i]), 1, true)); } all.geometry(true).g.dispose();
   ready.set(plan.name, r); return r;
@@ -53,9 +53,11 @@ const CROOK = 0.5;
 const NOTHING = new THREE.Object3D();
 export class Model {
   readonly root = new THREE.Group();
+  /** whoever looks sits in it: leave out its hood, glass and pilot */
+  inside = false;
   private pieces: { index: number; object: THREE.Object3D; /** torn off on its own */ hinge?: { off: boolean }; /** place in the kit, for the pieces that have one */ n: number; gone: boolean }[] = []; private bend = 0; private groups = new Map<number, THREE.Group>(); private own: THREE.BufferGeometry[] = []; private holes?: Holes; readonly moving: Moving[] = []; private disc?: THREE.Object3D; private blades?: THREE.Object3D; readonly slides: { o: THREE.Object3D; foil: number; s: Slide }[] = []; private wheels: { o: THREE.Object3D; i: number; y: number }[] = [];
   private body = new THREE.Group(); private turn = 0;
-  private sets?: { whole: THREE.Object3D; still: THREE.Mesh; marks: THREE.Mesh; hinged: THREE.Object3D; near: THREE.Object3D }; private folds: { o: THREE.Object3D; axis: THREE.Vector3; angle: number }[] = []; private broken = false;
+  private sets?: { whole: THREE.Object3D; still: THREE.Mesh; outside: THREE.Mesh; marks: THREE.Mesh; hinged: THREE.Object3D; near: THREE.Object3D }; private folds: { o: THREE.Object3D; axis: THREE.Vector3; angle: number }[] = []; private broken = false;
 
   private arms: { o: THREE.Mesh; i: number }[] = [];
   constructor(readonly m: Machine, private loose?: Loose) { this.root.add(this.body); if (KITS[m.plan.name]) this.drawn(prepare(m.plan)); else this.truck(); m.hooks.forEach((h, i) => { const o = new THREE.Mesh(new THREE.BoxGeometry(h.part.length, 0.07, 0.07).translate(-h.part.length / 2, 0, 0), black); o.castShadow = true; o.position.set(...h.part.at); this.body.add(o); this.arms.push({ o, i }); }); }
@@ -64,7 +66,7 @@ export class Model {
 
   private drawn(r: Ready) {
     const put = (to: THREE.Object3D, g: THREE.BufferGeometry, m: THREE.Material, shade = true) => { const o = new THREE.Mesh(g, m); o.castShadow = shade; to.add(o); return o; }, set = () => { const g = new THREE.Group(); this.body.add(g); return g; };
-    const hinged = set(), near = set(), wholes = set(), still = put(this.body, r.still, skin), marks = put(this.body, r.paint, paint, false); this.sets = { whole: wholes, still, marks, hinged, near };
+    const hinged = set(), near = set(), wholes = set(), still = put(this.body, r.still, skin), outside = put(this.body, r.outside, skin), marks = put(this.body, r.paint, paint, false); this.sets = { whole: wholes, still, outside, marks, hinged, near };
     put(wholes, r.whole, skin); put(wholes, r.paint, paint, false); put(near, r.glass, glass, false);
     const follow = (id: string | undefined, object: THREE.Object3D, n = -1, hinge?: { off: boolean }) => { const index = id === undefined ? undefined : this.m.index[id]; if (index !== undefined) this.pieces.push({ index, object, hinge, n, gone: false }); };
     r.pieces.forEach((p, n) => {
@@ -84,7 +86,7 @@ export class Model {
 
   /** Draw it as it is now: everything that keeps still in one mesh again, cut and bent, and let go of what has just come off. */
   private rebuild(seen: boolean) {
-    const m = this.m, r = prepare(m.plan), parts = m.plan.parts, rips = new Map<number, Rip>(), rest = new Heap(), marks = new Heap(), falls = new Map<string, { skin: Heap; paint: Heap }>(), first = this.own; this.own = []; this.broken = true;
+    const m = this.m, r = prepare(m.plan), parts = m.plan.parts, rips = new Map<number, Rip>(), rest = new Heap(), outside = new Heap(), marks = new Heap(), falls = new Map<string, { skin: Heap; paint: Heap }>(), first = this.own; this.own = []; this.broken = true;
     for (const c of m.cuts) rips.set(c.i, new Rip(c, parts[c.i])); const body = m.cuts.filter((c) => parts[c.i].kind === 'lump').map((c) => rips.get(c.i)!);
     /** the break that took a part with it */
     const by = (i: number): Cut | undefined => { for (let k: number | undefined = i; k !== undefined; k = m.index[parts[k].parent ?? '']) { const c = m.cuts.find((x) => x.i === k); if (c) return c; } };
@@ -102,11 +104,11 @@ export class Model {
         if (moves) { q.object.visible = !!stay && stay.size > 0; if (rip && stay) { const h = new Heap(); h.add(stay); use(q.object, h); } if (rip && q.object.children[0]) q.object.children[0].visible = false; if (how) this.hold(q.index, how).add(q.object); }
         q.gone = now;
       }
-      if (moves || !stay) return; rest.add(stay, undefined, how); if (paint) marks.add(paint, undefined, how);
+      if (moves || !stay) return; (p.outside ? outside : rest).add(stay, undefined, how); if (paint) marks.add(paint, undefined, how);
     });
     for (const rip of body) this.parted.add(rip.cut.i);
     for (const q of this.pieces) if (q.n < 0) { const now = !!m.gone[q.index]; q.object.visible = !now; if (now && !q.gone && seen && q.n < -1) { const l = r.kit.legs[-2 - q.n]; fall('x' + q.index).skin.add(l.skin, l.at); } q.gone = now; }
-    use(this.sets!.still, rest); use(this.sets!.marks, marks, false); for (const g of first) g.dispose();
+    use(this.sets!.still, rest); use(this.sets!.outside, outside); use(this.sets!.marks, marks, false); for (const g of first) g.dispose();
     this.holes?.bend((i) => this.bent(i));
     if (this.loose) for (const f of falls.values()) {
       if (!f.skin.size) continue; const { g, c, across } = f.skin.geometry(true, 'find'), o = new THREE.Group(), a = new THREE.Mesh(g, skin); a.castShadow = true; o.add(a); if (f.paint.size) o.add(new THREE.Mesh(f.paint.geometry(false, c).g, paint));
@@ -138,7 +140,7 @@ export class Model {
     if (this.sets && (fresh || bend !== this.bend)) { this.bend = bend; this.rebuild(d < 3000); }
     for (const q of this.pieces) if (!this.sets && q.object.visible === !!m.gone[q.index]) q.object.visible = !m.gone[q.index];
     this.holes?.update(m, d < FAR);
-    if (this.sets) { const s = this.sets, far = d > FAR; s.whole.visible = far && !this.broken; s.still.visible = s.marks.visible = !far || this.broken; s.hinged.visible = s.near.visible = !far; } // one mesh far away, few near by
+    if (this.sets) { const s = this.sets, far = d > FAR; s.whole.visible = far && !this.broken; s.still.visible = s.marks.visible = !far || this.broken; s.outside.visible = s.still.visible && !this.inside; s.hinged.visible = !far; s.near.visible = !far && !this.inside; } // one mesh far away, few near by
     const g = m.actuator('gear'); for (const f of this.folds) f.o.quaternion.setFromAxisAngle(f.axis, (1 - g) * f.angle);
     if (d > 1500) return;
     for (const a of this.arms) { const h = m.hooks[a.i]; a.o.visible = !m.gone[m.index[h.part.id]]; a.o.rotation.z = h.angle; }
