@@ -23,7 +23,7 @@ export const SCENES: readonly Scene[] = [
   // 165 m/s is about what all four hold level up there without using full power; 125 would be close to the stall in any turn
   { id: 'high', name: 'High altitude duel', note: 'One against one, head on at 8,000 m in thin air', friends: 0, foes: 1, ...meet(8000, 165, 6000) },
   { id: 'bounce', name: 'Bounce', note: 'You are 1,500 m above and behind an enemy who has not seen you', friends: 0, foes: 1, mine: above, theirs: below, sees: 1000 },
-  { id: 'bounced', name: 'Bounced', note: 'The other way round: the enemy dives on you from behind', friends: 0, foes: 1, mine: below, theirs: above },
+  { id: 'bounced', name: 'Bounced', note: 'The other way round: the enemy dives on you from behind', friends: 0, foes: 1, mine: below, theirs: { ...above, x: 1500 } },
   { id: 'four', name: 'Four against four', note: 'Three wingmen, four enemies', friends: 3, foes: 4, ...meet(3000) },
   { id: 'big', name: 'Sixteen against sixteen', note: '32 aircraft, every one on the full flight model', friends: 15, foes: 16, ...meet(3500) },
   { id: 'range', name: 'Test range', note: 'Nobody else about. Measures climb, turn and roll, to compare aircraft', friends: 0, foes: 0, ...meet(2000), range: true },

@@ -30,6 +30,8 @@ export interface Hinge {
   cm: number;
   /** dynamic pressure at which the structure twists away all the effect */
   twistQ?: number;
+  /** [Mach number, how many times more it twists there than at low speed]: the pull of the hinged part moves back, and grows, near the speed of sound. Not counted if left out */
+  twistMach?: readonly (readonly [number, number])[];
   /** its own piece of the control run: once that is cut it trails in the wind */
   via?: string;
   /** speed at sea level density, m/s, past which it starts to shake itself off */
@@ -165,6 +167,11 @@ export interface Motor extends Common {
   ram: number;
   /** lever position to share of full power, for levers 0 to 1 and beyond */
   lever: readonly (readonly [number, number])[];
+  /**
+   * A lever setting held to less intake pressure than full power, with the power that gives, written as `power` is. A throttle cannot hold what the blower no
+   * longer delivers, so high up it loses little against full power where low down it loses much. Settings above it lie in between, those below are shares of it by `lever`.
+   */
+  eased?: { lever: number; power: readonly (readonly (readonly [number, number])[])[] };
   throttle: string; ignition: string; fuel: string;
   /** `what` is also the name of a supply, if the machine has one: when that runs out the motor goes without */
   feeds?: Feed[]; ratings?: Rating[];

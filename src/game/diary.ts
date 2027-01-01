@@ -9,6 +9,7 @@ import type { World } from '../sim/world';
 import type { V3 } from '../sim/math';
 import type { Chase } from './chase';
 import { line, type Word } from './advice';
+import type { Hands } from './pad';
 
 /** what holds the nose back, by number */
 export const LIMITS = ['', 'lift', 'g', 'heavy'];
@@ -25,6 +26,9 @@ export class Diary {
   private at(t: number) { return this.last = Math.max(this.last, t); }
   key(t: number, code: string, down: boolean) { this.rec.mark('key', this.at(t), { key: code, down }); }
   wheel(t: number, dy: number, throttle: number) { this.rec.mark('wheel', this.at(t), { dy, throttle }); }
+  /** the controller, in every picture while it is the one in use: sticks as the browser gives them, -1 to 1, right and down, and the triggers */
+  pad(t: number, h: Hands) { if (!this.rec.flight.cut) (this.sticks ??= this.rec.keep('pad', [{ id: 't', step: 5e-4, runs: true }, ...['leftx', 'lefty', 'rightx', 'righty', 'l2', 'r2'].map((id) => ({ id, step: 0.005, runs: true }))])).add([this.at(t), ...h.raw, h.l2, h.r2]); }
+  private sticks?: Track;
   /** everything the browser reports, with what the game did not believe marked as false (see mouse.ts) */
   moved(t: number, dx: number, dy: number, real = true) { if (!this.rec.flight.cut) this.mouse.add([this.at(t), dx, dy, real ? 0 : 1]); }
   mark(type: string, what: Record<string, Plain | Machine> = {}) { this.rec.mark(type, this.w.time, what); }

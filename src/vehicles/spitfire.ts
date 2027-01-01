@@ -42,6 +42,8 @@ const cannon = (side: 1 | -1) => ({
 
 /** Speed, m/s at sea level density, where the ailerons start to shake themselves off: 774 km/h, War Thunder's for this aircraft. The Pilot's Notes stop at 724. */
 const SHAKES = 774 / 3.6;
+/** How far an aileron goes each way, degrees: one up, the other down, whichever way it rolls. NACA measured about 45 in all on a Va, the same both ways (L-334, figure 26) */
+const AILERON = { up: 24, down: 21 };
 /** Breaking loads for twist and for the tail, N m. Estimates, see `rear body` */
 const WRING = 100000, REAR = 115000, TAIL = 14000;
 
@@ -121,7 +123,7 @@ export function spitfire(fuel = 0.6): Blueprint {
         name: 'wing', root: [0, -0.7, 0], flat: 0.79, half: 5.61, strips: 8, area: 22.48, chord: (t) => 2.54 * Math.sqrt(1 - t * t), twist: (t) => (2 - 2.5 * t) * DEG,
         dihedral: 6 * DEG, sweep: (t) => 0.02 * t, section: (t) => (t < 0.5 ? root : tip), mass: 470, hp: 150, strength: 330000, wring: WRING, build: wingBuild,
         hinges: (t, side) => [
-          ...(t > 0.5 && t < 0.87 ? [{ on: 'ailerons', up: -side * 24 * DEG, down: side * 21 * DEG, tau: 0.335, stallGain: 0.4, drag: 0.012, cm: -0.55, twistQ: 41000, via: `aileron cables ${side > 0 ? 'R' : 'L'}`, flutter: SHAKES }] : []),
+          ...(t > 0.5 && t < 0.87 ? [{ on: 'ailerons', up: (side > 0 ? -AILERON.up : AILERON.down) * DEG, down: (side > 0 ? AILERON.down : -AILERON.up) * DEG, tau: 0.375, stallGain: 0.4, drag: 0.012, cm: -0.55, twistQ: 41000, via: `aileron cables ${side > 0 ? 'R' : 'L'}`, flutter: SHAKES }] : []),
           ...(t > 0.12 && t < 0.55 ? [{ on: 'flaps', up: 82 * DEG, down: 0, tau: 0.34, stallGain: 0.6, drag: 0.15, cm: -0.13 }] : [])],
       }),
       ...wing({

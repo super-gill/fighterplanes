@@ -6,7 +6,7 @@ import { tacview } from '../src/game/tacview';
 import type { Track } from '../src/sim/track';
 
 const [file, what = 'summary', ...rest] = process.argv.slice(2);
-if (!file) { console.log('Which file? node tools/flight.mjs <saved flight> [at | hands | table | picture | columns | tacview]'); process.exit(1); }
+if (!file) { console.log('Which file? node tools/flight.mjs <saved flight> [at | hands | table | picture | pad | columns | tacview]'); process.exit(1); }
 const f = await load(readFileSync(file, 'utf8')), num = rest.map(Number), neat = (x: number) => String(+x.toFixed(4));
 /** the rows between two times, no closer together than `every` */
 function csv(t: Track, a: number, b: number, every: number, want: string[]) {
@@ -26,5 +26,6 @@ else if (what === 'at') {
   out.sort((x, y) => x.t - y.t).forEach((l) => console.log(`${l.t.toFixed(3)}  ${l.s}`));
 } else if (what === 'table') { const every = Number.isFinite(num[3]) ? num[3] : 0; csv(f.crafts[num[0]].track, num[1], num[2], every, rest.slice(Number.isFinite(num[3]) ? 4 : 3)); }
 else if (what === 'picture') { if (!f.extra.picture) throw new Error('This recording has no pictures.'); csv(f.extra.picture, num[0], num[1], num[2] || 0, []); }
+else if (what === 'pad') { if (!f.extra.pad) throw new Error('No controller was used in this flight.'); csv(f.extra.pad, num[0], num[1], num[2] || 0, []); }
 else if (what === 'tacview') { writeFileSync(rest[0], tacview(f)); console.log(`Written to ${rest[0]}`); }
 else console.log(`I do not know "${what}".`);

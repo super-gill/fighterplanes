@@ -17,6 +17,7 @@ h2{font-size:15px;margin:14px 0 6px}.pick{display:flex;flex-direction:column;gap
 dl{display:grid;grid-template-columns:auto 1fr;gap:3px 14px;margin:0;font-size:14px}dt{font-weight:600;white-space:nowrap}dd{margin:0}
 .set{display:flex;align-items:center;gap:10px;margin-top:6px;font-size:14px}.set input,.set select{flex:1}
 [hidden]{display:none!important}
+#handed{margin:8px 0 0;font-size:13px;color:#56635c}.set input[type=checkbox]{flex:none}body.pad canvas{cursor:none}
 .plain{border:0;background:#dde1d2;color:inherit;padding:8px 14px}.plain:hover{background:#d0d6c2}.plain:disabled{color:#8a948b;cursor:default}.main{background:#b8472f;color:#fff;font-weight:600}.main:hover{background:#a33c26}
 #more{display:flex;gap:8px;margin-top:8px}#more button{flex:1}
 #debrief{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(28,40,44,.35);padding:20px}#debrief .card{width:min(1080px,100%)}
@@ -39,6 +40,8 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:3px 14px;margin:0;font-size:1
 <h2>Situation</h2><div class="pick" id="scene"></div>
 </div><div>
 <h2>Controls</h2><dl id="keys"></dl>
+<p id="handed"></p>
+<div class="set" id="padset" hidden><label for="push">Right stick</label><select id="push"><option value="">pull back to climb</option><option value="1">push up to climb</option></select><label><input id="shakes" type="checkbox"> Vibration</label></div>
 <div class="set"><label for="gain">Mouse</label><input id="gain" type="range" min="0.3" max="3" step="0.05" value="1"></div>
 <div class="set" id="from" style="white-space:nowrap" hidden><label for="high">Start at</label><select id="high"></select><label for="fast">speed</label><select id="fast"></select></div>
 <div class="set" id="seas" hidden><label for="sea">Sea</label><select id="sea"></select></div>
