@@ -8,9 +8,9 @@
 import type { Blueprint, Hook, Lump } from '../sim/parts';
 
 export const SEAFIRE = 10500 * 4.448;
-/** `bears`: pull it is made to work at, N; left out, 2.5 times the weight */
+/** A plan that has a hook of its own is left as it is. `bears`: pull it is made to work at, N; left out, 2.5 times the weight */
 export function hooked(plan: Blueprint, bears?: number): Blueprint {
-  const rear = plan.parts.find((p): p is Lump => p.kind === 'lump' && p.id === 'rear body'); if (!rear) return plan;
+  const rear = plan.parts.find((p): p is Lump => p.kind === 'lump' && p.id === 'rear body'); if (!rear || plan.parts.some((p) => p.kind === 'hook')) return plan;
   const z = rear.zone!, weight = plan.parts.reduce((n, p) => n + (p.mass ?? 0) + (p.kind === 'lump' && p.store ? plan.stores.filter((s) => s.id === p.store).reduce((k, s) => k + s.amount * s.unitMass, 0) : 0), 0);
   const hook: Hook = { kind: 'hook', id: 'arrester hook', at: [z.at[0] + z.size[0] / 2 - 0.5, z.at[1] - z.size[1] / 2, 0], mass: 12, length: 1.83, swing: [0.02, 1.0], on: 'arrester', press: 220, damp: 45, bounce: 0.25, limit: bears ?? 2.5 * 9.81 * weight, parent: 'rear body' };
   // after the other parts, so that they keep their places
