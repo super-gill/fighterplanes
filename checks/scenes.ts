@@ -1,11 +1,12 @@
 /** The situations on the menu: does everybody start flying well, does a bounce surprise, and does the test range measure what the aircraft does? */
 import { World, RATE } from '../src/sim/world';
 import { Machine } from '../src/sim/machine';
-import { attitude, clamp, len, sub, unit, type V3 } from '../src/sim/math';
+import { attitude, clamp, dice, len, sub, unit, type V3 } from '../src/sim/math';
 import { airAt } from '../src/sim/air';
 import { Instructor } from '../src/pilot/instructor';
 import { Pilot } from '../src/pilot/pilot';
 import { SCENES, place, type Start } from '../src/game/scenes';
+import { MIXES, skilled } from '../src/game/ranks';
 import { Range, HEIGHTS, speeds, type Best } from '../src/game/range';
 import { land } from '../src/game/land';
 import { spitfire } from '../src/vehicles/spitfire';
@@ -27,6 +28,12 @@ const poor: string[] = []; for (const [name, s] of starts) for (const f of CRAFT
   if (worst > 40 || hard > 2 || top > 0.9) poor.push(`${m.plan.name}, ${name}: off by ${worst.toFixed(0)} m, ${hard.toFixed(1)} g, ${(top * 100).toFixed(0)}% of the stalling angle`);
 }
 say(!poor.length, `${starts.length} starts in four aircraft: all fly on within 40 m of height and 2 g of steady flight${poor.map((p) => `\n        ${p}`).join('')}`);
+
+// Who flies in a bigger fight: a good leader in every four, mostly beginners, and on the whole as good as the slider says. One on his own is exactly that
+{
+  const r = dice(7), mix = MIXES[1], all = Array.from({ length: 16 }, (_, i) => skilled(0.45, i, 16, mix, r)), good = all.filter((s) => s > 0.75).length, green = all.filter((s) => s < 0.3).length, mean = all.reduce((a, b) => a + b) / 16;
+  say(good === 4 && green === 8 && Math.abs(mean - 0.45) < 0.03 && skilled(0.45, 0, 1, mix, r) === 0.45, `sixteen on one side: ${good} good pilots, ${green} beginners, ${mean.toFixed(2)} on average; alone, what the slider says`);
+}
 
 // A bounce: flying straight on until somebody is close, or until rounds go past
 {
