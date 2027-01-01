@@ -16,8 +16,16 @@ const listed = (parts: string[]) => and([...new Set(parts.map(plainly))].slice(0
 
 /** How an aircraft ended. A pilot who dies in the very moment the aircraft hits the ground was not killed by a bullet, and a collision is one whatever broke in it. */
 function how(f: Flight, e: Entry): { text: string; met: number } {
-  const last = f.entries.filter((k) => k.who === e.who && k.type === 'break' && k.t <= e.t && k.t > e.t - 5), met = N([...last].reverse().find((k) => N(k, 'near') >= 0) ?? e, 'near');
-  return { text: e.end === 'crew' && last.some((k) => k.touching && k.t > e.t - 0.2) ? 'flew into the ground' : ended(S(e, 'end')), met };
+  const last = f.entries.filter((k) => k.who === e.who && k.type === 'break' && k.t <= e.t && k.t > e.t - 5), ram = met(f, e);
+  return { text: e.end === 'crew' && last.some((k) => k.touching && k.t > e.t - 0.2) ? 'flew into the ground' : ended(S(e, 'end')), met: ram };
+}
+/** Who it had run into in the last seconds before it was lost, or -1. A hit after that is what brought it down instead. */
+function met(f: Flight, e: Entry) {
+  for (const k of [...f.entries].reverse()) {
+    if (k.t > e.t || (k.who !== e.who && k.by !== e.who)) continue; if (k.t < e.t - 5) return -1;
+    if (k.type === 'hit' && k.who === e.who) return -1; if (k.type === 'clash') return N(k, k.who === e.who ? 'by' : 'who'); if (k.who === e.who && N(k, 'near') >= 0) return N(k, 'near');
+  }
+  return -1;
 }
 export function rows(f: Flight): Row[] {
   const out: Row[] = f.crafts.map((c, i) => ({ i, name: nameOf(c), plan: c.plan, side: Number(c.about.side ?? 0), you: !!c.about.you, guns: [], fired: 0, hits: 0, taken: 0, kills: 0 })), gun = (i: number, l: number) => { const what = f.crafts[i].launchers[l]?.what ?? 'gun'; let g = out[i].guns.find((k) => k.what === what); if (!g) out[i].guns.push(g = { what, fired: 0, hits: 0, range: 0 }); return g; };
@@ -42,7 +50,9 @@ export function lines(f: Flight): Line[] {
       const by = N(e, 'by'), to = N(e, 'who'), shot = N(e, 'shot'), what = shot < 0 ? 'round' : f.crafts[by].launchers[f.shots.get(shot, 2)]?.what ?? 'round';
       let b = [...bursts].reverse().find((b) => b.by === by && b.who === to && e.t - b.last < 1.5); if (!b) { const p = place(f, by, e.t), q = place(f, to, e.t); bursts.push(b = { t: e.t, last: e.t, by, who: to, n: new Map(), range: Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]), broke: [], off: [] }); }
       b.last = e.t; b.n.set(what, (b.n.get(what) ?? 0) + 1); of.set(k, b);
-    } else if (e.type === 'wreck') { const i = N(e, 'who'); if (e.t > (down.get(i) ?? Infinity) && !grounded.has(i)) { grounded.add(i); out.push({ t: e.t, of: [i], kind: 'damage', big: false, text: `${You(i)} hit the ground and blew up` }); } }
+    } else if (e.type === 'wreck') { const i = N(e, 'who'); if (e.t > (down.get(i) ?? Infinity) && !grounded.has(i)) { grounded.add(i); out.push({ t: e.t, of: [i], kind: 'damage', big: false, text: N(e, 'near') >= 0 ? `${You(i)} ran into ${who(N(e, 'near'))} and broke up` : `${You(i)} hit the ground and blew up` }); } }
+    else if (e.type === 'clash') { const i = N(e, 'who'), by = N(e, 'by'), [a, b] = f.crafts[by]?.about.you ? [by, i] : [i, by]; out.push({ t: e.t, of: [a, b], kind: 'damage', big: true, text: `${You(a)} collided with ${who(b)}, closing at ${Math.round(N(e, 'fast') * 3.6)} km/h` }); }
+    else if (e.type === 'nick') { const i = N(e, 'who'), by = N(e, 'by'); if (e.t <= (down.get(i) ?? Infinity)) out.push({ t: e.t, of: by >= 0 ? [i, by] : [i], kind: 'damage', big: false, text: `${You(i)} damaged the airscrew ${by >= 0 ? `by cutting into ${who(by)}` : 'on the ground'}` }); }
     else if (e.type === 'break' || e.type === 'shed') {
       const b = of.get(N(e, 'hit')), part = e.type === 'shed' ? `${S(e, 'on')} on the ${plainly(S(e, 'part'))}` : S(e, 'part');
       if (b) { (e.type === 'shed' || e.off ? b.off : b.broke).push(part); return; }
