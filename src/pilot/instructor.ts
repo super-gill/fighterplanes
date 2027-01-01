@@ -8,7 +8,7 @@ import { Machine } from '../sim/machine';
 import { G } from '../sim/air';
 import type { Blueprint } from '../sim/parts';
 
-interface Touch { pitch: number; roll: number; yaw: number; most: number; least: number }
+interface Touch { pitch: number; roll: number; yaw: number; most: number; least: number; /** the most lift there is, in g per Pa */ lift: number }
 const known = new Map<string, Touch>();
 /** Try the controls on a spare copy: angular acceleration per unit input and per Pa, and the angles where lift peaks. */
 function learn(plan: Blueprint): Touch {
@@ -18,7 +18,7 @@ function learn(plan: Blueprint): Touch {
   let most = 0.1, least = -0.1, top = 0, bottom = 0;
   for (let a = 0.04; a < 0.5; a += 0.01) { const n = m.lift(a, 110); if (n > top * 1.004) { top = n; most = a; } }
   for (let a = -0.04; a > -0.4; a -= 0.01) { const n = m.lift(a, 110); if (n < bottom * 1.004) { bottom = n; least = a; } }
-  const t = { pitch: pitch / q, roll: roll / q, yaw: yaw / q, most, least };
+  const t = { pitch: pitch / q, roll: roll / q, yaw: yaw / q, most, least, lift: top / q };
   known.set(plan.name, t); return t;
 }
 
@@ -76,10 +76,16 @@ export class Instructor {
     return unit(toWorld(m.R, [(e[0] * c - e[1] * s) * f, (e[0] * s + e[1] * c) * f, z]));
   }
 
+  private lead = 0;
+  /** Where the turn being flown is going: ahead of the nose by as much as asks for that turn, as in `carry`. For `steer`, which has no aim of its own. */
+  ahead(dt: number): V3 {
+    this.lead += (clamp(this.m.omega[2] / 3.4, -0.1, 0.35) - this.lead) * (1 - Math.exp(-dt * 6)); return unit(toWorld(this.m.R, [Math.cos(this.lead), Math.sin(this.lead), 0]));
+  }
+
   /** aim is a world direction. Keys take over one axis each, as far as they are pressed. */
-  fly(dt: number, aim: V3, keys: Keys) {
+  fly(dt: number, aim: V3, keys: Keys, /** a pedal goes as far as it is pushed, a key does not know how far */ pedal?: number) {
     const m = this.m, t = this.touch, V = Math.max(m.speed, 25), R = m.R, w = m.omega, q = Math.max(m.q̄, 350), hand = this.hand;
-    hand.pitch = press(hand.pitch, keys.pitch, dt); hand.roll = press(hand.roll, keys.roll, dt); hand.yaw = press(hand.yaw, keys.yaw, dt);
+    hand.pitch = press(hand.pitch, keys.pitch, dt); hand.roll = press(hand.roll, keys.roll, dt); hand.yaw = pedal ?? press(hand.yaw, keys.yaw, dt);
     // rudder held near the aim is a wish to skid: keep the wings level and the height of the nose, and do not pull it back sideways
     const flatNose = Math.hypot(R[0], R[6]), flatAim = Math.hypot(aim[0], aim[2]);
     if (!keys.yaw) this.skid = false; else if (!this.yawing) this.skid = aim[0] * R[0] + aim[1] * R[3] + aim[2] * R[6] > 0.94 && flatNose > 0.3 && Math.abs(R[5]) < 0.5;
@@ -148,12 +154,7 @@ export class Instructor {
     const rWant = (1 - point) * (-drift - 3.5 * m.beta) + point * (-slip + sweep[1] - 3.4 * clamp(ez, -0.12, 0.12));
 
     const i = m.inputs;
-    const reach = (input: string) => { const a = m.plan.actuators.findIndex((x) => x.input === input); return a < 0 ? 1 : Math.min(1, m.holds(a) / q); }; // as far as the pilot can move it against the air
-    const drive = (want: number, is: number, kp: number, ki: number, power: number, sum: number, most: number): [number, number] => {
-      const err = want - is, raw = kp * err / power + sum, u = clamp(raw, -most, most);
-      if (raw === u || raw * err * power < 0) sum = clamp(sum + ki * err * dt / power, -0.8, 0.8);
-      return [u, sum];
-    };
+    const reach = (input: string) => this.reach(input, q), drive = (want: number, is: number, kp: number, ki: number, power: number, sum: number, most: number) => this.drive(dt, want, is, kp, ki, power, sum, most);
     const mostRoll = reach('roll'), mostPitch = reach('pitch'); let u: number; [u, this.ip] = drive(this.p, w[0], 7, keyed && hand.roll ? 0 : 9, t.roll * q, this.ip, mostRoll); i.roll = ask && hand.roll * ask > 0 ? hand.roll + Math.max(0, ask * u) * (ask - hand.roll) : u * (1 - Math.abs(hand.roll)) + hand.roll; if (hand.roll) this.ip *= 1 - dt * 3 * (keyed ? Math.abs(hand.roll) : 1);
     if (ground && !keys.pitch) { i.pitch = clamp(m.speed < 16 ? 0.4 : (ey - 0.02) * 3 - w[2] * 1.2, -0.85, 0.6); this.iq = 0; } else [i.pitch, this.iq] = drive(qWant, w[2], 9, 45, t.pitch * q, this.iq, mostPitch);
     if (!this.limit && !ground && (Math.abs(i.pitch) >= mostPitch || (Math.abs(i.roll) >= mostRoll && mostRoll < 0.98))) this.limit = 'heavy';
@@ -162,12 +163,59 @@ export class Instructor {
     i.brakeR = Math.max(0, foot); i.brakeL = Math.max(0, -foot);
     if (ground) { i.yaw = hand.yaw || clamp(ez * 5 + w[1] * 4 + this.ir, -1, 1); this.ir = hand.yaw ? 0 : clamp(this.ir + ez * 1.5 * dt, -0.6, 0.6); return; }
     const was = this.ir; [u, this.ir] = drive(rWant, w[1], 4.6, 18, t.yaw * q, this.ir, reach('yaw'));
-    if (hand.yaw) {
-      // as much rudder as the foot asks for, until the slip is about as much as the ailerons can hold level, then only enough to keep it there
-      const way = Math.sign(hand.yaw), push = Math.abs(hand.yaw), now = -m.beta * way, rate = -w[1] * way;
-      const foot = way * clamp((this.slipMost * push * clamp(1.25 - 2.5 * Math.abs(up[2]), 0.25, 1) - now - rate * 0.3) * 9, -0.2, push); this.ir = was * (1 - dt * 3); u = u * (1 - push) + foot;
-    }
+    if (hand.yaw) { this.ir = was * (1 - dt * 3); u = this.foot(hand.yaw, u); }
     i.yaw = clamp(u, -1, 1);
+  }
+  /** as far as the pilot can move it against the air */
+  private reach(input: string, q: number) { const m = this.m, a = m.plan.actuators.findIndex((x) => x.input === input); return a < 0 ? 1 : Math.min(1, m.holds(a) / q); }
+  /** One control: how far to move it to get a rate, and what it has learnt to hold. */
+  private drive(dt: number, want: number, is: number, kp: number, ki: number, power: number, sum: number, most: number): [number, number] {
+    const err = want - is, raw = kp * err / power + sum, u = clamp(raw, -most, most);
+    if (raw === u || raw * err * power < 0) sum = clamp(sum + ki * err * dt / power, -0.8, 0.8);
+    return [u, sum];
+  }
+  /** As much rudder as the foot asks for, until the slip is about as much as the ailerons can hold level, then only enough to keep it there. `u` is the rudder there would be without it. */
+  private foot(yaw: number, u: number) {
+    const m = this.m, way = Math.sign(yaw), push = Math.abs(yaw), now = -m.beta * way, rate = -m.omega[1] * way;
+    return u * (1 - push) + way * clamp((this.slipMost * push * clamp(1.25 - 2.5 * Math.abs(m.R[5]), 0.25, 1) - now - rate * 0.3) * 9, -0.2, push);
+  }
+
+  /** bank lost with the stick centred, radians: it is put back */
+  private lost = 0;
+  /** which way to roll along the ground with the feet off the rudder */
+  private track: V3 | null = null;
+  /**
+   * A stick in the player's hand, for a controller: there is no aim, each control goes as far as it is pushed, -1 to 1.
+   * Pitch asks for a share of the hardest turn there is right now, so all the way back is the same as holding the key: the edge of the stall, or what
+   * the pilot can take. Roll is the ailerons themselves. Centred, the nose and the bank stay where they were left. The rudder keeps the turn clean by itself.
+   */
+  steer(dt: number, stick: Keys) {
+    const m = this.m, t = this.touch, V = Math.max(m.speed, 25), w = m.omega, q = Math.max(m.q̄, 350), up: V3 = [m.R[3], m.R[4], m.R[5]], i = m.inputs, hand = this.hand, { pitch, roll, yaw } = stick;
+    if (m.touching && m.speed < 75) {
+      // on the wheels the instructor keeps it straight and the tail where it belongs, and gives way as far as the stick is moved
+      const flat = Math.hypot(m.R[0], m.R[6]) || 1; if (!this.track || yaw) this.track = [m.R[0] / flat, 0, m.R[6] / flat]; hand.pitch = hand.roll = hand.yaw = 0;
+      this.fly(dt, this.track, { pitch: 0, roll: 0, yaw: 0 }); const give = (a: number, b: number) => clamp(a * (1 - Math.abs(b)) + b, -1, 1);
+      i.pitch = give(i.pitch, pitch); i.roll = give(i.roll, roll); i.yaw = give(i.yaw, yaw);
+      if (yaw) { const foot = m.speed < 32 && m.speed > 1 ? yaw * 0.6 : 0; i.brakeR = Math.max(0, foot); i.brakeL = Math.max(0, -foot); }
+      hand.pitch = pitch; hand.roll = roll; hand.yaw = yaw; return;
+    }
+    this.track = null; this.eye = null; this.pace = [0, 0, 0]; this.p = w[0]; this.dp = 0; this.mine = this.owed = 0; this.over = this.skid = this.yawing = false; // so that the mouse can take over at any time
+    hand.pitch = pitch; hand.roll = roll; hand.yaw = yaw; i.brakeL = i.brakeR = 0;
+
+    const path = (m.load[1] * G - G * up[1]) / V, drift = (m.load[2] * G - G * up[2]) / V, much = Math.abs(pitch), body = ((pitch < 0 ? this.gLeast : this.gMost) * G - G * up[1]) / V;
+    const wing = path + 5 * (t.most * this.edge - m.alpha), hi = Math.min(wing, pitch < 0 ? (this.gMost * G - G * up[1]) / V : body), lo = Math.max(path + 5 * (t.least * 0.85 - m.alpha), pitch < 0 ? body : (this.gLeast * G - G * up[1]) / V);
+    // a share of the steady turn the wing can give at this speed; towards the end of the travel more and more of whatever gets there soonest
+    const steady = pitch < 0 ? body : Math.min(body, (q * t.lift * this.edge * G - G * up[1]) / V), rate = clamp(much * (steady + ((pitch < 0 ? lo : hi) - steady) * much * much), lo, hi);
+    this.limit = pitch > 0.9 && rate >= hi - 1e-9 ? (body < wing ? 'g' : 'lift') : '';
+    const mostPitch = this.reach('pitch', q), mostRoll = this.reach('roll', q); [i.pitch, this.iq] = this.drive(dt, rate, w[2], 9, 45, t.pitch * q, this.iq, mostPitch);
+    // hands off, the ailerons hold the bank and learn what that takes; that much stays in while the stick is out
+    // (a turn that climbs or dives needs a steady roll to keep its bank, as in `fly`)
+    const flat = up[1] * up[1] + up[2] * up[2], hold = (w[1] * up[1] + w[2] * up[2]) * up[0] / Math.max(0.15, flat) * clamp(flat * 4 - 0.6, 0, 1), off = clamp(1 - Math.abs(roll) / 0.06, 0, 1);
+    this.lost = off < 1 || (!this.lost && Math.abs(w[0] - hold) > 0.12) ? 0 : clamp(this.lost + (hold - w[0]) * dt, -0.2, 0.2);
+    const had = this.ip, [u, sum] = this.drive(dt, hold + 2.5 * this.lost, w[0], 7, 9, t.roll * q, had, mostRoll); this.ip = had + (sum - had) * off; i.roll = clamp(roll + had + (u - had) * off, -1, 1);
+    if (!this.limit && (Math.abs(i.pitch) >= mostPitch || (Math.abs(i.roll) >= mostRoll && mostRoll < 0.98))) this.limit = 'heavy';
+    const was = this.ir; let [foot, learnt] = this.drive(dt, -drift - 3.5 * m.beta, w[1], 4.6, 18, t.yaw * q, was, this.reach('yaw', q));
+    this.ir = learnt; if (yaw) { this.ir = was * (1 - dt * 3 * Math.abs(yaw)); foot = this.foot(yaw, foot); } i.yaw = clamp(foot, -1, 1);
   }
 }
 /** Direction the nose points, in the world. */
