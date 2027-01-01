@@ -63,6 +63,14 @@ const mg131 = { drag: 0.000037, life: 2.8, bore: 13, size: 1 };
 const ap13: Round = { ...mg131, name: '13 mm armour piercing', mass: 0.0385, speed: 710, pierce: 19 }, he13: Round = { ...mg131, name: '13 mm explosive incendiary', mass: 0.034, speed: 750, pierce: 4, blast: 1.2, shards: { n: 15, pierce: 2.5 }, fire: 0.2 };
 export const belt131: Round[] = [ap13, he13, ap13, { ...he13, tracer: true }];
 
+/** 20 mm Type 99 Mark 1, an Oerlikon FF made in Japan: 128 g at 600 m/s (published). Piercing 19 mm close up is War Thunder's. What is burst in it and the belt are estimates, after the Oerlikon shell it came from */
+const type99 = { drag: 0.000105, life: 3, bore: 20, size: 2, mass: 0.128 };
+const he99: Round = { ...type99, name: '20 mm explosive incendiary', pierce: 5, blast: 9, shards: { n: 45, pierce: 4 }, fire: 0.3 };
+export const belt99: Round[] = [he99, { ...he99, name: '20 mm explosive tracer', blast: 5, fire: 0.25, tracer: true }, { ...type99, name: '20 mm armour piercing', pierce: 19, fire: 0.05 }];
+/** 7.7 mm Type 97: a Vickers that fires the British .303 round made in Japan, at 745 m/s (published), so the bullets are taken to be as the British ones of 1941. The mix is an estimate */
+const ap77: Round = { ...ap303, name: '7.7 mm armour piercing' };
+export const belt97: Round[] = [{ ...ap77, name: '7.7 mm ball', pierce: 7 }, ap77, { ...inc303, name: '7.7 mm incendiary' }, { ...ap77, name: '7.7 mm tracer', tracer: true, fire: 0.03 }];
+
 /**
  * .50 M2 aircraft Browning. Piercing M2: 45.9 g at 875 m/s; piercing incendiary M8: 43 g at 887 m/s (published for the aircraft barrel).
  * Both go through about 22 mm of hard plate close up. Two of M8 to one of M2 with some tracer is an estimate for late 1943

@@ -7,6 +7,8 @@ import { spitfire } from './vehicles/spitfire';
 import { bf109 } from './vehicles/bf109';
 import { fw190 } from './vehicles/fw190';
 import { p47 } from './vehicles/p47';
+import { a6m2 } from './vehicles/a6m2';
+import { a6m2Book, diveLimit } from './vehicles/book';
 import { truck } from './vehicles/truck';
 import { Instructor, nose, press } from './pilot/instructor';
 import { Pilot } from './pilot/pilot';
@@ -43,12 +45,13 @@ const CRAFT = [
   { id: 'bf109', name: 'Bf 109 G-6', note: 'Guns in the nose, flaps you can set part way', make: bf109, book: bf109Book, side: 1, flaps: [0, 0.25, 0.5, 1], flapNames: ['up', 'combat', 'take-off', 'landing'] },
   { id: 'fw190', name: 'Fw 190 A-5', note: 'Rolls fastest, four cannon, poor in a long turn', make: fw190, book: fw190Book, side: 1, flaps: [0, 0.22, 1], flapNames: ['up', 'take-off', 'landing'] },
   { id: 'p47', name: 'P-47D-10', note: 'Heavy, eight guns, at its best high up and in a dive', make: p47, book: p47Book, side: 0, flaps: [0, 0.3, 0.5, 1], flapNames: ['up', 'combat', 'half', 'landing'] },
+  { id: 'a6m2', name: 'A6M2 Zero', note: 'Turns tightest when slow, stiff when fast, no armour', make: a6m2, book: a6m2Book, side: 1, flaps: [0, 0.25, 0.5, 1], flapNames: ['up', 'combat', 'take-off', 'landing'] },
   { id: 'truck', name: 'Light truck', note: 'Same sim engine, different parts', make: truck, book: undefined, side: 0, flaps: [0], flapNames: ['none'] },
 ] as const;
 /** the same with a hook for the carrier, see vehicles/hook.ts */
 const carrier = (c: (typeof CRAFT)[number]) => () => hooked(c.make(), c.id === 'spitfire' ? SEAFIRE : undefined);
 /** m/s indicated to come in at, a fifth or so above where each stalls with everything down */
-const INBOUND: Record<string, number> = { spitfire: 42, bf109: 47, fw190: 52, p47: 50 };
+const INBOUND: Record<string, number> = { spitfire: 42, bf109: 47, fw190: 52, p47: 50, a6m2: 34 };
 /** what the other side can send up: anything there that flies, so anything with flight limits */
 const against = (side: number) => CRAFT.filter((c) => c.book && c.side !== side);
 const PRESETS = [
@@ -67,6 +70,7 @@ let diary: Diary, flights: Flight[] = [], marks = 0, shown = 0, remark = false;
 const instant = () => w.time + Math.min(0.1, over + Math.max(0, performance.now() - shown) / 1000);
 const after = new After(view, hud, (n, parts) => { const c = CRAFT.find((k) => k.make().name === n); return c && (parts.includes('arrester hook') ? carrier(c)() : c.make()); }, { miles: () => miles, closed: () => { remark = true; list(); } });
 /** the test range: where it starts, what is being measured, and the best of each aircraft at each height since the page was opened */
+const offered = () => speeds(high, craft.book ? diveLimit(craft.book, high) : undefined);
 let high = 2000, brisk = 400, range: Range | null = null; const bests = new Map<number, Map<string, Best>>();
 /** the ship, if there is one, the weather round it, and how long the brakes have been held at full throttle: they are let go after a second of it */
 let ship: Platform | null = null, sea = 1, chocks = 0, told = '', toldFor = 0;
@@ -87,7 +91,7 @@ function setUp() {
     if (speed > 5) m.running(0.92, 85);
     w.machines.push(m); names.set(m, { m, friend: s === side, name }); return m;
   };
-  const mine = scene.range ? { ...scene.mine, high, fast: speeds(high).find((k) => k.ias === brisk)!.fast } : scene.mine;
+  const mine = scene.range ? { ...scene.mine, high, fast: (offered().find((k) => k.ias === brisk) ?? offered().pop()!).fast } : scene.mine;
   ship = scene.ship ? sail(w, essex, SEAS[sea], seed) : null; chocks = 0; told = '';
   if (ship) {
     const make = carrier(craft), on = scene.ship === 'deck' || wheels, s = on ? spot(ship, make(), 50) : null, c = astern(ship, 1100, 158, -60 /* to port, or the nose hides her */), fast = INBOUND[craft.id] ?? 45;
@@ -253,7 +257,7 @@ function list() {
   fill('craft', CRAFT, () => craft, (x) => { craft = x; }); fill('scene', SCENES, () => scene, (x) => { scene = x; }); if (dirty) $('go').textContent = 'Fly';
   const rivals = against(craft.side); if (!rivals.some((c) => c.id === foe)) foe = ''; $('foe').replaceChildren(...[...rivals, ...(rivals.length > 1 ? [{ id: '', name: 'One of each in turn' }] : [])].map((c) => new Option(c.name, c.id, false, c.id === foe))); $<HTMLButtonElement>('after').disabled = !flights.length;
   $('seas').hidden = !scene.ship; $('sea').replaceChildren(...SEAS.map((s, i) => new Option(`${s.name}: wind ${miles ? `${(s.wind * 2.237).toFixed(0)} mph` : `${(s.wind * 3.6).toFixed(0)} km/h`}, swell ${miles ? `${(s.swell[0] * 3.281).toFixed(0)} ft` : `${s.swell[0]} m`}`, String(i), false, i === sea)));
-  $('from').hidden = !scene.range; const quick = speeds(high); if (!quick.some((k) => k.ias === brisk)) brisk = quick[quick.length - 1].ias;
+  $('from').hidden = !scene.range; const quick = offered(); if (!quick.some((k) => k.ias === brisk)) brisk = quick[quick.length - 1].ias;
   $('high').replaceChildren(...HEIGHTS.map((h) => new Option(miles ? `${(h * 3.281 / 100).toFixed(0)}00 ft` : `${h.toLocaleString('en-GB')} m`, String(h), false, h === high))); $('fast').replaceChildren(...quick.map((k) => new Option(miles ? `${(k.ias / 1.609).toFixed(0)} mph` : `${k.ias} km/h`, String(k.ias), false, k.ias === brisk)));
   const a = preset ? 'W / S' : 'Left Shift / Left Ctrl', b = preset ? 'Left Ctrl / Left Shift' : 'S / W';
   $('handed').textContent = pad.strange ? 'Controller found, but this browser does not know its buttons. Use Chrome or Edge.' : pad.found ? pad.on ? 'For the controller. Use the keys or the mouse in flight to change back.' : 'Controller found. Move a stick or press a button to fly with it.' : 'To fly with a controller, plug it in or pair it and press a button.'; $('padset').hidden = !pad.found; $<HTMLSelectElement>('push').value = pad.push ? '1' : ''; $<HTMLInputElement>('shakes').checked = pad.shakes;

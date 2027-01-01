@@ -1,6 +1,6 @@
 # What limits these aircraft
 
-Spitfire LF Mk IX (full span, Merlin 66, +18 lb), Bf 109 G-6 (spring 1943, DB 605 A, no gun pods) and Fw 190 A-5 (early 1943, BMW 801 D-2, four 20 mm, no rack). The P-47D-10 has [its own section](#p-47d-10).
+Spitfire LF Mk IX (full span, Merlin 66, +18 lb), Bf 109 G-6 (spring 1943, DB 605 A, no gun pods) and Fw 190 A-5 (early 1943, BMW 801 D-2, four 20 mm, no rack). The P-47D-10 and the A6M2 Zero have [their](#p-47d-10) [own sections](#a6m2-zero).
 
 **Grade:** *published* was read in the document itself, or in a transcription or tables taken straight from it. *Quoted* is second hand, usually a forum post naming a document. *War Thunder* is that game's own figure for the same aircraft, used where no real one was found (Jason's choice). *Estimated* has no source, or a different aircraft's.
 **State:** *in* works in the game, *data* is stored in `src/vehicles/book.ts` and warned about, and breaks nothing by itself, *partly* and *not yet* say what they say.
@@ -71,7 +71,7 @@ Each supply is drawn from the bottom of a vessel. When load stops holding the li
 | **Bf 109 G-6**, DB 605 A | direct injection | carries on [7] | fuel about 10 s, quoted; oil 10 s and coolant 20 s, estimated |
 | **Fw 190 A-5**, BMW 801 D-2 | direct injection | carries on. General knowledge, not checked | fuel 10 s and oil 10 s, both estimated |
 | La-5FN, ASh-82FN | direct injection | carries on. General knowledge, not checked | not found |
-| A6M Zero | float carburettor | "The engine will not run under any conditions of negative acceleration, inverted, or in a steep skid." Published [9] | no |
+| **A6M2 Zero**, Sakae 12 | float carburettor | "The engine will not run under any conditions of negative acceleration, inverted, or in a steep skid." Published [9]. In the sim it cuts after 0.5 s and is back 2 s after pulling, both estimated | oil 10 s, estimated |
 
 `checks/strain.ts` flies the Spitfire with an early float carburettor as well, to show it cuts and recovers.
 
@@ -109,6 +109,23 @@ October 1943, R-2800-63, water injection, 56 inHg. The states are as in the tabl
 
 In the sim a dive at 63 degrees from 31,000 ft reaches Mach 0.83, and it levels out again about 2,700 ft below where the pull starts. Real P-47s had trouble pulling out above about Mach 0.75, because the tail lost its bite and the nose wanted to drop. That nose heaviness is **not modelled**, so ours comes out of a fast dive more willingly than the real one. The handbook tells the pilot to allow 12,000 ft.
 
+## A6M2 Zero
+
+Model 21, 1941 to 1942, Sakae 12. The states are as in the tables above.
+
+| Limit | Figure | State |
+|---|---|---|
+| Safe diving speed, indicated | 630 km/h (340 knots) for the early types. Quoted [28]. No fall with height was found | data |
+| Parts torn off | 660 km/h. War Thunder [29]. In the sim the tail goes first in a full power dive, at about 695 | in |
+| Design load | 7 g, taken at 2,420 kg. Quoted from the manual and from Horikoshi [30] | data |
+| Load where the wing fails | 1.8 times that, 12.6 g. Quoted [30] | in |
+| The same, pushing | about -7 g. War Thunder [29] | in |
+| Ailerons | US pilots could hardly reverse a turn above 300 mph. Published [31]. Full aileron can be held to about 120 mph; quoted from NACA | in |
+| Flaps | combat 484, take-off 451, landing 280 km/h. War Thunder [29] | warned about, and flaps are blown back |
+| Wheels down | 310 km/h. War Thunder [29] | in: torn off at about 1.5 times that (estimated) |
+| Full power | 940 hp for take-off, 2,550 rpm. Quoted. 3 minutes is an estimate | in |
+| Cylinder heads | 225 to 228 C measured flat out [9]; the sim wears the engine above 260, an estimate | in |
+
 ## Agreed, not built yet
 
 Guns jamming under G or freezing; gyro gunsight and instruments toppling; canopy misting after a dive; carburettor and wing icing; tank order and drop tanks; warm-up; fuel and ammunition already change weight and balance.
@@ -142,3 +159,7 @@ Guns jamming under G or freezing; gyro gunsight and instruments toppling; canopy
 25. NACA ACR L6B21 (wing drag in flight), ACR L4I27 (highest lift against Mach) and ACR 5D20 (wind tunnel): ntrs.nasa.gov
 26. Wright Field report Eng-47-1652-A, 11 October 1943: wwiiaircraftperformance.org/p-47/p-47.html
 27. The DVL roll chart as posted and read on bbs.hitechcreations.com topic 160997; other reversal speeds in ww2aircraft.net, "Wing breakage: 109 or Spitfire?", posts 37 to 40
+28. Japanese Wikipedia, article on the Zero, and ww2aircraft.net
+29. wiki.warthunder.com/unit/a6m2_zero. Weights are not stated
+30. Horikoshi, *Eagles of Mitsubishi* p. 37, and the manuals of the A6M2 and A6M3, as quoted on ww2aircraft.net
+31. Informational Intelligence Summary no. 85, December 1942: wwiiaircraftperformance.org/japan/intelsum85-dec42.pdf
