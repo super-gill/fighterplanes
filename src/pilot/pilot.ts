@@ -80,7 +80,7 @@ export class Pilot {
     // the ground comes first
     const alt = m.pos[1] - Math.max(w.ground.height(m.pos[0], m.pos[2]), w.ground.height(m.pos[0] + m.vel[0] * 4, m.pos[2] + m.vel[2] * 4));
     // and so does staying where the ailerons still work: past that a steep dive only ends one way
-    const sink = -m.vel[1], wild = m.ias > this.mine.fast * 1.05 && sink > 0.35 * m.speed, out = wild || sink > 5 && alt < 110 + sink * 5 + m.speed ** 2 / 20 ? pullout(m, this.mine, all) : null, room = 110 + (out ? out.lose * 1.15 : 0);
+    const sink = -m.vel[1], wild = m.ias > this.mine.fast * 1.05 && sink > 0.35 * m.speed, out = wild || sink > 5 && alt < 110 + sink * 5 + m.speed ** 2 / 20 ? pullout(m, this.mine, Math.min(all, b?.holds ?? all) /* what he can still hold at the end of it */) : null, room = 110 + (out ? out.lose * 1.25 /* it gets faster on the way down */ : 0);
     if (alt < room || wild) {
       const f = unit([m.vel[0], 0, m.vel[2]]); this.hands.gMost = all; i.guns = i.cannon = 0; if (wild || sink > 60 && m.ias > 160) i.throttle = 0.3;
       want = out && sink > 0.1 * m.speed ? out.aim : unit([f[0], clamp((room - alt) / 200, 0.12, 0.8), f[2]]);
