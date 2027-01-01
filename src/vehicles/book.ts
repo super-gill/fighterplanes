@@ -52,6 +52,15 @@ export const p47Book: Book = {
   fails: { grade: 'estimated', source: 'the safe load over the usual American factor of 1.5. War Thunder gives its D-22 about 13', g: 12, kg: 5443 },
   failsDown: { grade: 'borrowed', source: 'wiki.warthunder.com, P-47D-22-RE, weight not stated, taken as 5,443 kg', g: 6, kg: 5443 },
 };
+const WTZERO = 'wiki.warthunder.com/unit/a6m2_zero';
+export const a6m2Book: Book = {
+  dive: { grade: 'quoted', source: '340 knots for the early types, Japanese Wikipedia\'s article on the Zero; 630 km/h for the Model 21 on ww2aircraft.net too. No fall with height was found', rows: [[20000, 630]] },
+  flaps: { grade: 'borrowed', source: WTZERO + ': combat, take-off, landing. How far out the first two are is not given and is taken as for the 109', rows: [[0.25, 484], [0.5, 451], [1, 280]] },
+  wheels: { grade: 'borrowed', source: WTZERO, kmh: 310 },
+  safe: { grade: 'quoted', source: '7 g in the A6M2\'s manual and in Horikoshi\'s Eagles of Mitsubishi p. 37, as quoted on ww2aircraft.net; the weight is taken as the normal one', g: 7, kg: 2420 },
+  fails: { grade: 'quoted', source: 'the same: parts had to stand 1.8 times that', g: 12.6, kg: 2420 },
+  failsDown: { grade: 'borrowed', source: WTZERO + ', about 7 g, weight not stated, taken as 2,420 kg', g: 7, kg: 2420 },
+};
 /** load it was built to carry at this weight, pushing (g below 0) or pulling, as a positive number. No design load for pushing was found: the failing one over the usual factor of 1.5 */
 export const safeLoad = (b: Book, g: number, kg: number) => (g < 0 ? b.failsDown.g / 1.5 * b.failsDown.kg / kg : b.safe.g * b.safe.kg / kg);
 /** the same for the load where it breaks */

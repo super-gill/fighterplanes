@@ -35,7 +35,7 @@ Wind over the deck is 32 knots in every sea. The air behind the ship is that of 
 
 ## The hook is a stand-in
 
-None of our aircraft flew from carriers. In the carrier situations, and only there, each gets the same bolt-on arm; the aircraft themselves are unchanged. On the Spitfire it has the length and the strength of the Seafire's, 6 ft and 10,500 lb from March 1943 ([armouredcarriers.com](https://www.armouredcarriers.com/)). That is a weak hook, so the gear is set soft for it. On the others it is made to bear 2.5 times the weight, which is an estimate for a stronger one. Its spring, damping and bounce are estimates too.
+Only the A6M2 Zero flew from carriers. It has a hook of its own, 0.7 m long, off a drawing; its strength is the same estimate as below. The others did not. In the carrier situations, and only there, each of them gets the same bolt-on arm; the aircraft themselves are unchanged. On the Spitfire it has the length and the strength of the Seafire's, 6 ft and 10,500 lb from March 1943 ([armouredcarriers.com](https://www.armouredcarriers.com/)). That is a weak hook, so the gear is set soft for it. On the others it is made to bear 2.5 times the weight, which is an estimate for a stronger one. Its spring, damping and bounce are estimates too.
 
 Undercarriages are as they were on land. A hard arrival breaks them, as it did those of Seafires.
 
@@ -44,8 +44,9 @@ Undercarriages are as they were on land. A hard arrival breaks them, as it did t
 From `checks/carrier.ts`:
 
 - The Spitfire, 109 and 190 leave the deck after 170 to 210 m in all three seas.
+- The Zero is away after 74 to 91 m. Coming in at about 122 km/h it is stopped in 9 to 15 m at 1 to 1.4 g. Its hook is so short that it reaches the deck only with the tail down: faster than about 126 km/h it floats over the wires about half the time.
 - The P-47 cannot take off in the length there is. Real ones that left carriers were catapulted.
-- All four are caught at sensible speeds, in 22 to 33 m, at 1 to 2.5 g.
+- Those four are caught at sensible speeds, in 22 to 33 m, at 1 to 2.5 g.
 - Landing too fast, or with a hook too weak for the speed, tears it out.
 
 The path of the approach and the limits of the batsman's calls are estimates.

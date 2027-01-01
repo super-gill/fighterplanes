@@ -11,13 +11,14 @@ import { spitfire } from '../src/vehicles/spitfire';
 import { bf109 } from '../src/vehicles/bf109';
 import { fw190 } from '../src/vehicles/fw190';
 import { p47 } from '../src/vehicles/p47';
+import { a6m2 } from '../src/vehicles/a6m2';
 import { essex, DECK } from '../src/vehicles/essex';
 import { truck } from '../src/vehicles/truck';
 import { lines, rows } from '../src/game/debrief';
 import { rig } from './_lab';
 
 let bad = 0; const say = (ok: boolean, t: string) => { console.log(`  ${ok ? 'ok ' : 'BAD'} ${t}`); if (!ok) bad++; };
-const sky = { height: () => -1e6, firm: () => 1 }, all = [['Spitfire', spitfire], ['Bf 109', bf109], ['Fw 190', fw190], ['P-47', p47]] as const;
+const sky = { height: () => -1e6, firm: () => 1 }, all = [['Spitfire', spitfire], ['Bf 109', bf109], ['Fw 190', fw190], ['P-47', p47], ['Zero', a6m2]] as const;
 type Make = () => Blueprint;
 /** two that would have their weight in the same place `off` apart after `T` s, seen from the first, the second flying at `heading` */
 function two(A: Make, B: Make, va: number, vb: number, heading: number, off: V3, seed = 1, T = 0.3, secs = 1.2, each?: (w: World) => void) {
@@ -76,9 +77,10 @@ say(!left, `nose to nose at 940 km/h, 16 pairs three times each: ${left ? `${lef
 }
 // 8. a damaged one: less thrust, a shake that goes with the square of the speed, and an engine that does not stand it for ever
 for (const [name, make] of all) {
-  const fly = (short: number, throttle: number, secs: number) => { const { m, run } = rig(make(), 1500, 125, throttle), k = m.rotors[0]; if (short) m.chop(m.index[k.part.id], short * short * BENDS * k.part.mass! * 0.6 / k.part.blades * 2 / (100 * 100), 100, 1, m.pos, new World(sky, 4), m); const was = m.health(m.motors[0].part.id); let thrust = 0, n = 0, shake = 0; run(secs, () => unit([1, 0, 0]), (t) => { if (t > 0.3 && t < 1.3) { thrust += k.thrust; shake += m.shake; n++; } }); return { thrust: thrust / n, shake: shake / n, was, end: m.health(m.motors[0].part.id), power: m.motors[0].power, short: Math.max(...k.short), om: m.shafts[0].omega }; };
+  const fly = (short: number, throttle: number, secs: number) => { const { m, run } = rig(make(), 1500, 125, throttle), k = m.rotors[0]; if (short) m.chop(m.index[k.part.id], short * short * BENDS * k.part.mass! * 0.6 / k.part.blades * 2 / (100 * 100), 100, 1, m.pos, new World(sky, 4), m); const was = m.health(m.motors[0].part.id); let thrust = 0, n = 0, shake = 0, lasted = secs; run(secs, () => unit([1, 0, 0]), (t) => { if (lasted === secs && m.health(m.motors[0].part.id) <= 0) lasted = t; if (t > 0.3 && t < 1.3) { thrust += k.thrust; shake += m.shake; n++; } }); return { thrust: thrust / n, shake: shake / n, was, end: m.health(m.motors[0].part.id), lasted, power: m.motors[0].power, short: Math.max(...k.short), om: m.shafts[0].omega }; };
+  const rate = (k: { was: number, end: number, lasted: number }) => (k.was - k.end) / k.lasted; // by the second, since a small engine can be worn out either way before the minute is up
   const good = fly(0, 1, 5), hurt = fly(0.15, 1, 60), eased = fly(0.15, 0.25, 60), more = fly(0.3, 1, 60);
-  say(!good.shake && hurt.thrust < good.thrust * 0.97 && hurt.shake > 0.05 && eased.shake < hurt.shake * 0.75 && hurt.end < hurt.was - 0.005 && more.end <= hurt.end && eased.was - eased.end < (hurt.was - hurt.end) / 2, `${name}: ${(hurt.short * 100).toFixed(0)}% off one blade costs ${((1 - hurt.thrust / good.thrust) * 100).toFixed(0)}% of the thrust and shakes at ${hurt.shake.toFixed(2)} g, throttled back ${eased.shake.toFixed(2)}; a minute wears the engine from ${(hurt.was * 100).toFixed(0)} to ${(hurt.end * 100).toFixed(0)}%, throttled back to ${(eased.end * 100).toFixed(0)}. With ${(more.short * 100).toFixed(0)}% off it shakes at ${more.shake.toFixed(2)} g and the engine ends at ${(more.end * 100).toFixed(0)}%`);
+  say(!good.shake && hurt.thrust < good.thrust * 0.97 && hurt.shake > 0.05 && eased.shake < hurt.shake * 0.75 && hurt.end < hurt.was - 0.005 && more.end <= hurt.end && rate(eased) < rate(hurt) / 2, `${name}: ${(hurt.short * 100).toFixed(0)}% off one blade costs ${((1 - hurt.thrust / good.thrust) * 100).toFixed(0)}% of the thrust and shakes at ${hurt.shake.toFixed(2)} g, throttled back ${eased.shake.toFixed(2)}; a minute wears the engine from ${(hurt.was * 100).toFixed(0)} to ${(hurt.end * 100).toFixed(0)}%, throttled back to ${(eased.end * 100).toFixed(0)}${eased.end <= 0 ? ` (after ${eased.lasted.toFixed(0)} s against ${hurt.lasted.toFixed(0)})` : ''}. With ${(more.short * 100).toFixed(0)}% off it shakes at ${more.shake.toFixed(2)} g and the engine ends at ${(more.end * 100).toFixed(0)}%`);
 }
 // 9. blades that touch the ground, or a deck high above it
 for (const [name, make] of all) {

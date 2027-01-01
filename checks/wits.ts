@@ -11,6 +11,7 @@ import { spitfire } from '../src/vehicles/spitfire';
 import { bf109 } from '../src/vehicles/bf109';
 import { fw190 } from '../src/vehicles/fw190';
 import { p47 } from '../src/vehicles/p47';
+import { a6m2 } from '../src/vehicles/a6m2';
 import { duel, zoomer } from './_duel';
 import type { Blueprint } from '../src/sim/parts';
 
@@ -19,14 +20,14 @@ const put = (w: World, plan: Blueprint, pos: V3, way: number, climb: number, v: 
 const Zoomer = zoomer(Pilot), mean = (l: number[]) => l.reduce((a, b) => a + b, 0) / l.length;
 
 // A fast pass, and the other pulls up into a zoom: how Jason beat them on 24 December 2026, when they dived 600 to 800 m, pulled out at 6 g and had spent 500 to 600 m of energy 15 s later
-for (const [name, a, b] of [['Spitfire', spitfire, bf109], ['Bf 109', bf109, spitfire], ['Fw 190', fw190, spitfire], ['P-47', p47, bf109]] as const) {
+for (const [name, a, b] of [['Spitfire', spitfire, bf109], ['Bf 109', bf109, spitfire], ['Fw 190', fw190, spitfire], ['P-47', p47, bf109], ['Zero', a6m2, p47]] as const) {
   const l = [1, 2, 3, 4, 5, 6, 7, 8].map((s) => duel(a, b, (m, s, k) => new Pilot(m, s, k), (m, s, k) => new Zoomer(m, s, k) as never, 0.9, s, 26, 'zoomed')), low = mean(l.map((r) => r.dive)), lost = mean(l.map((r) => r.spent ?? 0)), nose = l.filter((r) => r.met < 25).length;
   say(low < 350 && lost < 350, `${name}: the other zooms away after a fast pass. It drops ${low.toFixed(0)} m at most, has spent ${lost.toFixed(0)} m of energy after 15 s, and has its nose on him again within 25 s in ${nose} of ${l.length}`);
 }
 // Out-turned but better at speed: pass, go straight on, come back. Those who stayed to turn lost 5 to 7 of 8 like this. Judged by what each machine can do, never by its name
 {
-  const k = [spitfire, bf109, fw190, p47].map((f) => know(f())); say(k.every((x) => x.fast > x.level), `every pilot knows the machine can be rolled at the speed it reaches level (${k.map((x) => (x.fast * 3.6).toFixed(0)).join(', ')} km/h against ${k.map((x) => (x.level * 3.6).toFixed(0)).join(', ')})`);
-  say(!k.some((x) => leaves(k[0], x)) && !!leaves(k[2], k[0]) && !!leaves(k[3], k[1]), 'the best turner stays to turn, and the heavy ones do not');
+  const k = [spitfire, bf109, fw190, p47, a6m2].map((f) => know(f())); say(k.every((x) => x.fast > x.level), `every pilot knows the machine can be rolled at the speed it reaches level (${k.map((x) => (x.fast * 3.6).toFixed(0)).join(', ')} km/h against ${k.map((x) => (x.level * 3.6).toFixed(0)).join(', ')})`);
+  say(!k.some((x) => leaves(k[4], x)) && !k.slice(0, 4).some((x) => leaves(k[0], x)) && !!leaves(k[2], k[0]) && !!leaves(k[3], k[1]) && !!leaves(k[3], k[4]) && !!leaves(k[0], k[4]), 'the best turner stays to turn, and the heavy ones do not; with a Zero even a Spitfire does not');
 }
 for (const [name, a, b] of [['Fw 190 against a Spitfire', fw190, spitfire], ['P-47 against a Bf 109', p47, bf109]] as const) {
   const l = [1, 2, 3, 4, 5, 6, 7, 8].map((s) => duel(a, b, (m, s, k) => new Pilot(m, s, k), (m, s, k) => new Pilot(m, s, k), 0.9, s, 90, 'cold')), lost = l.filter((r) => r.end === 'lost').length;
@@ -34,7 +35,7 @@ for (const [name, a, b] of [['Fw 190 against a Spitfire', fw190, spitfire], ['P-
 }
 // Steep dives at 540 to 760 km/h, at any bank. A 109 flew into the ground untouched on 1 January 2027: it was nearly on its back at 650 km/h, where its ailerons
 // hardly answer, and went on trying to roll level. Then, of 40 like these in each aircraft, 14 to 18 went in from 1,500 m
-for (const [name, make] of [['Spitfire', spitfire], ['Bf 109', bf109], ['Fw 190', fw190], ['P-47', p47]] as const) {
+for (const [name, make] of [['Spitfire', spitfire], ['Bf 109', bf109], ['Fw 190', fw190], ['P-47', p47], ['Zero', a6m2]] as const) {
   let dead = 0, low = 1e9; const n = 16;
   for (let s = 0; s < n; s++) {
     const r = dice(s * 77 + 3), g = -(0.9 + r() * 0.6), v = 150 + r() * 60, w = new World(land, s + 1), m = new Machine(make(), [0, 1500, 0], attitude(0, g, (r() * 2 - 1) * Math.PI), [Math.cos(g) * v, Math.sin(g) * v, 0]); m.running(0.9, 85); w.machines.push(m);
