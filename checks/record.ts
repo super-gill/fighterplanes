@@ -62,6 +62,11 @@ const f = unpack(pack(B.rec.flight));
   say(far < 0.6 && turn < 3 && rounds === 0 && wide < 1 && other <= 1, `played back to front: undamaged aircraft within ${far.toFixed(2)} m and ${turn.toFixed(1)} degrees, rounds in the air within ${rounds} and ${wide.toFixed(1)} m, missing parts differ at ${other} of ${seen.length} moments`);
   let again = 0; r.go(0); for (let t = 0; t <= f.length; t += 1 / 30) { r.go(t); again += r.world.events.filter((e) => e.type === 'hit').length; } say(again === hits, `played forwards, all ${again} hits come round again`);
 }
+{ // what works on current goes on working in the replay too: battery gone, throttle shut, then the generator gone as well
+  const w = new World(land, 3), m = new Machine(bf109(), [0, 3000, 0], attitude(0), [130, 0, 0]), rec = new Recorder(); w.watcher = rec; w.machines.push(m); m.running(0.92, 85); m.inputs.throttle = 0; rec.introduce(m, {}, 4); const lose = (id: string) => m.hurt(m.index[id], 1e4, w);
+  for (let i = 0; i < RATE * 9; i++) { if (i === RATE) { lose('battery'); m.pierce(m.index.battery, 84); } if (i === RATE * 6) lose('generator'); w.step(); w.events.length = 0; }
+  const r = new Replay(rec.flight, land, plans), on = [8, 5, 0.5].map((t) => { r.go(t); return r.world.machines[0].has('current'); }); say(!on[0] && on[1] && on[2] && !m.has('current'), 'played back, current is there with the battery gone and the throttle shut, and not without the generator');
+}
 // 5. a saved file is the same flight, and it reads as one
 {
   B.rec.mark('down', 100, { who: B.w.machines[1], end: 'fire', by: B.w.machines[0] }); f.entries.push(B.rec.flight.entries[B.rec.flight.entries.length - 1]); const said = summary(f), text = await save(f, said), back = await load(text), same = JSON.stringify(summary(back)) === JSON.stringify(said) && back.crafts.every((c, i) => [0, 700, c.track.rows - 1].every((r) => c.track.channels.every((_, k) => c.track.get(r, k) === f.crafts[i].track.get(r, k))));

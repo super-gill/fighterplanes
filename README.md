@@ -46,9 +46,15 @@ The test range (`src/game/range.ts`) measures climb, turn and roll as the player
 
 How a pilot fights comes from what the two machines can do, never from their names. `know.ts` flies a spare copy of each to find out, at 2,000 m and, for a fight that starts above 5,000, at 8,000 as well, because engines made for thin air change the order. One who is out-turned but has something over the other at speed fights in passes: straight on after the pass, and back only once there is room to come round and meet him nose to nose (`leaves` and `comeback` in `foresee.ts`). Everybody else looks ahead and picks the best way out.
 
+Some things every pilot can do, whatever the skill: fly smoothly when there is nothing to shoot at, and get out of a dive by the shortest way (`pullout.ts`), which at high speed can mean pulling at once rather than rolling level first. Knowing when to leave somebody alone comes with skill (`above` in `pilot.ts`). Below about 0.5 a pilot follows an enemy down until the height is gone; from 0.85 he works out whether he can catch him, and if not stays up, and after a pass goes back up and waits for the next. To try that:
+
+    node tools/duels.mjs 40 origin/main 0.9 above,ace bf109:spitfire    starting 1,500 m above a beginner
+
 How it feels to fly has checks of its own: `limits` compares the instructor with the best the airframe can do, `wobble` lowers the nose, `handover` goes from a held key to the mouse, `rolling` rolls while pulling, at and after the stall, `camera` watches the view through loops, scissors and looking around, `smooth` replays hand movements, `mouse` replays a real mouse with the false movements the browser sometimes adds. In the game, F3 shows frame rate, controls and what limits the aircraft.
 - `src/render/` three.js. The eye stays at the origin and the world moves past it. `spitfire.ts`, `bf109.ts`, `fw190.ts`, `p47.ts` and `a6m2.ts` draw the aircraft from measured sizes with the tools in `kit.ts`; `checks/shape.ts` compares them with the outlines of the real ones and with the ones the sim flies. The 109's slats are drawn sliding out as the angle of attack rises; the angles are an estimate, and the sim itself treats them as a higher stalling angle.
 - `src/game/`, `src/main.ts` ground, camera, figures on screen, sound, menu.
+
+A controller works beside the keys and mouse, and whichever was used last has the aircraft. `src/game/pad.ts` reads it and lists the buttons, `thumbs.ts` says what the sticks do, `lookout.ts` where the camera looks. The right stick is the stick, straight to the controls (`steer` in `instructor.ts`): all the way is all there is. While L2 is held it moves the aim circle instead and the instructor follows, as with the mouse, because a simulated thumb stayed closer to a target that way in a comparison (0.6 degrees off against 1.6 in a Spitfire's turn, 0.9 against 5 on a weaving target; the thumb flying direct was a crude one, so take the order, not the size). To give a button a job, add it to the actions in `main.ts` and to `HELP` in `pad.ts`; L3 and R3 are free, but a hard push on a stick clicks them by accident. `pad` checks it, `node checks/page.mjs` flies the built page with a made up controller, and `node tools/flight.mjs flight.json pad 80 90 0.05` shows the sticks of a recorded flight.
 
 ## What goes in the engine
 
@@ -111,6 +117,10 @@ Speeds and loads not to be exceeded are in `src/vehicles/book.ts`. `strain` chec
 
 What is left after hitting the ground follows from the blow: the speed into the ground with the weight behind it, and the grip on the ground over the speed along it. Past what the structure can take in (`takes` in the plan) nothing is left; the engine says so once (`wreck`) and the machine is no longer there. Short of that it breaks part by part, stays down and slides to a stop. [docs/damage.md](docs/damage.md) has the figures and sources, `crash` checks it.
 
+## Collisions
+
+Machines are followed part by part: where a part of one is in the same place as a part of another, both are crushed against each other (`src/sim/clash.ts`). The force is what crushes the structure plus the weight stopped every second times its speed, as measured when an F-4 was flown into concrete. It acts where they touch, breaks what is there, and past `takes` leaves nothing. A turning airscrew cuts what it meets and loses the ends of its blades, in the air or on the ground; blades of unequal length then shake the aircraft and wear out the engine, less so with the throttle back. [docs/damage.md](docs/damage.md) has the figures and sources, `collide` checks it.
+
 ## Carrier
 
 [docs/carrier.md](docs/carrier.md) says how the moving deck, the wind over it, the wires and the hook work, where the figures come from and what is left out. `carrier` checks it: it takes off and lands with every aircraft in several seas, and puts the truck on the deck as well.
@@ -118,6 +128,7 @@ What is left after hitting the ground follows from the blow: the speed into the 
 ## Known gaps
 
 - The sim's 109 loses its roll at about 650 km/h indicated and rolls the wrong way above that, because the wing twist figure was fitted to the roll of an F-2 at lower speeds. That looks too early for the real aircraft, and has not been checked against dive tests. AI pilots keep below it.
+- A pilot of skill 0.9 who starts 1,500 m above is shot down half as often as before, but also shoots down fewer in four minutes: most of those fights end undecided. Keeping the height is safe; hitting anything in a fast dive is still hard for him.
 - From a level head on start a 109 usually loses to a Spitfire flown as well: at 2,000 m ours turns worse and has nothing over it at speed, so there is no pass to make. An average Fw 190 or P-47 pilot still loses more often than not to a better turner. Fights in passes often end undecided, and the way out goes downhill, so a long one ends near the ground.
 - In the high altitude duel a P-47 or Fw 190 flown by the AI still loses more fights than it wins. Knowing what each aircraft can do up there keeps the fight higher, but did not show more wins in 10 fights each.
 - `know.ts` tries each machine for under a second with the engine still picking up, so it takes all of them for slower than they are. It is the same for both sides, and was left alone.
@@ -125,14 +136,13 @@ What is left after hitting the ground follows from the blow: the speed into the 
 - The 109's quickest level circle takes about 21.6 s against 20 s quoted from a Soviet trial.
 - The Fw 190 at emergency power is about 1.5% slow at sea level and 7% slow at 10 km. The British A-3 climbed far worse than ours at 3,250 ft and 11% worse at 16,000, which does not fit its own level speed or the maker's climb; they are shown, not judged. Its circle takes 24 s against 22 to 23 quoted from Soviet trials.
 - The P-47's tail wheel turns freely; the real one could be locked with a lever for take-off and landing. Its trim tab is fixed for cruising at about 300 mph, so the stick has to do the rest.
-- The P-47 climbs about 6% better than the earlier machine without water, rolls 16% too fast at 260 mph and is right at the other speeds, and no measured turning or acceleration figures were found for it. Its cylinder head temperatures were set to land between normal and the red line, not matched to a trial.
+- The P-47 climbs about 6% better than the earlier machine without water, rolls 14% too fast at 260 mph and 8% at 300, and is within 7% at the other speeds, and no measured turning or acceleration figures were found for it. Its cylinder head temperatures were set to land between normal and the red line, not matched to a trial.
 - How fast the 109 has to go before its ailerons work backwards is not settled. Ours, about 745 km/h indicated at 1 km, follows the roll measured on an F-2 up to 680. A forum estimate from the same German report is 611 mph, disputed there as to whether indicated or true, and a US study of 1944 is quoted at 850 mph. No document was seen.
 - The Zero climbs about 20% better than number 4593 from 15,000 ft up, though its speed there is right. Another captured one, P-5016, climbed better than 4593 even with its engine held to 2,050 rpm, so the two trials do not agree. Its best circle, about 16 s at 1,000 m, has only War Thunder's 16 to 18 s to compare with.
 - The Zero's roll comes from NACA reports read second hand on a forum; the reports could not be opened. An estimate by the same author has it a third quicker at 200 mph. How fast it goes before its ailerons work backwards was not found.
 - The Zero has its own arrester hook. It is short, so it reaches the deck only with the tail down: come in at about 122 km/h. How much it can bear is an estimate.
-- Wing twist grows with wind pressure alone; the real thing also grows near the speed of sound. NACA report 868 works out reversal at 545 mph indicated for the P-47C, with 31% of the aileron lost at 400 mph. Ours loses 33% at 400 but reverses only above 620 mph. The Fw 190 reverses at about 850 km/h indicated, and no source was found to check that.
-- The roll trials of the Spitfire, Fw 190 and P-47 let the speed drift during the roll, which flatters them by 10% or so at the ends. The 109's holds it (`steady`).
-- The Spitfire's ailerons go 24 degrees both ways rolling right and 21 rolling left. The real ones go further up than down whichever way it rolls.
+- How much more a wing twists near the speed of sound is counted for the P-47 only (`twistMach`), from the curve NACA report 868 works out for the C-1: 31% of the aileron lost at 400 mph indicated, all of it at 545. The others grow with wind pressure alone. The Fw 190 reverses at about 850 km/h indicated, and no source was found to check that.
+- The roll trials of the Fw 190 and P-47 let the speed drift during the roll, which flatters them by 10% or so at the ends. The 109's and Spitfire's hold it (`steady`). The Spitfire rolls left faster than right by more than NACA measured on a Va at 110 mph (0.079 against 0.091 in helix angle); part of that is its stronger engine.
 - The Spitfire still climbs up to 9% too well between 14,000 and 22,000 ft, and about 7% too well at +25 lb.
 - No measured dive, zoom, acceleration or turning figures were found for this exact Spitfire. `energy` prints what the sim does but cannot judge it.
 - The Spitfire tailplane, weight distribution, blade shape and some drag areas are estimates, and drag and stalling angles were fitted to match trials. Some targets are figures published for another sim (IL-2), not original trial reports.

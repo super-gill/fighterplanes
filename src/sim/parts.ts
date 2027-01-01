@@ -30,6 +30,8 @@ export interface Hinge {
   cm: number;
   /** dynamic pressure at which the structure twists away all the effect */
   twistQ?: number;
+  /** [Mach number, how many times more it twists there than at low speed]: the pull of the hinged part moves back, and grows, near the speed of sound. Not counted if left out */
+  twistMach?: readonly (readonly [number, number])[];
   /** its own piece of the control run: once that is cut it trails in the wind */
   via?: string;
   /** speed at sea level density, m/s, past which it starts to shake itself off */
@@ -113,7 +115,10 @@ export interface Supply {
   leak: number; gas?: boolean;
   /** what it runs through; `share` is how much of a hole there opens into it. A branch with a valve can be shut off. `cools` is the part of a motor's heat that branch gets rid of */
   through: { part: string; share?: number; valve?: boolean; cools?: number }[];
-  /** made by a part driven by a motor, per second at rated speed. `direct`: reaches its users even with nothing in store */
+  /**
+   * made by a part driven by a motor, per second at rated speed. `direct`: the store sits beside the line and not in it, so what is made reaches its
+   * users even with nothing in store, or with holes in it
+   */
   made?: { motor: string; by: string; rate: number; direct?: boolean };
   /** used per second when none is being made */
   drain?: number;

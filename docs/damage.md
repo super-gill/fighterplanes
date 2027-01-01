@@ -73,7 +73,33 @@ Gentler than that it breaks part by part and slides to a stop. A wheels up landi
 | Grip of a crushed underside on soft ground | 2.4 times that of a whole one: 6 g against 2.5 g for two transports that came down alike | published, one pair of crashes |
 | Springing back | crushed sheet does not: scraping points push back a tenth as hard on the way up | estimated |
 
-Water counts as soft ground. An airscrew that touches the ground does not break unless the nose hits hard.
+Water counts as soft ground.
+
+## Running into each other
+
+Every part that weighs something or can be hit is a box where it really is. Where boxes of two machines share the same space, both are pressed into each other. The force between them is Riera's: what it takes to crush the structure, plus the weight stopped every second times its speed. The face between the two moves at the speed where both push equally hard, so the lighter built one is used up faster.
+
+- Skin and spar go as the crushing gets to them, so a clipped wing tip costs a wing tip and a wing hit further in comes off there.
+- The push acts where they touch, so they spin as well as slow. No more of it reaches the rest of the aircraft than the joint can carry; beyond that the part tears off.
+- What does come through adds to the same 1,070 J/kg as hitting the ground. Past that the aircraft is gone.
+
+| | Figure | Grade |
+|---|---|---|
+| Share of the weight that counts as being stopped | 0.9: a full scale F-4 flown into concrete at 215 m/s | published |
+| What crushes the structure | 4,600 J for each kg. For that F-4 the stopping of the weight came to 8 to 10 times the crushing | worked out from the published ratio; that it holds for these aircraft and all their parts is estimated |
+| A part torn at its joint | comes off after swinging about 9 degrees | estimated |
+| Wing pushed along the chord | about 1.4 times as strong as upwards, from the share of the skin | worked out, as a plain box |
+
+## Airscrew strikes
+
+A turning airscrew is a disc with gaps. Its blades throw what they meet aside at their own speed, which slows the engine and costs the blades their ends. On the ground each blade is bent as far as it reaches in. What follows:
+
+- **Shaking.** Blades of unequal length pull the hub round with them, with the square of the engine speed. 15% off one blade shakes a P-47 at about 0.4 g at full power, and less than half of that throttled back.
+- **Less pull.** That same blade costs about 10% of the thrust, from its curled end standing in the stream.
+- **Engine wear.** The shaking eats at the mountings, with the third power of the load. A minute at full power like that ruins most of the engine's soundness; throttled back it loses a few percent.
+- With half of the blade length gone the airscrew comes off. A deep strike can stop the engine dead.
+
+The weight of the blades (60% of the airscrew), the 5 cm of curled end, how unevenly blades bend and what the mountings stand are estimates. Thrust and shaking were not matched to a measured strike; none was found.
 
 ## Systems
 
@@ -87,6 +113,8 @@ Water counts as soft ground. An airscrew that touches the ground does not break 
 | Hydraulics | wheels only, with a gas bottle to get them down once | wheels and radiator flaps | brakes only, not modelled | published; quoted from the K-4 manual |
 | Flaps | by air | wound by hand | electric, stay where they are without current | published |
 | Elevator | cables | rods | rods | estimated |
+
+The battery sits beside the electric line, not in it. With the battery shot out a running generator goes on working everything; with the generator shot out the battery does, until it is empty (times are estimates). Only without both, or with the battery gone and the engine stopped, is the current lost. The US Army's P-38 handbook says so of its battery switch: it "cuts out the battery, leaving the rest of the system operating on the generator(s)" (published, but another aircraft); the 109 K-4 has separate breakers for battery and generator (quoted from its DCS manual), and the P-47 a battery switch apart from the generator's. The Spitfire and the Fw 190 are taken to be alike; that has not been checked in their own handbooks. Not modelled: a smashed battery that shorts the line, wires being cut, and a generator turning too slowly to give its voltage.
 
 Pump, generator, battery, bottles and ammunition boxes are parts of their own, placed to within 10 or 20 cm from drawings and descriptions.
 
@@ -179,10 +207,13 @@ From the check, half of the trials needed no more than this: .303 about 35 from 
 
 ## Not modelled
 
-Gun jams from hits, tyres, radio, oxygen, trim, icing, the drop tank, separate cylinders for the Merlin and DB 605, and pilots baling out as a person with a parachute. The stump of a broken wing carries no air load. Bullet holes are drawn about six times life size so they can be seen; shell holes are true to size.
+Gun jams from hits, tyres, radio, oxygen, trim, icing, the drop tank, separate cylinders for the Merlin and DB 605, and pilots baling out as a person with a parachute. The stump of a broken wing carries no air load. Pieces that have come off cannot be run into, the jolt of a collision does not hurt the pilot unless the cockpit is crushed, and bent blades are not drawn. Bullet holes are drawn about six times life size so they can be seen; shell holes are true to size.
 
 ## Sources
 
+- J. D. Riera, On the stress analysis of structures subjected to aircraft impact forces, Nuclear Engineering and Design 8, 1968: the method (used by the two reports below; the paper itself was not read).
+- Sandia, full scale F-4 impact test, 1988: [part 1](https://www.osti.gov/servlets/purl/6006206) (19 t at 215 m/s, wing tips sheared off at first contact) and [part 2](https://www.osti.gov/servlets/purl/5886486) (0.9 of the weight).
+- Laczák and Károlyi, [Parametric study for aircraft impact](https://www.witpress.com/Secure/elibrary/papers/SUSI14/SUSI14008FU1.pdf), 2014: stopping the weight against crushing, 8 to 10 times.
 - NACA TN 4158, Preston and Pesman, Accelerations in Transport-Airplane Crashes, 1958 (UNT digital library, 19930084969): crash tests, including the FH-1 fighters. Read from a poor scan.
 - Naval Air Development Center report NADC-72056-VT, table 3 (dtic AD0744673): breaking loads of 14 alike aluminium box beams.
 - Pilot's Notes, Spitfire IX, XI and XVI (systems, limits).
@@ -192,5 +223,6 @@ Gun jams from hits, tyres, radio, oxygen, trim, icing, the drop tank, separate c
 - 109 spar and skin, radiator valves, oil tank, cooling losses, cartridge data: il2sturmovik forum topics 32748, 25340, 70201, 73423, 36384.
 - .303 proof tests: British Military Small Arms Ammo. MG 131, 20x82 mm, Hispano HS.404: Wikipedia.
 - Focke-Wulf's handbook for the Fw 190 A-5 and A-6, D.(Luft)T.2190, and load sheet: wwiiaircraftperformance.org/fw190 (construction, tanks, electrics).
+- Pilot's Flight Operating Instructions for the P-38H, J, L and F-5B: airwar.ru/other/bibl/p-38pilot.pdf (what runs on the generator with the battery cut out).
 - War Thunder's pages for the Spitfire LF Mk IX, Bf 109 G-6 and Fw 190 A-5.
 - A6M2: US trials of P-5016 and no. 4593 (wwiiaircraftperformance.org/japan), Tactical and Technical Trends no. 8, and the US design analysis of the A6M3 (rwebs.net) for the spars.

@@ -34,11 +34,11 @@ export class Replay {
     line('alpha', (v) => { m.alpha = v; }); line('beta', (v) => { m.beta = v; }); line('ias', (v) => { m.ias = v; });
     for (const k of Object.keys(m.inputs)) line(`in.${k}`, (v) => { m.inputs[k] = v; }); m.plan.actuators.forEach((a, j) => line(`act.${a.id}`, (v) => { m.act[j] = v; }));
     for (const s of m.plan.stores) line(`store.${s.id}`, (v) => { m.stores[s.id] = v; });
-    for (const k of m.supplies) { line(`left.${k.part.id}`, (v) => { k.left = v * k.part.full; k.on = v > k.part.least; }); line(`out.${k.part.id}`, (v) => { k.out = v; }); }
+    for (const k of m.supplies) { line(`left.${k.part.id}`, (v) => { k.left = v * k.part.full; }); line(`out.${k.part.id}`, (v) => { k.out = v; }); }
     m.shafts.forEach((s, j) => line(`shaft.${j}`, (v) => { s.omega = v; }));
     m.motors.forEach((e, j) => { line(`power.${j}`, (v) => { e.power = v; e.running = v > 0; }); line(`temp.${j}`, (v) => { e.temp = v; }); line(`wear.${j}`, (v) => { e.wear = v; }); e.ratings.forEach((r, n) => line(`spent.${j}.${n}`, (v) => { r.spent = v; })); });
     m.hooks.forEach((h, j) => { line(`hook.${j}`, (v) => { h.angle = v; }); const k = t.column(`held.${j}`); if (k >= 0) out.push((a) => { const n = t.get(a, k); h.on = n < 0 ? null : this.world.platforms[Math.floor(n / 100)] ?? null; h.held = h.on?.cables[n % 100] ?? null; }); });
-    line('strong', (v) => { m.strong = v; }); line('strain', (v) => { m.strain = v; });
+    line('strong', (v) => { m.strong = v; }); line('strain', (v) => { m.strain = v; }); line('shake', (v) => { m.shake = v; });
     const b = m.body; if (b) { line('sight', (v) => { b.sight = v; }); line('red', (v) => { b.red = v; }); line('fresh', (v) => { b.fresh = v; }); line('asleep', (v) => { b.asleep = v; }); }
     return out;
   }
@@ -52,9 +52,15 @@ export class Replay {
     if (jump) {
       this.changes = this.entry = 0; for (const { m } of this.puppets) { m.gone.fill(0); m.dead.fill(0); m.fires.fill(0); m.holes.fill(0); m.plan.parts.forEach((p, i) => { m.hp[i] = p.hp ?? Infinity; }); for (const f of m.foils) for (const h of f.hinges) h.off = false; }
     }
-    for (const p of this.world.platforms) { p.at(t); for (const c of p.cables) c.at = null; } this.pose(t); this.parts(t);
+    for (const p of this.world.platforms) { p.at(t); for (const c of p.cables) c.at = null; } this.pose(t); this.parts(t); for (const { m } of this.puppets) this.work(m);
     const list = this.flight.entries; for (; this.entry < list.length && list[this.entry].t <= t; this.entry++) { const e = this.revive(list[this.entry]); if (e && !jump) this.world.events.push(e); }
     this.rounds(was, t, jump); return jump;
+  }
+
+  /** What the recording leaves to be worked out: which motors run (with the throttle shut one gives no power and still runs) and which supplies get through. */
+  private work(m: Machine) {
+    for (const e of m.motors) { const p = e.part; e.running ||= !m.dead[m.index[p.id]] && m.stores[p.fuel] > 0 && m.inputs[p.ignition] > 0.5 && m.shaft(p.shaft).omega * p.gear > 0.06 * p.rated; }
+    for (const k of m.supplies) k.on = m.reaches(k);
   }
 
   private pose(t: number) {
@@ -80,10 +86,13 @@ export class Replay {
   }
   /** An entry of the recording as the event it was, for whoever draws or sounds it; undefined for what only the user of the sim put there. */
   revive(e: Entry): SimEvent | undefined {
-    const u = e.who === undefined ? undefined : this.puppets[e.who]; if (!u || !['hit', 'break', 'shed', 'scrape', 'wreck'].includes(e.type)) return; const m = u.m, i = m.index[e.part ?? ''], part = m.plan.parts[i];
+    const u = e.who === undefined ? undefined : this.puppets[e.who]; if (!u || !['hit', 'break', 'shed', 'scrape', 'wreck', 'clash', 'nick'].includes(e.type)) return; const m = u.m, i = m.index[e.part ?? ''], part = m.plan.parts[i];
     if (e.type === 'scrape') return { ...e, type: 'scrape', who: m, pos: e.pos as V3, force: e.force as number };
-    if (e.type === 'wreck') return { ...e, type: 'wreck', who: m, pos: e.pos as V3, vel: e.vel as V3, burns: e.burns as number };
+    const by = e.by === undefined ? undefined : this.puppets[e.by]?.m;
+    if (e.type === 'wreck') return { ...e, type: 'wreck', who: m, pos: e.pos as V3, vel: e.vel as V3, burns: e.burns as number, by };
     if (!part) return;
+    if (e.type === 'clash') return by && { ...e, type: 'clash', who: m, by, part, pos: e.pos as V3, fast: e.fast as number };
+    if (e.type === 'nick') return { ...e, type: 'nick', who: m, part, pos: e.pos as V3, vel: e.vel as V3, lost: e.lost as number, by };
     if (e.type === 'hit') return { ...e, type: 'hit', who: m, by: this.puppets[e.by!].m, part, pos: m.place(e.at as V3) } as unknown as SimEvent;
     if (e.type === 'break') { m.dead[i] = 1; if (e.off) m.gone[i] = 1; } else for (const f of m.foils) if (f.part === part) for (const h of f.hinges) if (h.hinge.on === e.on) h.off = true;
     return { ...e, who: m, part } as unknown as SimEvent;

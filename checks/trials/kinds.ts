@@ -25,8 +25,8 @@ export interface ClimbTrial extends Common { kind: 'climb'; lb: number; /** cool
 export interface SpotTrial extends Common { kind: 'spot'; lb: number; rows: { ft: number; mph: number; vents: number; rate: number }[] }
 /** All-out level speed. [height ft, true speed mph] */
 export interface LevelTrial extends Common { kind: 'level'; lb: number; /** cooling flaps, shut if left out */ vents?: number; rows: [number, number][] }
-/** Rate of roll, stick as far as the pilot can pull it. [indicated mph, degrees a second] */
-export interface RollTrial extends Common { kind: 'roll'; ft: number; /** speed kept up through the roll, and the mean of rolling right and left */ steady?: boolean; rows: [number, number][] }
+/** Rate of roll, stick as far as the pilot can pull it. [indicated mph, degrees a second, share of full aileron if the trial had less] */
+export interface RollTrial extends Common { kind: 'roll'; ft: number; /** speed kept up through the roll, and the mean of rolling right and left */ steady?: boolean; rows: [number, number, number?][] }
 /** Highest lift coefficient on the whole wing area, power off, at a speed in mph and height */
 export interface LiftTrial extends Common { kind: 'lift'; ft: number; mph: number; area: number; value: number }
 /** Drag at one Mach number over drag at a low one, same lift coefficient, airscrew off */

@@ -27,6 +27,11 @@ const wingBuild: Build = { thick: 0.14, skin: 1.3 * DURAL, web: 0.33, wide: 0.07
 const tailBuild: Build = { thick: 0.1, skin: 0.8 * DURAL, web: 0.4, wide: 0.035, deep: 0.02, share: 0.6, down: 1, yields: 0.8 };
 /** Speed, m/s at sea level density, where the ailerons start to shake themselves off: 885 km/h, War Thunder's limit for the D-22. The handbook stops at 805 */
 const SHAKES = 885 / 3.6;
+/**
+ * The wing twisting against its ailerons, from the curve NACA report 868 works out for a P-47C-1 (figure 4: 31% lost at 400 mph indicated and all of it at 545, at 4,000 ft).
+ * At low speed the loss follows the wind pressure and would reach the whole at 76,500 Pa; this is how much more there is at each Mach number on that curve.
+ */
+const TWISTS = [[0.28, 1], [0.425, 1.08], [0.567, 1.21], [0.638, 1.31], [0.708, 1.51], [0.772, 2.1]] as const;
 /** Breaking loads for bending, twist and the tail, N m. Bending is set to break at 12 g and 12,000 lb, see book.ts; the others are estimates */
 const BENDS = 640000, WRING = 170000, REAR = 210000, TAIL = 26000;
 
@@ -118,7 +123,7 @@ export function p47(fuel = 0.6): Blueprint {
       ...wing({
         name: 'wing', root: [0, -0.61, 0], half: HALF, strips: 8, area: 27.87, chord, twist: (t) => (1 - 3.96 * t) * DEG, dihedral: 5.5 * DEG, sweep, section: (t) => (t < 0.6 ? root : tip), mass: 1050, hp: 210, strength: BENDS, wring: WRING, build: wingBuild,
         hinges: (t, s) => [
-          ...(t > 0.5 ? [{ on: 'ailerons', up: -s * 13 * DEG, down: s * 13 * DEG, tau: 0.42, stallGain: 0.4, drag: 0.012, cm: -0.55, twistQ: 60000, via: `aileron rods ${side(s)}`, flutter: SHAKES }] : []),
+          ...(t > 0.5 ? [{ on: 'ailerons', up: -s * 13 * DEG, down: s * 13 * DEG, tau: 0.405, stallGain: 0.4, drag: 0.012, cm: -0.55, twistQ: 76500, twistMach: TWISTS, via: `aileron rods ${side(s)}`, flutter: SHAKES }] : []),
           // slotted, 40 degrees
           ...(t > 0.1 && t < 0.5 ? [{ on: 'flaps', up: 40 * DEG, down: 0, tau: 0.42, stallGain: 0.55, drag: 0.06, cm: -0.25 }] : [])],
       }),

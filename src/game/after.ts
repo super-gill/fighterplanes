@@ -17,7 +17,7 @@ import { land } from './land';
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T, BLUE = '#9cc8ff', RED = '#ff6a55', ONE = '#3987e5', TWO = '#d95926';
 /** an element, with its text and what is in it. Names come from files, so nothing here is ever read as HTML */
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, has: Record<string, unknown> = {}, ...inside: (Node | string)[]) { const e = document.createElement(tag); for (const [k, v] of Object.entries(has)) if (k.startsWith('aria-')) e.setAttribute(k, String(v)); else (e as any)[k] = v; e.append(...inside); return e; }
-const KEYS: Record<string, string> = { ShiftLeft: 'Left Shift', ControlLeft: 'Left Ctrl', Mouse0: 'left button', Mouse2: 'right button', Mouse1: 'middle button', Space: 'Space' }, keyName = (c: string) => KEYS[c] ?? c.replace(/^(Key|Digit|Arrow)/, '');
+const KEYS: Record<string, string> = { ShiftLeft: 'Left Shift', ControlLeft: 'Left Ctrl', Mouse0: 'left button', Mouse2: 'right button', Mouse1: 'middle button', Space: 'Space' }, keyName = (c: string) => KEYS[c] ?? c.replace(/^(Key|Digit|Arrow|Pad)/, '');
 /** the four things drawn against time: what they are called, and how to work them out from a row of the track */
 const GRAPHS: { name: (miles: boolean) => string; of: (g: (id: string) => number, miles: boolean) => number }[] = [
   { name: (m) => `Speed, ${m ? 'mph' : 'km/h'}`, of: (g, m) => g('ias') * (m ? 2.237 : 3.6) }, { name: (m) => `Height, ${m ? 'ft' : 'm'}`, of: (g, m) => g('y') * (m ? 3.281 : 1) },

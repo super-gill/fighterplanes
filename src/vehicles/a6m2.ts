@@ -135,7 +135,7 @@ export function a6m2(fuel = 0.6): Blueprint {
         { kind: 'launcher' as const, id: `7.7 mm ${side(s)}`, at: [0.85, 0.54, s * 0.245] as V3, mass: 13, hp: 12, stays: true, zone: { at: [0.3, 0.52, s * 0.245] as V3, size: [1.0, 0.1, 0.08] as V3 }, box: `7.7 mm box ${side(s)}`,
           trigger: 'guns', store: '7.7 mm', speed: 745, rate: 10.8, dir: [1, 0.006, 0] as V3, scatter: 0.0014, belt: belt97 }]),
       ...([1, -1] as const).map((s) => ({ kind: 'contact' as const, id: `wheel ${side(s)}`, at: [0.39, -1.79, s * 1.745] as V3, k: 88000, c: 6800, travel: 0.25, grip: 0.75, roll: 0.025,
-        brake: { on: `brake ${side(s)}`, grip: 0.4 }, out: 'gear', hp: 52, limit: 68000, breaks: [`wheel ${side(s)}`, `wing ${side(s)}2`] })),
+        brake: { on: `brake ${side(s)}`, grip: 0.4 }, out: 'gear', hp: 52, limit: 68000, breaks: [`wheel ${side(s)}`] })),
       // swings freely, no lock and no steering; two rubber cords pull it straight, which is left out (published, Akutan trials)
       { kind: 'contact', id: 'tail wheel', parent: 'rear body', at: [-6.22, -0.45, 0], k: 38000, c: 2300, travel: 0.2, grip: 0.7, roll: 0.03, castor: true, out: 'gear', limit: 34000, breaks: ['rear body'] },
       // a lightly built nose gives way early, an estimate: a stiff one throws so light an aircraft back into the air
