@@ -23,6 +23,8 @@ export class Chase {
   free = false;
   /** a direction to watch instead of the aim, for a controller: a target, or a side. Afterwards the view comes back as from a look around */
   gaze: V3 | null = null;
+  /** how far the picture is rolled from this view, clockwise, when it is seen from a seat that leans with the aircraft: the mouse goes by the picture */
+  tilt = 0;
   /** on the way back from a look around */
   private back = false; private since = 1;
   /** seconds since the mouse last moved */
@@ -45,6 +47,7 @@ export class Chase {
   drag(aim: V3) { this.aim = aim; }
   mouse(dx: number, dy: number, gain: number) {
     const k = 0.0016 * gain * this.fov / 70;
+    if (this.tilt) { const c = Math.cos(this.tilt), s = Math.sin(this.tilt); [dx, dy] = [dx * c - dy * s, dx * s + dy * c]; }
     if (dx || dy) this.still = 0; this.moved[0] += dx * k; this.moved[1] += dy * k;
     if (this.free) { this.glance[0] += dx * k * 1.6; this.glance[1] += dy * k * 1.6; return; }
     // while the view is still coming back the aim is moved as if the view were there already, and nothing pulls it towards where the player was looking

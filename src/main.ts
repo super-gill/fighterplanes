@@ -1,7 +1,7 @@
 /** The page: menu, keys, the frame loop, and who is in the sky. The sim knows nothing about any of it. */
 import { World, RATE } from './sim/world';
 import { Machine } from './sim/machine';
-import { attitude, clamp, type V3, dot, sub, mul, add } from './sim/math';
+import { attitude, clamp, type V3, cross, dot, sub, mul, add } from './sim/math';
 import type { Blueprint } from './sim/parts';
 import { spitfire } from './vehicles/spitfire';
 import { bf109 } from './vehicles/bf109';
@@ -18,6 +18,8 @@ import { Mouse } from './game/mouse';
 import { Pad, HELP, told as padded } from './game/pad';
 import { Thumbs } from './game/thumbs';
 import { Lookout } from './game/lookout';
+import { Head } from './game/head';
+import { interior } from './render/cockpit';
 import { Hud, type Tag } from './game/hud';
 import { Sound } from './game/sound';
 import { cues, rattling, QUIET } from './game/cues';
@@ -60,7 +62,7 @@ const view = new View($<HTMLCanvasElement>('gl')), hud = new Hud($<HTMLCanvasEle
 /** what the enemy flies: an id from the list, or nothing for one of each in turn */
 let foe = '';
 let craft: (typeof CRAFT)[number] = CRAFT[0], scene: (typeof SCENES)[number] = SCENES[0], preset = 0, playing = false, miles = false, full = false;
-let w: World, me: Machine, hands: Instructor, pilots: Pilot[] = [], seat: Pilot, names = new Map<Machine, Tag>(), flap = 0, stick: [number, number] = [0, 0], notes: { t: number; s: string }[] = [], tick = 0, over = 0, banner: [string, string] | undefined, lastHit = new Map<Machine, Machine>(), /** who ran into whom last, and when */ crashed = new Map<Machine, { by: Machine; t: number }>(), downed = new Set<Machine>(), nearView = false, fade = 0, cause = '', bump = 0, trail: V3 | null = null, stall = 0, probing = false;
+let w: World, me: Machine, hands: Instructor, pilots: Pilot[] = [], seat: Pilot, names = new Map<Machine, Tag>(), flap = 0, stick: [number, number] = [0, 0], notes: { t: number; s: string }[] = [], tick = 0, over = 0, banner: [string, string] | undefined, lastHit = new Map<Machine, Machine>(), /** who ran into whom last, and when */ crashed = new Map<Machine, { by: Machine; t: number }>(), downed = new Set<Machine>(), nearView = false, /** the near view that is meant: from the seat, for an aircraft that has a cockpit, or over the nose */ seated = true, fade = 0, cause = '', bump = 0, trail: V3 | null = null, stall = 0, probing = false;
 /** the flights since the page was opened, newest first: one that went wrong is still there after starting again */
 let diary: Diary, flights: Flight[] = [], marks = 0, shown = 0, remark = false;
 /** the moment now, between ticks, on the clock of the sim */
@@ -74,7 +76,7 @@ const advice = new Advice(), pace = new Pace(), rawKeys = { pitch: 0, roll: 0, y
 const held = new Set<string>();
 /** the controller: its buttons go through the same list of actions as the keys, and its sticks are read in thumbs.ts */
 const pad = new Pad((code) => { if (playing) { diary.key(instant(), code, true); act[code]?.(); } else atRest[code]?.(); }, (code) => { if (playing) diary.key(instant(), code, false); });
-let thumbs: Thumbs; const lookout = new Lookout(), gamepads = () => { try { return navigator.getGamepads?.() ?? []; } catch { return []; } };
+const head = new Head(); let thumbs: Thumbs; const lookout = new Lookout(), gamepads = () => { try { return navigator.getGamepads?.() ?? []; } catch { return []; } };
 try { const s = JSON.parse(localStorage.getItem('fighterplanes') ?? '{}'); preset = s.preset ? 1 : 0; miles = !!s.miles; pad.push = !!s.push; pad.shakes = s.shakes !== false; if (s.gain) $<HTMLInputElement>('gain').value = s.gain; if (s.skill) $<HTMLInputElement>('skill').value = s.skill; } catch { /* first visit, or storage is off */ }
 const save = () => { try { localStorage.setItem('fighterplanes', JSON.stringify({ preset, miles, push: pad.push, shakes: pad.shakes, gain: $<HTMLInputElement>('gain').value, skill: $<HTMLInputElement>('skill').value })); } catch { /* not kept */ } };
 const note = (s: string) => { notes.unshift({ t: 7, s }); notes.length = Math.min(notes.length, 7); };
@@ -158,9 +160,9 @@ function frame(real: number, budget = 4) {
   const t1 = performance.now(); events(); for (const k of notes) k.t -= dt; while (notes.length && notes[notes.length - 1].t < 0) notes.pop();
   const wheels = craft.id === 'truck'; const zoom = held.has('Mouse2') || held.has('KeyZ') || pad.held.has('PadL2'); chase.gaze = pad.on && !wheels ? lookout.look(pad.held, me, others(), chase.look) : null; chase.step(dt, zoom && !(pad.on && wheels)); fade = Math.max(0, fade - dt);
   if (full && !wheels && !pad.on) { chase.aim = nose(me); const [a, b] = stick; stick = [a * Math.exp(-dt * 0.6), b * Math.exp(-dt * 0.6)]; }
-  const [look, up] = chase.eye(), at = add(me.pos, mul(me.vel, over)); let eye: V3;
-  if (nearView && !wheels) eye = me.place([2.2, 0.75, 0]); else { const back = (wheels ? 9 : 15.5), high = wheels ? 2.4 : 2.9; eye = add(sub(at, mul(look, back)), mul(up, high)); }
-  eye[1] = Math.max(eye[1], w.under(eye) + 1.4); if (nearView) eye = add(eye, mul(me.vel, over));
+  const [look, level] = chase.eye(), at = add(me.pos, mul(me.vel, over)), room = nearView && seated && me.awake && !wheels ? interior(me) : null; let eye: V3, up = level; chase.tilt = 0;
+  if (room) { ({ eye, up } = head.see(me, room.eye, look, dt, over)); chase.tilt = Math.atan2(dot(cross(level, up), look), dot(level, up)); } else if (nearView && !wheels) eye = me.place([2.2, 0.75, 0]); else { const back = (wheels ? 9 : 15.5), high = wheels ? 2.4 : 2.9; eye = add(sub(at, mul(look, back)), mul(up, high)); }
+  eye[1] = Math.max(eye[1], w.under(eye) + 1.4); if (nearView && !room) eye = add(eye, mul(me.vel, over)); if (!room) head.reset();
   if (!nearView && !wheels) {
     // the aircraft leads the camera a little when it is thrown about, as if the camera had weight
     trail ??= [...me.vel]; const k = 1 - Math.exp(-dt / 0.35); trail = add(trail, mul(sub(me.vel, trail), k)); const lag = mul(sub(trail, me.vel), 0.05), l = Math.hypot(...lag); eye = add(eye, mul(lag, 1 / Math.max(1, l / 1.4)));
@@ -172,7 +174,7 @@ function frame(real: number, budget = 4) {
   // blades of different length pull the nose round with them: small and quick, and only the eye moves, so the aim stays where it is
   const rattle = rattling(me); if (rattle > 0) { const t = w.time + over, a = rattle * (nearView ? 0.012 : 0.045); eye = add(eye, [0, a * Math.sin(t * 127), a * Math.cos(t * 119)]); }
   if (stall > 0.01) { const t = w.time + over, a = stall * (nearView ? 0.012 : 0.05); eye = add(eye, [0.4 * a * Math.sin(t * 61), a * (Math.sin(t * 73) + 0.5 * Math.sin(t * 97 + 1)), 0.4 * a * Math.sin(t * 67 + 2)]); }
-  view.draw(w, eye, look, up, chase.fov, at, dt, over, budget); const t2 = performance.now();
+  view.draw(w, eye, look, up, chase.fov, at, dt, over, budget, room ? me : null); const t2 = performance.now();
   if (remark) { remark = false; for (const e of diary.rec.flight.entries) if (e.type === 'hit') view.mark({ ...e, who: w.machines[e.who!] } as never); } // a replay cleared the drawn aircraft away: put the holes back
   const firing = me.launchers.some((l) => me.inputs[l.part.trigger] > 0.5 && me.stores[l.part.store] >= 1 && l.part.belt[0].size > 1) ? 2 : me.launchers.some((l) => me.inputs[l.part.trigger] > 0.5 && me.stores[l.part.store] >= 1) ? 1 : 0; sound.update(me, firing, dt, !playing, downed.has(me) ? QUIET : cues(me, craft.book));
   const ground = me.pos[1] - w.under(me.pos); let status = '';
@@ -181,9 +183,9 @@ function frame(real: number, budget = 4) {
   const limit = wheels || full ? '' : limitText(hands.limit, hands.gMost);
   // everything goes to the debrief; the screen gets one line, and nothing that can already be heard or seen. With the sound off, what would be heard is written
   const now = !me.body || downed.has(me) || me.brainless ? [] : words(me, me.body, craft.book, miles), up3 = advice.step(dt, now.filter((k) => k.by !== 'eye' && (k.by !== 'ear' || !sound.heard))); diary.warned(now); diary.said(up3);
-  diary.frame({ t: w.time + over, dt: real, me, chase, eye, full, near: nearView, zoom, stick, keys: full ? rawKeys : hands.hand, limit: hands.limit, flap, ms: t2 - t0 }); shown = performance.now(); if (pad.on) diary.pad(w.time + over, pad.now);
+  diary.frame({ t: w.time + over, dt: real, me, chase, eye, full, near: nearView, inside: room && up, zoom, stick, keys: full ? rawKeys : hands.hand, limit: hands.limit, flap, ms: t2 - t0 }); shown = performance.now(); if (pad.on) diary.pad(w.time + over, pad.now);
   rumble(firing, wheels ? 0 : stall, loose, dt);
-  hud.draw({ me, eye, aim: full || wheels || (pad.on && !thumbs.aiming) ? null : chase.aim, stick: full && !wheels && !pad.on ? stick : null, tags: [...names.values()].filter((t) => t.m !== me && !downed.has(t.m)), notes: notes.map((k) => k.s), flaps: craft.flapNames[flap], miles, banner: banner && pad.on ? [banner[0], padded(banner[1])] : banner, status: pad.on ? padded(status) : status, ship: ship && { name: 'Carrier', at: ship.place([0, 30, 0]) }, range: range && !downed.has(me) ? range.table(miles) : null, ground, ahead: over, limit, probe: probing ? probe() : null, harm: damage(me), line: up3 && { text: line(up3), bad: up3.bad }, dark: me.body && me.awake ? 1 - me.body.sight : 0, red: me.awake ? me.body?.red ?? 0 : 0 }, view);
+  hud.draw({ me, eye, inside: !!room, aim: full || wheels || (pad.on && !thumbs.aiming) ? null : chase.aim, stick: full && !wheels && !pad.on ? stick : null, tags: [...names.values()].filter((t) => t.m !== me && !downed.has(t.m)), notes: notes.map((k) => k.s), flaps: craft.flapNames[flap], miles, banner: banner && pad.on ? [banner[0], padded(banner[1])] : banner, status: pad.on ? padded(status) : status, ship: ship && { name: 'Carrier', at: ship.place([0, 30, 0]) }, range: range && !downed.has(me) ? range.table(miles) : null, ground, ahead: over, limit, probe: probing ? probe() : null, harm: damage(me), line: up3 && { text: line(up3), bad: up3.bad }, dark: me.body && me.awake ? 1 - me.body.sight : 0, red: me.awake ? me.body?.red ?? 0 : 0 }, view);
   pace.note(t1 - t0, t2 - t1, performance.now() - t2);
 }
 
@@ -215,7 +217,7 @@ function probe() {
 const act: Record<string, () => void> = {
   KeyH: () => { if (!me.hooks.length) { note('No hook on this aircraft'); return; } me.inputs.arrester = me.inputs.arrester > 0.5 ? 0 : 1; note(me.inputs.arrester ? 'Hook down' : 'Hook up'); }, KeyF: () => { flap = (flap + 1) % craft.flaps.length; }, KeyG: () => { me.inputs.gear = me.inputs.gear > 0.5 ? 0 : 1; }, KeyI: () => { me.inputs.ignition = me.inputs.ignition > 0.5 ? 0 : 1; note(me.inputs.ignition ? 'Engine on' : 'Engine off'); },
   KeyJ: () => { pause(); after.open(flights); }, F8: () => { diary.mark('bookmark', { n: ++marks }); note(`Marked this moment (${marks}). J shows it afterwards`); },
-  F3: () => { probing = !probing; }, KeyX: () => { me.inputs.cut = me.inputs.cut > 0.5 ? 0 : 1; if (!me.supplies.some((k) => k.through.some((t) => t.valve))) note('No radiator valves on this aircraft'); else note(me.inputs.cut ? 'Valves of leaking radiators shut' : 'Radiator valves open'); }, KeyV: () => { nearView = !nearView; }, KeyU: () => { miles = !miles; save(); }, KeyR: () => { setUp(); enlist(); }, KeyT: () => { full = !full; stick = [0, 0]; hands.reset(); if (!full) chase.reset(nose(me)); },
+  F3: () => { probing = !probing; }, KeyX: () => { me.inputs.cut = me.inputs.cut > 0.5 ? 0 : 1; if (!me.supplies.some((k) => k.through.some((t) => t.valve))) note('No radiator valves on this aircraft'); else note(me.inputs.cut ? 'Valves of leaking radiators shut' : 'Radiator valves open'); }, /* outside, in the seat, over the nose */ KeyV: () => { if (!nearView) { nearView = seated = true; if (interior(me)) return; seated = false; } else if (seated && interior(me)) seated = false; else nearView = false; }, KeyU: () => { miles = !miles; save(); }, KeyR: () => { setUp(); enlist(); }, KeyT: () => { full = !full; stick = [0, 0]; hands.reset(); if (!full) chase.reset(nose(me)); },
   KeyK: () => { preset = 1 - preset; save(); list(); note(`Keys: ${PRESETS[preset].name}`); }, KeyM: () => { sound.on = !sound.on; },
 };
 // the controller's buttons, in the air and on the menu; those that are held down (guns, zoom, looking) are read where they are used

@@ -8,7 +8,7 @@ import { fullPower } from './advice';
 import type { Table } from './range';
 
 export interface Tag { m: Machine; friend: boolean; name: string }
-export interface Frame { me: Machine; eye: V3; aim: V3 | null; stick: [number, number] | null; tags: Tag[]; notes: string[]; flaps: string; miles: boolean; banner?: [string, string]; status: string; ground: number; ahead: number; limit: string; probe: string[] | null; /** the test range: what is measured now, and the best so far */ range?: Table | null; /** a ship, to find the way back to */ ship?: { name: string; at: V3 } | null; harm: { what: string; state: string; bad: boolean }[]; /** the one message in flight */ line: { text: string; bad: boolean } | null; /** how far sight has gone: 0 to 1 */ dark: number; red: number }
+export interface Frame { me: Machine; eye: V3; /** in the cockpit, where the sight shows where the nose points */ inside?: boolean; aim: V3 | null; stick: [number, number] | null; tags: Tag[]; notes: string[]; flaps: string; miles: boolean; banner?: [string, string]; status: string; ground: number; ahead: number; limit: string; probe: string[] | null; /** the test range: what is measured now, and the best so far */ range?: Table | null; /** a ship, to find the way back to */ ship?: { name: string; at: V3 } | null; harm: { what: string; state: string; bad: boolean }[]; /** the one message in flight */ line: { text: string; bad: boolean } | null; /** how far sight has gone: 0 to 1 */ dark: number; red: number }
 const amber = '#ffcf6b', white = '#f2f4ee', red = '#ff6a55';
 export class Hud {
   private g: CanvasRenderingContext2D; private w = 0; private h = 0; private slow = document.createElement('canvas'); private sg = this.slow.getContext('2d')!; private at = -1; private R = new Float64Array(9);
@@ -40,7 +40,7 @@ export class Hud {
       }
     }
     if (f.ship) { const p = v.project(f.ship.at, f.eye, W, H), d = Math.hypot(f.ship.at[0] - m.pos[0], f.ship.at[2] - m.pos[2]); if (p && d > 400 && p[0] > 0 && p[0] < W && p[1] > 0 && p[1] < H) this.text(`${f.ship.name}  ${(d / 1000).toFixed(1)}`, p[0], p[1] - 8, '#9cc8ff', 12, 'center'); }
-    if (flyer && !m.brainless) {
+    if (flyer && !m.brainless && !f.inside) {
       // nose cross
       const R = this.R; matFrom(turned(m, on), R); const p = v.project([me[0] + R[0] * 900, me[1] + R[3] * 900, me[2] + R[6] * 900], f.eye, W, H);
       if (p) { g.lineWidth = 4; for (const c of ['rgba(12,18,24,.5)', white]) { g.strokeStyle = c; g.beginPath(); for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { g.moveTo(p[0] + a * 4, p[1] + b * 4); g.lineTo(p[0] + a * 13, p[1] + b * 13); } g.stroke(); g.lineWidth = 2; } }

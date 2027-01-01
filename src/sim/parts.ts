@@ -159,6 +159,8 @@ export interface Motor extends Common {
   rated: number;
   /** full power in W against intake pressure in Pa, one line for each gear of the blower; best one is used */
   power: readonly (readonly (readonly [number, number])[])[];
+  /** pressure after the blower at full power, Pa, for whoever wants to read it on a gauge; changes nothing about how it runs */
+  full?: number;
   /** outside pressures in Pa below which the blower moves on to its next line; left out, it always runs the better one */
   change?: readonly number[];
   /** supplies that move it on; without them it stays on the first */
