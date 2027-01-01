@@ -83,7 +83,7 @@ export class Instructor {
   }
 
   /** aim is a world direction. Keys take over one axis each, as far as they are pressed. */
-  fly(dt: number, aim: V3, keys: Keys, /** a pedal goes as far as it is pushed, a key does not know how far */ pedal?: number) {
+  fly(dt: number, aim: V3, keys: Keys, /** a pedal goes as far as it is pushed, a key does not know how far */ pedal?: number, /** how the aim is turning, radians a second about the world's axes, if that is known: it need not be worked out from where it has been, which takes a tenth of a second */ going?: V3) {
     const m = this.m, t = this.touch, V = Math.max(m.speed, 25), R = m.R, w = m.omega, q = Math.max(m.q̄, 350), hand = this.hand;
     hand.pitch = press(hand.pitch, keys.pitch, dt); hand.roll = press(hand.roll, keys.roll, dt); hand.yaw = pedal ?? press(hand.yaw, keys.yaw, dt);
     // rudder held near the aim is a wish to skid: keep the wings level and the height of the nose, and do not pull it back sideways
@@ -94,7 +94,8 @@ export class Instructor {
 
     // follow the aim as an eye does, quickly but never in a jump. Its speed is kept, so a steady movement is followed without lag
     let sweep: V3 = [0, 0, 0], seen = aim;
-    if (!this.eye) { this.eye = [aim[0], aim[1], aim[2]]; this.pace = [0, 0, 0]; } else {
+    if (going) { this.eye = [aim[0], aim[1], aim[2]]; const v: V3 = [going[1] * aim[2] - going[2] * aim[1], going[2] * aim[0] - going[0] * aim[2], going[0] * aim[1] - going[1] * aim[0]]; this.pace = v; sweep = toBody(R, going); for (let j = 0; j < 3; j++) sweep[j] = clamp(sweep[j], -1.2, 1.2); }
+    else if (!this.eye) { this.eye = [aim[0], aim[1], aim[2]]; this.pace = [0, 0, 0]; } else {
       const E = this.eye, P = this.pace, f = 28; for (let j = 0; j < 3; j++) { P[j] += (f * f * (aim[j] - E[j]) - 2 * 1.35 * f * P[j]) * dt; E[j] += P[j] * dt; }
       const l = Math.hypot(...E) || 1; for (let j = 0; j < 3; j++) E[j] /= l;
       sweep = toBody(R, [E[1] * P[2] - E[2] * P[1], E[2] * P[0] - E[0] * P[2], E[0] * P[1] - E[1] * P[0]]); for (let j = 0; j < 3; j++) sweep[j] = clamp(sweep[j], -1.2, 1.2);
@@ -186,10 +187,10 @@ export class Instructor {
   private track: V3 | null = null;
   /**
    * A stick in the player's hand, for a controller: there is no aim, each control goes as far as it is pushed, -1 to 1.
-   * Pitch asks for a share of the hardest turn there is right now, so all the way back is the same as holding the key: the edge of the stall, or what
-   * the pilot can take. Roll is the ailerons themselves. Centred, the nose and the bank stay where they were left. The rudder keeps the turn clean by itself.
+   * Pitch asks for a share of the hardest turn there is right now, so 1 is the same as holding the key: the edge of the stall, or what
+   * the pilot can take. `past`, 0 to 1, goes on from there to the bare elevator, with nothing to stop a stall and no help with the wing that drops. Roll is the ailerons themselves. Centred, the nose and the bank stay where they were left. The rudder keeps the turn clean by itself.
    */
-  steer(dt: number, stick: Keys) {
+  steer(dt: number, stick: Keys, past = 0) {
     const m = this.m, t = this.touch, V = Math.max(m.speed, 25), w = m.omega, q = Math.max(m.q̄, 350), up: V3 = [m.R[3], m.R[4], m.R[5]], i = m.inputs, hand = this.hand, { pitch, roll, yaw } = stick;
     if (m.touching && m.speed < 75) {
       // on the wheels the instructor keeps it straight and the tail where it belongs, and gives way as far as the stick is moved
@@ -208,14 +209,15 @@ export class Instructor {
     const steady = pitch < 0 ? body : Math.min(body, (q * t.lift * this.edge * G - G * up[1]) / V), rate = clamp(much * (steady + ((pitch < 0 ? lo : hi) - steady) * much * much), lo, hi);
     this.limit = pitch > 0.9 && rate >= hi - 1e-9 ? (body < wing ? 'g' : 'lift') : '';
     const mostPitch = this.reach('pitch', q), mostRoll = this.reach('roll', q); [i.pitch, this.iq] = this.drive(dt, rate, w[2], 9, 45, t.pitch * q, this.iq, mostPitch);
+    if (past) { i.pitch += (Math.sign(pitch) - i.pitch) * past; this.iq *= 1 - dt * 5 * past; }
     // hands off, the ailerons hold the bank and learn what that takes; that much stays in while the stick is out
     // (a turn that climbs or dives needs a steady roll to keep its bank, as in `fly`)
     const flat = up[1] * up[1] + up[2] * up[2], hold = (w[1] * up[1] + w[2] * up[2]) * up[0] / Math.max(0.15, flat) * clamp(flat * 4 - 0.6, 0, 1), off = clamp(1 - Math.abs(roll) / 0.06, 0, 1);
     this.lost = off < 1 || (!this.lost && Math.abs(w[0] - hold) > 0.12) ? 0 : clamp(this.lost + (hold - w[0]) * dt, -0.2, 0.2);
-    const had = this.ip, [u, sum] = this.drive(dt, hold + 2.5 * this.lost, w[0], 7, 9, t.roll * q, had, mostRoll); this.ip = had + (sum - had) * off; i.roll = clamp(roll + had + (u - had) * off, -1, 1);
+    const had = this.ip, [u, sum] = this.drive(dt, hold + 2.5 * this.lost, w[0], 7, 9, t.roll * q, had, mostRoll); this.ip = had + (sum - had) * off; i.roll = clamp(roll + (had + (u - had) * off) * (1 - past), -1, 1);
     if (!this.limit && (Math.abs(i.pitch) >= mostPitch || (Math.abs(i.roll) >= mostRoll && mostRoll < 0.98))) this.limit = 'heavy';
     const was = this.ir; let [foot, learnt] = this.drive(dt, -drift - 3.5 * m.beta, w[1], 4.6, 18, t.yaw * q, was, this.reach('yaw', q));
-    this.ir = learnt; if (yaw) { this.ir = was * (1 - dt * 3 * Math.abs(yaw)); foot = this.foot(yaw, foot); } i.yaw = clamp(foot, -1, 1);
+    this.ir = learnt; if (yaw) { this.ir = was * (1 - dt * 3 * Math.abs(yaw)); foot = this.foot(yaw, foot); } foot += (yaw - foot) * past; i.yaw = clamp(foot, -1, 1);
   }
 }
 /** Direction the nose points, in the world. */
