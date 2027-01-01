@@ -15,13 +15,14 @@ import { spitfire } from '../src/vehicles/spitfire';
 import { bf109 } from '../src/vehicles/bf109';
 import { fw190 } from '../src/vehicles/fw190';
 import { p47 } from '../src/vehicles/p47';
+import { a6m2 } from '../src/vehicles/a6m2';
 import { truck } from '../src/vehicles/truck';
 import { come, go, DECK, SEAS } from './_deck';
 import { call } from '../src/game/batsman';
 import { Instructor } from '../src/pilot/instructor';
 
 let bad = 0; const say = (ok: boolean, t: string) => { console.log(`  ${ok ? 'ok ' : 'BAD'} ${t}`); if (!ok) bad++; }, top = (l: number[]) => Math.max(...l.map(Math.abs));
-const [calm, fresh, rough] = SEAS, ALL = [['Spitfire', (f?: number) => hooked(spitfire(f), SEAFIRE), 40], ['Bf 109', (f?: number) => hooked(bf109(f)), 46], ['Fw 190', (f?: number) => hooked(fw190(f)), 48], ['P-47', (f?: number) => hooked(p47(f)), 48]] as const;
+const [calm, fresh, rough] = SEAS, ALL = [['Spitfire', (f?: number) => hooked(spitfire(f), SEAFIRE), 40], ['Bf 109', (f?: number) => hooked(bf109(f)), 46], ['Fw 190', (f?: number) => hooked(fw190(f)), 48], ['P-47', (f?: number) => hooked(p47(f)), 48], ['Zero', (f?: number) => hooked(a6m2(f)), 34]] as const;
 // 1. what the sea does to it. Essex class: up to about 3 degrees of pitch and 4 m of heave in the worst of it (the motion model quoted in arXiv 2411.05449)
 {
   const most = SEAS.map((s) => { const w = new World(land), p = sail(w, essex, s, 3), a: number[] = [], h: number[] = [], r: number[] = []; for (let t = 0; t < 1800; t += 0.25) { p.at(t); a.push(p.sway.pitch * 57.3); h.push(p.sway.heave); r.push(p.sway.roll * 57.3); } return [top(a), top(h), top(r)]; });
@@ -36,7 +37,7 @@ const [calm, fresh, rough] = SEAS, ALL = [['Spitfire', (f?: number) => hooked(sp
 }
 // 3. landing and being caught
 for (const [name, make, ias] of ALL) {
-  const all = [calm, fresh].flatMap((s) => [1, 2].map((seed) => come(make(0.4), s, ias, { seed })));
+  const all = [calm, fresh].flatMap((s) => [1, 2].map((seed) => come(make(0.4), s, ias, { seed, secs: 90 })));
   say(all.every((r) => r.caught && r.still < 1 && r.m.pos[1] > DECK.top && !r.m.gone.some((g) => g)), `${name}: lands on deck at ${(ias * 3.6).toFixed(0)} km/h in two seas: ${all.map((r) => r.caught || 'no wire').join(', ')}, touching at ${all.map((r) => r.sink.toFixed(1)).join(', ')} m/s, stopped in ${Math.min(...all.map((r) => r.run)).toFixed(0)} to ${Math.max(...all.map((r) => r.run)).toFixed(0)} m at up to ${Math.max(...all.map((r) => r.g)).toFixed(1)} g`);
 }
 // a sound approach down his slope hears no wave off and is told to cut, in every sea

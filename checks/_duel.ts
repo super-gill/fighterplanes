@@ -35,14 +35,14 @@ export const zoomer = (Base: typeof Pilot) => class extends Base {
 export interface Result { end: 'won' | 'lost' | 'both' | 'none'; t: number; over: (number | null)[]; spent: number | null; crash: boolean; /** seconds with the other close ahead of the guns, and the other way round */ aimed: number; under: number; /** in the 25 s after the first pass: height given away, m, and seconds until the nose was on the other again within 900 m, or 25 */ dive: number; met: number }
 /**
  * How it starts. `meet`: head on from 4 km. `cold`: the same, but nobody shoots before the first pass is over, which is mostly luck.
- * `zoomed`: just past each other at about 550 km/h with the nose a little down, and `b` is pulling up into a zoom.
+ * `zoomed`: just past each other at about 550 km/h with the nose a little down, and `b` is pulling up into a zoom. `above`: `a` 1,500 m above and behind `b`, who knows it.
  */
-export type Start = 'meet' | 'cold' | 'zoomed';
+export type Start = 'meet' | 'cold' | 'zoomed' | 'above';
 /** `a` meets `b`; heights, sideways gap and speeds differ by the seed. The result is `a`'s. */
 export function duel(planA: () => Blueprint, planB: () => Blueprint, a: Make, b: Make, skill: number, seed: number, secs = 240, how: Start = 'meet', watch?: (t: number, a: Fighter, b: Fighter) => void): Result {
   const r = dice(seed * 7919 + 13), w = new World(land, seed + 1), off = () => (r() - 0.5) * 2, alt = 2500 + off() * 500;
   const put = (plan: Blueprint, pos: V3, way: number, climb: number, v: number) => { const c = Math.cos(climb), m = new Machine(plan, pos, attitude(way, climb), [Math.cos(way) * c * v, Math.sin(climb) * v, Math.sin(way) * c * v]).vary(w.random); m.running(0.92, 85); w.machines.push(m); return m; };
-  const z = how === 'zoomed', A = a(z ? put(planA(), [0, alt, 0], 0, -0.4, 152 + off() * 8) : put(planA(), [0, alt + off() * 120, off() * 250], 0, 0, 125 + off() * 12), 0, skill), B = b(z ? put(planB(), [-150, alt - 100, off() * 80], Math.PI, 0.15, 150 + off() * 8) : put(planB(), [4200, alt + off() * 120, off() * 250], Math.PI, 0, 125 + off() * 12), 1, skill), all = [A, B] as never[], over: (number | null)[] = [null, null, null];
+  const z = how === 'zoomed', up = how === 'above', A = a(up ? put(planA(), [0, alt + 2000, off() * 250], 0, 0, 150) : z ? put(planA(), [0, alt, 0], 0, -0.4, 152 + off() * 8) : put(planA(), [0, alt + off() * 120, off() * 250], 0, 0, 125 + off() * 12), 0, skill), B = b(up ? put(planB(), [1500, alt + 500, off() * 250], 0, 0, 125 + off() * 8) : z ? put(planB(), [-150, alt - 100, off() * 80], Math.PI, 0.15, 150 + off() * 8) : put(planB(), [4200, alt + off() * 120, off() * 250], Math.PI, 0, 125 + off() * 12), 1, skill), all = [A, B] as never[], over: (number | null)[] = [null, null, null];
   let pass = 0, near = 1e9, at = 0, spent: number | null = null, downA = 0, downB = 0, t = 0, crash = false, aimed = 0, under = 0, dive = 0, met = 25, high = 0; const struck = new Set<Machine>();
   if (z) { pass = 1e-3; at = height(A.m); high = A.m.pos[1]; const k = B as unknown as { up?: boolean; from?: V3; target: unknown }; if (k.from) { k.up = true; k.from = [-1, 0, 0]; k.target = A; } }
   const lost = (p: Fighter) => p.left || finished(p.m) || p.m.brainless || (p.m.touching && p.m.speed < 60);

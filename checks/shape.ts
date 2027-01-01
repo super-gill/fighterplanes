@@ -10,6 +10,9 @@ import { bf109 } from '../src/vehicles/bf109';
 import { fw190 } from '../src/vehicles/fw190';
 import { p47 } from '../src/vehicles/p47';
 import { p47 as draw47 } from '../src/render/p47';
+import { a6m2 } from '../src/vehicles/a6m2';
+import { a6m2 as drawZero } from '../src/render/a6m2';
+import * as zero from './shapes/a6m2';
 import * as thunder from './shapes/p47d';
 import * as nine from './shapes/spitfire9';
 import * as gustav from './shapes/bf109g6';
@@ -25,6 +28,7 @@ const cases: Case[] = [
   // the silhouette's wing is 1.8% shallower than the 2.30 m the handbook gives at the body
   { sim: fw190(), draw: draw190, real: anton, fin: -4.98, rudder: -6.1, deep: 1.018, span: 10.506, length: 9.0, guns: 'MG' },
   { sim: p47(), draw: draw47, real: thunder, fin: -5.8, rudder: -7, deep: 1 / 1.022, span: 12.43, length: 11.02, guns: '.50' },
+  { sim: a6m2(), draw: drawZero, real: zero, fin: -4.45, rudder: -6.1, deep: 0.976, span: 12, length: 9.06, guns: '20 mm' },
 ];
 function look({ sim, draw, real: { side, plan, wing, tail }, fin: FIN, rudder, deep, span: SPAN, length: LENGTH, guns }: Case) {
 const kit = draw(sim); console.log(`\n${sim.name}`);
