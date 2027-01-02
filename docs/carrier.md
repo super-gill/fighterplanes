@@ -39,6 +39,10 @@ Only the A6M2 Zero flew from carriers. It has a hook of its own, 0.7 m long, off
 
 Undercarriages are as they were on land. A hard arrival breaks them, as it did those of Seafires: in the sim a Spitfire's legs go at somewhere between 4.5 and 5.2 m/s (15 to 17 ft/s) straight into the deck. Enthusiasts quote 7 ft/s (2.1 m/s) as what they were designed for and 12 ft/s for the Corsair ([ww2aircraft.net](https://ww2aircraft.net/forum/threads/was-the-seafires-narrow-track-the-issue.54904/)); no document was seen. In trials of the later Seafire F.47 the hardest touchdown was 7.2 ft/s ([warhistory.org](https://warhistory.org/article/griffon-at-sea-seafire-f-454647-part-i)). So ours are more forgiving than the real ones, even allowing for a margin over the design figure. When a leg breaks the wing keeps its strength: the force that breaks a leg bends the wing's root with about a fifth of what the root carries.
 
+## Standing on deck
+
+What stands does not slide: a tyre or a belly gives a little, a centimetre or two, and holds until the push is more than its grip (`stick` in `machine.ts`). That is the same on land. With the brakes off the wind over the deck can still roll an aircraft aft in a fresh or rough sea, the light Zero most, and real crews chocked and lashed them for that. In the game the chocks go in once you have stopped with the throttle back, and come away after a second at full throttle. The sideways stiffness of the tyres is an estimate.
+
 ## The batsman
 
 He calls by the horizon and by where the aircraft will be in 2.5 s, in words on the screen and in the browser's own voice (M turns it off). He asks for a slope of 1 in 8 towards the ship, which at the usual closing speed is the 600 ft a minute of the F.47 trials. He calls out a sink 1.6 m/s faster than that, and waves off anything over 5 m/s close to the stern. His limits are estimates. What he called is saved with the flight.

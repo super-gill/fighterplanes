@@ -42,7 +42,7 @@ interface RatingState { part: Rating; /** seconds used */ spent: number; over: b
 interface ShaftState { id: string; inertia: number; omega: number; torque: number; load: number }
 export interface MotorState { part: Motor; /** the lever as the intake has caught up with it */ charge: number; /** intake pressure where each blower line gives its most */ peaks: number[]; /** the blower line in use */ line: number; /** the greatest power it can give, W */ most: number; power: number; temp: number; running: boolean; /** share of power lost for good */ wear: number; feeds: FeedState[]; ratings: RatingState[]; /** speed of the turbo's wheel, rad/s, how far its way past the turbine is shut, and the pressure it delivers */ wheel: number; gate: number; deck: number; /** push of the exhaust let past the turbine, N */ blast: number; /** what it injects is flowing */ wet: boolean }
 interface RotorState { part: Rotor; pitch: number; vi: number; swirl: number; thrust: number; torque: number; through: number; axis: V3; side: V3; top: V3; /** share of its length each blade has lost, from the tip */ short: number[]; /** share of the blades that still reach each of the stations in the plan */ reach: number[]; /** what the difference between the blades pulls sideways, N: it goes round with them */ uneven: number }
-interface ContactState { part: Contact; /** what it is part of has been crushed there: bare edges that dig in */ torn: boolean; /** a castor held straight */ held: boolean; force: number; angle: number; wheel: number; /** where it is in contact with a platform */ face: Face | null }
+interface ContactState { part: Contact; /** what it is part of has been crushed there: bare edges that dig in */ torn: boolean; /** a castor held straight */ held: boolean; force: number; angle: number; wheel: number; /** where it is in contact with a platform */ face: Face | null; /** how far it has given along and across since it came to stand, m */ lean: [number, number] }
 interface HookState { part: Hook; /** radians below straight back, and how fast it goes down */ angle: number; rate: number; held: Cable | null; on: Platform | null; /** pull on it now, N */ force: number; /** where its end was a tick ago, in the axes of each platform */ was: Map<Platform, V3>; face: Face | null }
 interface LauncherState { part: Launcher; wait: number; count: number }
 interface FoilState {
@@ -75,6 +75,8 @@ const PATCH = 0.7;
  * (TN 4158, 1958): the one whose nose crushed back to the sharp edges of its floor ploughed in and was slowed by 6 g, the one with a smooth belly by 2.5.
  */
 const PLOUGH = 2.4;
+/** m/s over the surface from which a contact slides or rolls rather than stands */
+const SLIDES = 0.5;
 /** Share of a rotor's weight that is in its blades: an estimate. J per kg to bend and break them: solid light alloy at some 400 MPa, stretched by an eighth, 2,800 kg/m3 */
 const BLADES = 0.6; export const BENDS = 18000;
 /** m of a struck blade left standing across the stream; more than that snaps off. An estimate: a blade cropped clean loses next to nothing, so all the loss is in this */
@@ -159,7 +161,7 @@ export class Machine {
     for (const p of plan.parts) {
       if (p.kind === 'lump') this.lumps.push(p);
       if (p.kind === 'motor') { this.motors.push({ part: p, charge: 0, line: 0, peaks: p.power.map((l) => l.reduce((a, b) => (b[1] > a[1] ? b : a))[0]), most: Math.max(...p.power.flat().map((k) => k[1])) * Math.max(...p.lever.map((k) => k[1])), power: 0, temp: 15, running: false, wear: 0, feeds: (p.feeds ?? []).map((f) => ({ part: f, left: 1, dry: false })), ratings: (p.ratings ?? []).map((r) => ({ part: r, spent: 0, over: false })), wheel: 0, gate: 0, deck: 0, blast: 0, wet: false }); this.inputs[p.throttle] ??= 0; this.inputs[p.ignition] ??= 1; }
-      if (p.kind === 'contact') this.contacts.push({ part: p, torn: false, held: false, force: 0, angle: 0, wheel: 0, face: null });
+      if (p.kind === 'contact') this.contacts.push({ part: p, torn: false, held: false, force: 0, angle: 0, wheel: 0, face: null, lean: [0, 0] });
       if (p.kind === 'hook') this.hooks.push({ part: p, angle: p.swing[0], rate: 0, held: null, on: null, force: 0, was: new Map(), face: null });
       if (p.kind === 'launcher') { this.launchers.push({ part: p, wait: 0, count: 0 }); this.inputs[p.trigger] ??= 0; }
       if (p.kind === 'foil') this.foils.push(this.foilState(p, this.foils.length));
@@ -833,6 +835,17 @@ export class Machine {
     this.shake = 0; for (const s of this.shafts) s.omega = 0; for (const m of this.motors) { m.running = false; m.power = 0; } for (const k of this.supplies) k.out = 0; for (const h of this.hooks) this.unhook(h);
   }
 
+  /**
+   * What stands does not slide: it gives a little, like the rubber or the metal it stands on, and is pushed back for as long as the push is less than the grip.
+   * Without this, friction that fades with the speed would let anything creep on a slope or in a wind. As stiff sideways as it is upright, which is an estimate.
+   * From SLIDES m/s on it is moving, and the friction of moving is all there is.
+   */
+  private stick(c: ContactState, va: number, vs: number, alongMost: number, acrossMost: number, sp: number, dt: number): [number, number] {
+    const z = c.lean, k = c.part.k; if (sp > SLIDES) { z[0] = z[1] = 0; return [0, 0]; }
+    z[0] = clamp(z[0] + va * dt, -alongMost / k, alongMost / k);
+    // a wheel that rolls lays down fresh rubber all the time, and forgets in about its own length of contact
+    z[1] = clamp(z[1] * (c.part.roll !== undefined ? Math.max(0, 1 - Math.abs(va) * dt / 0.3) : 1) + vs * dt, -acrossMost / k, acrossMost / k); return [-k * z[0], -k * z[1]];
+  }
   private touch(dt: number, F: V3, T: V3, env: Surroundings) {
     this.touching = false;
     const floor = env.ground.height(this.pos[0], this.pos[2]);
@@ -842,10 +855,10 @@ export class Machine {
     this.dig(dt, env, round); if (this.wrecked) return;
     for (const c of this.contacts) {
       const p = c.part; c.force = 0;
-      if (this.dead[this.index[p.id]] || (p.out && this.act[this.actIndex[p.out]] < 0.95)) continue;
+      if (this.dead[this.index[p.id]] || (p.out && this.act[this.actIndex[p.out]] < 0.95)) { c.lean = [0, 0]; continue; }
       const P = this.place(p.at), v = this.motion(p.at); let meets = null; for (const k of round) if ((meets = k.meet(P, v, c.face))) break; c.face = meets && meets.face;
       const h = meets ? P[1] : env.ground.height(P[0], P[2]), pen = meets ? meets.deep : h - P[1], firm = meets ? 1 : under, soft = Math.min(1, (1 - firm) / 0.4); // a runway has nothing to plough
-      if (pen <= 0) { c.wheel *= 1 - dt * 0.3; continue; }
+      if (pen <= 0) { c.wheel *= 1 - dt * 0.3; c.lean = [0, 0]; continue; }
       const e = 1.5, nx = (env.ground.height(P[0] - e, P[2]) - env.ground.height(P[0] + e, P[2])) / (2 * e), nz = (env.ground.height(P[0], P[2] - e) - env.ground.height(P[0], P[2] + e)) / (2 * e);
       const N = meets ? meets.normal : unit([nx, 1, nz]), w = meets ? sub(v, meets.vel) : v, vn = dot(w, N), wall = !!meets && N[1] < 0.5;
       const slide = sub(w, mul(N, vn)), sp = len(slide), grip = p.roll ?? p.grip * (c.torn ? 1 + (PLOUGH - 1) * soft : 1);
@@ -867,19 +880,21 @@ export class Machine {
         if (p.castor && !c.held && len(slide) > 0.5) ahead = unit(slide);
         const across = cross(ahead, N), va = dot(slide, ahead), vs = dot(slide, across);
         const most = p.grip * Fn;
-        let along = -Fn * (p.roll + (1 - firm) * 0.05) * clamp(va / 0.3, -1, 1);
-        if (p.brake) along -= Fn * p.brake.grip * Math.max(0, this.act[this.actIndex[p.brake.on]]) * clamp(va / 0.4, -1, 1);
+        const drag = Fn * (p.roll + (1 - firm) * 0.05), stop = p.brake ? Fn * p.brake.grip * Math.max(0, this.act[this.actIndex[p.brake.on]]) : 0, sticks = this.stick(c, va, vs, drag + stop, most, sp, dt);
+        let along = clamp(-drag * clamp(va / 0.3, -1, 1) - stop * clamp(va / 0.4, -1, 1) + sticks[0], -drag - stop, drag + stop);
         if (p.drive) {
           // a slipping clutch between shaft and wheel
           const s = this.shaft(p.drive.shaft), slip = s.omega / p.drive.gear - va / p.drive.radius, tq = clamp(slip * 260, -900, 900) * clamp(s.omega / 90 - 0.9, 0, 1);
           along += tq / p.drive.radius; s.load += tq / p.drive.gear;
         }
-        const sideways = -most * clamp(vs / Math.max(0.35, 0.09 * Math.abs(va)), -1, 1);
+        const sideways = clamp(-most * clamp(vs / Math.max(0.35, 0.09 * Math.abs(va)), -1, 1) + sticks[1], -most, most);
         const total = Math.hypot(along, sideways), k = total > most ? most / total : 1;
         push = add(push, add(mul(ahead, along * k), mul(across, sideways * k)));
         c.wheel = va;
       } else {
-        push = add(push, mul(slide, -grip * Fn / Math.max(sp, 0.4)));
+        let ahead = toWorld(this.R, [1, 0, 0]); if (Math.abs(dot(ahead, N)) > 0.9) ahead = toWorld(this.R, [0, 1, 0]); ahead = unit(sub(ahead, mul(N, dot(ahead, N))));
+        const across = cross(ahead, N), most = grip * Fn, sticks = this.stick(c, dot(slide, ahead), dot(slide, across), most, most, sp, dt), f = add(mul(slide, -most / Math.max(sp, 0.4)), add(mul(ahead, sticks[0]), mul(across, sticks[1]))), size = len(f);
+        push = add(push, size > most ? mul(f, most / size) : f);
         if (Fn > 4000 && sp > 4) env.events.push({ type: 'scrape', who: this, pos: P, force: Fn });
       }
       const b = toBody(this.R, push); this.push(F, T, p.at, b[0], b[1], b[2]);
