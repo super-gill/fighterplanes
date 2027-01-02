@@ -9,7 +9,7 @@ import { attitude, dot, len, sub, type V3 } from '../src/sim/math';
 import type { Blueprint } from '../src/sim/parts';
 import { land } from '../src/game/land';
 import { load, save } from '../src/game/keep';
-import { sail } from '../src/game/seas';
+import { sail, spot } from '../src/game/seas';
 import { essex } from '../src/vehicles/essex';
 import { hooked, SEAFIRE } from '../src/vehicles/hook';
 import { spitfire } from '../src/vehicles/spitfire';
@@ -58,10 +58,15 @@ for (const [name, make, ias] of ALL) {
 for (const [name, make] of ALL) { const w = new World(land, 1), ship = sail(w, essex, calm, 1), m = new Machine(make(0.4), ship.place([0, DECK.top + 2.6, 0]), attitude(0, 0.1), [ship.vel[0] + 20, -7, 0]); m.preset('gear', 1); w.machines.push(m); for (let i = 0; i < RATE; i++) w.step(); const off = m.plan.parts.some((p, i) => p.id === 'wheel L' && m.gone[i]); say(off && m.strong > 0.99, `${name}: dropped on deck at 7 m/s ${off ? 'breaks its legs' : 'keeps its legs'}, and its wings keep ${(m.strong * 100).toFixed(0)}% of their strength`); }
 // 4. taking off
 for (const [name, make] of ALL) { const r = [calm, fresh, rough].map((s) => go(make(0.6), s, 50, { flaps: name === 'Spitfire' ? 0 : 0.25 })), low = Math.min(...r.map((k) => k.low - DECK.top)); say(r.every((k) => k.drift < 0.3) && (name === 'P-47' ? low < -5 : low > -8 && r.every((k) => k.m.awake && k.m.pos[1] > 60)), `${name}: waits on deck, creeping ${(Math.max(...r.map((k) => k.drift)) * 100).toFixed(0)} cm in 5 s, then ${name === 'P-47' ? 'drops into the sea off the end: the real ones were catapulted' : `is away after ${r.map((k) => k.off.toFixed(0)).join(', ')} m, its middle never lower than ${low.toFixed(1)} m above the deck`}`); }
+// standing: with the brakes on, and on broken legs, nothing slides, however she moves and blows. With the brakes off the wind rolls it aft, which is why they were chocked
+for (const [name, make] of ALL) {
+  const stand = (s: (typeof SEAS)[number], brakes: number, legs: boolean) => { const w = new World(land, 1), ship = sail(w, essex, s, 1), t = spot(ship, make(0.5), 130), m = new Machine(make(0.5), t.pos, t.q, t.vel); w.machines.push(m); if (legs) m.preset('gear', 1); m.inputs.brakeL = m.inputs.brakeR = brakes; for (let i = 0; i < 4 * RATE; i++) w.step(); const a = ship.local(m.pos); for (let i = 0; i < 45 * RATE; i++) w.step(); const b = ship.local(m.pos); return Math.hypot(b[0] - a[0], b[2] - a[2]); };
+  const on = Math.max(stand(calm, 1, true), stand(rough, 1, true)), flat = stand(rough, 0, false), free = stand(rough, 0, true); say(on < 0.1 && flat < 0.1 && free > on, `${name}: in 45 s of rough sea it shifts ${(on * 100).toFixed(0)} cm with the brakes on, ${(flat * 100).toFixed(0)} cm on its belly, and rolls ${free.toFixed(1)} m with them off`);
+}
 // 5. other things on it: a truck, parked, driven from end to end, and with a hook of its own
 {
   const put = (s: (typeof SEAS)[number], x: number, plan: Blueprint = truck(), v = 0) => { const w = new World(land, 2), ship = sail(w, essex, s, 2), at: V3 = [x, DECK.top + 0.72, 0], m = new Machine(plan, ship.place(at), attitude(0, ship.sway.pitch, ship.sway.roll), ship.motion(at)); m.vel[0] += v; w.machines.push(m); return { w, ship, m }; };
-  const a = put(rough, 0); a.m.inputs.brake = 1; for (let i = 0; i < 3 * RATE; i++) a.w.step(); const from = a.ship.local(a.m.pos); for (let i = 0; i < 60 * RATE; i++) a.w.step(); const to = a.ship.local(a.m.pos); say(len(sub(to, from)) < 1.5 && a.m.pos[0] - a.ship.voyage.from[0] > 150, `a truck with its brakes on rides along for a minute of rough sea and shifts ${(len(sub(to, from)) * 100).toFixed(0)} cm`);
+  const a = put(rough, 0); a.m.inputs.brake = 1; for (let i = 0; i < 3 * RATE; i++) a.w.step(); const from = a.ship.local(a.m.pos); for (let i = 0; i < 60 * RATE; i++) a.w.step(); const to = a.ship.local(a.m.pos); say(len(sub(to, from)) < 0.1 && a.m.pos[0] - a.ship.voyage.from[0] > 150, `a truck with its brakes on rides along for a minute of rough sea and shifts ${(len(sub(to, from)) * 100).toFixed(0)} cm`);
   const b = put(calm, -100); b.m.inputs.throttle = 1; let off = 0; for (let i = 0; i < 30 * RATE && !off; i++) { b.w.step(); const q = b.ship.local(b.m.pos); if (q[1] < DECK.top - 1) off = q[0]; } say(off > 125, `driven flat out it goes over the bow, ${off.toFixed(0)} m from the middle, and falls`);
   const plan = truck(); plan.parts.push({ kind: 'hook', id: 'claw', at: [-1.9, -0.1, 0], mass: 8, length: 0.9, swing: [0, 1.2], on: 'claw', press: 150, damp: 15, bounce: 0.2, limit: 30000 }); plan.actuators.push({ id: 'claw', input: 'claw', rate: 2 });
   const c = put(calm, -118, plan, 18); c.m.preset('claw', 1); let got = ''; for (let i = 0; i < 6 * RATE; i++) { if (got && c.m.vel[0] - c.ship.vel[0] < 3) c.m.inputs.brake = 1; c.w.step(); for (const e of c.w.events) if (e.type === 'catch') got = e.cable; c.w.events.length = 0; } say(got !== '' && Math.abs(c.m.vel[0] - c.ship.vel[0]) < 1, `given a hook it is stopped by ${got || 'nothing'} from 65 km/h, like anything else`);

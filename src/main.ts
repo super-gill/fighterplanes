@@ -1,7 +1,7 @@
 /** The page: menu, keys, the frame loop, and who is in the sky. The sim knows nothing about any of it. */
 import { World, RATE } from './sim/world';
 import { Machine } from './sim/machine';
-import { attitude, clamp, type V3, cross, dot, sub, mul, add } from './sim/math';
+import { attitude, clamp, type V3, cross, dot, sub, mul, add, len } from './sim/math';
 import type { Blueprint } from './sim/parts';
 import { spitfire } from './vehicles/spitfire';
 import { bf109 } from './vehicles/bf109';
@@ -76,7 +76,7 @@ const after = new After(view, hud, (n, parts) => { const c = CRAFT.find((k) => k
 /** the test range: where it starts, what is being measured, and the best of each aircraft at each height since the page was opened */
 const offered = () => speeds(high, craft.book ? diveLimit(craft.book, high) : undefined);
 let high = 2000, brisk = 400, range: Range | null = null; const bests = new Map<number, Map<string, Best>>();
-/** the ship, if there is one, the weather round it, and how long the brakes have been held at full throttle: they are let go after a second of it */
+/** the ship, if there is one, the weather round it, and how long the chocks still hold at full throttle: they are pulled away after a second of it */
 let ship: Platform | null = null, sea = 1, chocks = 0, told = '', toldFor = 0, toldAt = 9, spoken = '', inbound = false, lastCall: Call | null = null;
 const advice = new Advice(), pace = new Pace(), rawKeys = { pitch: 0, roll: 0, yaw: 0 };
 const held = new Set<string>();
@@ -135,7 +135,9 @@ function control(dt: number) {
   if (me.body?.out) { rawKeys.pitch = rawKeys.roll = rawKeys.yaw = 0; hands.hand.pitch = hands.hand.roll = hands.hand.yaw = 0; hands.reset(); chase.drag(nose(me)); for (const q of pilots) if (q !== seat) q.fly(dt, w, pilots); return; }
   if (!me.brainless) { if (pad.on) thumbs.fly(dt, pad.now, pad.held.has('PadSquare'), full); else if (full) { for (const k of ['pitch', 'roll', 'yaw'] as const) rawKeys[k] = press(rawKeys[k], keys[k], dt); i.pitch = clamp(rawKeys.pitch + stick[1], -1, 1); i.roll = clamp(rawKeys.roll + stick[0], -1, 1); i.yaw = rawKeys.yaw; } else { hands.fly(dt, chase.aim, keys); if (keys.pitch) chase.drag(hands.carry(chase.aim, dt, chase.still)); } }
   const all = held.has('Mouse0'), one = new Set(me.launchers.map((l) => l.part.trigger)).size < 2, L1 = pad.held.has('PadL1'), R1 = pad.held.has('PadR1'); i.guns = all || held.has('Digit1') || L1 || (one && R1) ? 1 : 0; i.cannon = all || held.has('Digit2') || R1 || (one && L1) ? 1 : 0; if (held.has('KeyB') || (pad.on && lift < 0 && me.touching && i.throttle <= 0)) i.brakeL = i.brakeR = 1; else if (full) i.brakeL = i.brakeR = 0; i.flaps = craft.flaps[flap];
-  if (chocks > 0) { i.brakeL = i.brakeR = 1; if (i.throttle > 0.95 && (chocks -= dt) <= 0) { chocks = 0; i.brakeL = i.brakeR = 0; note('Brakes off'); } }
+  // whoever has come to a stop on deck with the throttle back is chocked by the crew, as they did at once: with the brakes off the wind over the deck rolls anything aft
+  if (ship && !chocks && me.awake && me.touching && me.pos[1] > 12 && i.throttle < 0.2 && len(sub(me.vel, ship.motion(ship.local(me.pos)))) < 0.7 && me.contacts.some((c) => c.part.brake && c.force > 0)) { chocks = 1; note('Chocks in'); }
+  if (chocks > 0) { i.brakeL = i.brakeR = 1; if (i.throttle > 0.95 && (chocks -= dt) <= 0) { chocks = 0; i.brakeL = i.brakeR = 0; note('Chocks away'); } }
   for (const q of pilots) if (q !== seat) q.fly(dt, w, pilots);
 }
 function events() {
@@ -220,7 +222,7 @@ async function feel() {
 function aboard(dt: number) {
   const s = ship!, up = pad.on ? 'Triangle' : preset ? 'W' : 'Left Shift', down = pad.on ? 'Cross' : preset ? 'S' : 'Left Ctrl', v = Math.hypot(me.vel[0] - s.vel[0], me.vel[2] - s.vel[2]), h = me.hooks[0], on = me.touching && me.pos[1] > 12;
   if (h?.held) return v > 1.5 ? 'In the wire' : 'Stopped. H lets go of the wire, R to go again';
-  if (on && chocks > 0) return craft.id === 'p47' ? `Too heavy to take off in this much deck: the real ones were catapulted. ${up} to try` : `Hold ${up}: the brakes are let go at full throttle`;
+  if (on && chocks > 0) return craft.id === 'p47' ? `Too heavy to take off in this much deck: the real ones were catapulted. ${up} to try` : `Hold ${up}: the chocks come away at full throttle`;
   if (on && v > 1 && me.inputs.throttle > 0.5) return 'Circle just above the horizon, straight ahead';
   const c = lastCall = settled(lastCall, call(me, s, hands.touch.most, 1.9, down)), q = s.local(me.pos), past = q[0] > s.cables[s.cables.length - 1].plan.a[0] && q[0] < 400 && inbound;
   let text = c?.text ?? '', word = c?.word ?? '', bad = !!c?.bad; if (c) inbound = true; else if (q[0] > 400 || q[0] < -1700) inbound = false;
